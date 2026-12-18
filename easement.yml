@@ -37,13 +37,13 @@ rules:
   brand: { may_depend_on: [] }
   loading_screen: { may_depend_on: [brand] }
   navigation: { may_depend_on: [brand] }
-  courses: { may_depend_on: [platform, navigation] }
-  invitations: { may_depend_on: [platform, navigation, courses] }
-  tasks: { may_depend_on: [platform, navigation, courses] }
-  attempts: { may_depend_on: [platform, navigation, tasks] }
-  reviews: { may_depend_on: [platform, navigation, attempts] }
-  git: { may_depend_on: [platform, navigation, attempts] }
-  notifications: { may_depend_on: [platform, navigation, tasks] }
+  courses: { may_depend_on: [platform] }
+  invitations: { may_depend_on: [platform, courses] }
+  tasks: { may_depend_on: [platform, courses] }
+  attempts: { may_depend_on: [platform, tasks] }
+  reviews: { may_depend_on: [platform, attempts] }
+  git: { may_depend_on: [platform, attempts] }
+  notifications: { may_depend_on: [platform, tasks] }
   app:
     may_depend_on:
       # plop:app-dependencies

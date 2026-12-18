@@ -15,7 +15,7 @@
 - reviews → attempts
 - git → attempts
 - notifications → tasks
-- каждый предметный модуль → platform, navigation
+- каждый предметный модуль → platform
 - app → публичные API модулей, platform
 
 Курсы владеют участием, ролями, подгруппами и состоянием курса; попытки —
@@ -37,8 +37,8 @@
 `src/app` и `src/routes` выполняют роль точки сборки приложения (_composition root_):
 `src/routes/_authenticated.tsx` подключает авторизацию, собирает `NavigationComposition`
 с `Sidebar` и передаёт данные пользователя и действие выхода.
-Предметные модули возвращают чистые описания крошек через публичные интерфейсы,
-используя тип `Breadcrumb` из `src/modules/navigation/public.shared.ts`.
+Зависимость предметных модулей от `navigation` не разрешается заранее — при
+необходимости её можно добавить точечно в `easement.yml`.
 
 ## UI и стили
 
