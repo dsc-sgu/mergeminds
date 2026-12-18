@@ -2,7 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { and, eq, gt } from "drizzle-orm";
 import type { Db } from "../postgres/public.server.ts";
 import type { User } from "./contract.shared.ts";
-import { sessions, users } from "./schema.server.ts";
+import { publicUserColumns, sessions, users } from "./schema.server.ts";
 
 const SESSION_COOKIE_NAME = "session";
 const SESSION_DURATION_SECONDS = 60 * 60 * 24 * 30;
@@ -35,16 +35,6 @@ export type CreateAuthContextInput = {
 };
 
 const hashToken = (token: string) => createHash("sha256").update(token).digest();
-
-export function serializeUser(row: typeof users.$inferSelect): User {
-  return {
-    id: row.id,
-    fullName: row.fullName,
-    email: row.email,
-    createdAt: row.createdAt.toISOString(),
-    updatedAt: row.updatedAt.toISOString(),
-  };
-}
 
 function createSessionCookie(
   adapter: CookieAdapter,
@@ -79,13 +69,13 @@ async function resolveUser(db: Db, token: string | undefined, now: Date): Promis
     return null;
   }
 
-  const [row] = await db
-    .select({ user: users })
+  const [user] = await db
+    .select(publicUserColumns)
     .from(sessions)
     .innerJoin(users, eq(users.id, sessions.userId))
     .where(and(eq(sessions.tokenHash, hashToken(token)), gt(sessions.expiresAt, now)));
 
-  return row ? serializeUser(row.user) : null;
+  return user ?? null;
 }
 
 export async function createAuthContext(input: CreateAuthContextInput) {

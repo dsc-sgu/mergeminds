@@ -19,14 +19,6 @@ type Context = {
 
 const os = implement(contract).$context<Context>();
 
-const serialize = (row: typeof {{camelCase name}}.$inferSelect) => ({
-  ...row,
-  createdAt: row.createdAt.toISOString(),
-{{#if updatedAt}}
-  updatedAt: row.updatedAt?.toISOString() ?? null,
-{{/if}}
-});
-
 export const api = {
   // plop:handlers
 {{#if audit}}
@@ -45,7 +37,7 @@ export const api = {
       throw errors.NOT_FOUND();
     }
 
-    return serialize(entry);
+    return entry;
   }),
 {{else}}
   // Добавить предметные поля и реализацию обновления перед использованием.
@@ -68,10 +60,10 @@ export const api = {
       .values({ createdAt: context.now() })
       .returning();
 
-    return serialize(entry);
+    return entry;
   }),
-  list: os.list.handler(async ({ context }) =>
-    (await context.db.select().from({{camelCase name}}).orderBy({{camelCase name}}.id)).map(serialize),
+  list: os.list.handler(({ context }) =>
+    context.db.select().from({{camelCase name}}).orderBy({{camelCase name}}.id),
   ),
   get: os.get.handler(async ({ input, context, errors }) => {
     const [entry] = await context.db.select().from({{camelCase name}}).where(eq({{camelCase name}}.id, input.id));
@@ -80,6 +72,6 @@ export const api = {
       throw errors.NOT_FOUND();
     }
 
-    return serialize(entry);
+    return entry;
   }),
 };

@@ -10,6 +10,14 @@ export const users = pgTable("users", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
 });
+
+export const publicUserColumns = {
+  id: users.id,
+  fullName: users.fullName,
+  email: users.email,
+  createdAt: users.createdAt,
+  updatedAt: users.updatedAt,
+};
 export const sessions = pgTable(
   "sessions",
   {

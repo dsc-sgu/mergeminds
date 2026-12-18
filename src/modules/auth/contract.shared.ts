@@ -5,8 +5,8 @@ const userSchema = z.object({
   id: z.bigint(),
   fullName: z.string(),
   email: z.string(),
-  createdAt: z.iso.datetime(),
-  updatedAt: z.iso.datetime(),
+  createdAt: z.date(),
+  updatedAt: z.date(),
 });
 const authenticated = oc.errors({ UNAUTHORIZED: {} });
 

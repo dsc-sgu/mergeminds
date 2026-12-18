@@ -2,12 +2,11 @@ import { implement, ORPCError, os as orpc } from "@orpc/server";
 import { eq } from "drizzle-orm";
 import { inTransaction, type Db } from "../postgres/public.server.ts";
 import { authContract, type User } from "./contract.shared.ts";
-import { users } from "./schema.server.ts";
+import { publicUserColumns, users } from "./schema.server.ts";
 import {
   deleteSessionByToken,
   deleteUserSessions,
   replaceSession,
-  serializeUser,
   type SessionCookie,
 } from "./session.server.ts";
 
@@ -41,25 +40,28 @@ export async function seedUsers(db: Db, now: Date) {
 const os = implement(authContract).$context<AuthContext>();
 
 export const authApi = {
-  users: os.users.handler(async ({ context }) =>
-    (await context.db.select().from(users).orderBy(users.id)).map(serializeUser),
+  users: os.users.handler(({ context }) =>
+    context.db.select(publicUserColumns).from(users).orderBy(users.id),
   ),
   login: os.login.handler(async ({ context, input, errors }) => {
     const { user, token } = await inTransaction(context.db, async (db) => {
-      const [row] = await db.select().from(users).where(eq(users.id, input.userId));
+      const [user] = await db
+        .select(publicUserColumns)
+        .from(users)
+        .where(eq(users.id, input.userId));
 
-      if (!row) {
+      if (!user) {
         throw errors.NOT_FOUND();
       }
 
       const createdToken = await replaceSession(
         db,
-        row.id,
+        user.id,
         context.sessionCookie.token,
         context.now(),
       );
 
-      return { user: serializeUser(row), token: createdToken };
+      return { user, token: createdToken };
     });
 
     context.sessionCookie.set(token);

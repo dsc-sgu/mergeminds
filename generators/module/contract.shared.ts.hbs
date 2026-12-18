@@ -4,9 +4,9 @@ import { z } from "zod";
 const id = z.bigint().positive().max(9223372036854775807n);
 const entry = z.object({
   id,
-  createdAt: z.string().datetime(),
+  createdAt: z.date(),
 {{#if updatedAt}}
-  updatedAt: z.string().datetime().nullable(),
+  updatedAt: z.date().nullable(),
 {{/if}}
 {{#if updatedBy}}
   updatedBy: id.nullable(),

@@ -19,8 +19,8 @@ function clientFor(context: { db: Db; now: () => Date }) {
         id: 9007199254740995n,
         fullName: "Анна Иванова",
         email: "anna@example.test",
-        createdAt: "2026-11-04T12:00:00.000Z",
-        updatedAt: "2026-11-04T12:00:00.000Z",
+        createdAt: new Date("2026-11-04T12:00:00.000Z"),
+        updatedAt: new Date("2026-11-04T12:00:00.000Z"),
       },
 {{/if}}
     },
@@ -51,6 +51,8 @@ describe("{{name}}: публичный API", () => {
 
       expect(entry.id).toBeGreaterThan(9007199254740991n);
 
+      expect(entry.createdAt).toBeInstanceOf(Date);
+
       expect(await client.get({ id: entry.id })).toEqual(entry);
     }));
 
@@ -62,7 +64,7 @@ describe("{{name}}: публичный API", () => {
 
       expect(await client.get({ id: entry.id })).toEqual({
         id: entry.id,
-        createdAt: "2026-11-04T12:00:00.000Z",
+        createdAt: new Date("2026-11-04T12:00:00.000Z"),
   {{#if updatedAt}}
         updatedAt: null,
   {{/if}}
@@ -119,9 +121,9 @@ describe("{{name}}: публичный API", () => {
 
       expect(updated).toEqual({
         id: entry.id,
-        createdAt: "2026-11-04T12:00:00.000Z",
+        createdAt: new Date("2026-11-04T12:00:00.000Z"),
   {{#if updatedAt}}
-        updatedAt: "2026-11-05T15:00:00.000Z",
+        updatedAt: new Date("2026-11-05T15:00:00.000Z"),
   {{/if}}
   {{#if updatedBy}}
         updatedBy: 9007199254740995n,
@@ -139,12 +141,12 @@ describe("{{name}}: публичный API", () => {
 
       time.set("2026-11-05T15:00:00.000Z");
 
-      const input = { id: entry.id, updatedAt: "2000-01-01T00:00:00.000Z", updatedBy: 999n };
+      const input = { id: entry.id, updatedAt: new Date("2000-01-01T00:00:00.000Z"), updatedBy: 999n };
 
       const updated = await client.update(input);
   {{#if updatedAt}}
 
-      expect(updated.updatedAt).toBe("2026-11-05T15:00:00.000Z");
+      expect(updated.updatedAt).toEqual(new Date("2026-11-05T15:00:00.000Z"));
   {{/if}}
   {{#if updatedBy}}
 
