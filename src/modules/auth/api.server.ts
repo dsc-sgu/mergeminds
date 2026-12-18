@@ -1,10 +1,15 @@
-import { implement } from "@orpc/server";
+import { implement, ORPCError, os as orpc } from "@orpc/server";
+import { eq } from "drizzle-orm";
 import { inTransaction, type Db } from "../postgres/public.server.ts";
 import { authContract, type User } from "./contract.shared.ts";
-import { requireUser } from "./require-user.server.ts";
-import type { SessionCookie } from "./session-cookie.server.ts";
-import { deleteSessionByToken, deleteUserSessions, replaceSession } from "./sessions.server.ts";
-import { findUserById, listUsers } from "./users.server.ts";
+import { users } from "./schema.server.ts";
+import {
+  deleteSessionByToken,
+  deleteUserSessions,
+  replaceSession,
+  serializeUser,
+  type SessionCookie,
+} from "./session.server.ts";
 
 type AuthContext = {
   db: Db;
@@ -13,26 +18,48 @@ type AuthContext = {
   sessionCookie: SessionCookie;
 };
 
+export const requireUser = orpc
+  .$context<{ user: User | null }>()
+  .middleware(({ context, next }) => {
+    if (!context.user) {
+      throw new ORPCError("UNAUTHORIZED");
+    }
+
+    return next({ context: { user: context.user } });
+  });
+
+export async function seedUsers(db: Db, now: Date) {
+  await db
+    .insert(users)
+    .values([
+      { fullName: "Анна Иванова", email: "anna@example.test", createdAt: now, updatedAt: now },
+      { fullName: "Иван Петров", email: "ivan@example.test", createdAt: now, updatedAt: now },
+    ])
+    .onConflictDoNothing({ target: users.email });
+}
+
 const os = implement(authContract).$context<AuthContext>();
 
 export const authApi = {
-  users: os.users.handler(({ context }) => listUsers(context.db)),
+  users: os.users.handler(async ({ context }) =>
+    (await context.db.select().from(users).orderBy(users.id)).map(serializeUser),
+  ),
   login: os.login.handler(async ({ context, input, errors }) => {
     const { user, token } = await inTransaction(context.db, async (db) => {
-      const found = await findUserById(db, input.userId);
+      const [row] = await db.select().from(users).where(eq(users.id, input.userId));
 
-      if (!found) {
+      if (!row) {
         throw errors.NOT_FOUND();
       }
 
       const createdToken = await replaceSession(
         db,
-        found.id,
+        row.id,
         context.sessionCookie.token,
         context.now(),
       );
 
-      return { user: found, token: createdToken };
+      return { user: serializeUser(row), token: createdToken };
     });
 
     context.sessionCookie.set(token);
