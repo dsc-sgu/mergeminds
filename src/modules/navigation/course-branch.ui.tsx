@@ -9,7 +9,7 @@ import {
   UsersIcon,
   WarningCircleIcon,
 } from "@phosphor-icons/react";
-import type { CourseBranchState, NavigationCourse, NavigationLink } from "./navigation-types";
+import type { CourseBranchState, NavigationCourse, NavigationLink } from "./types.shared.ts";
 import "./sidebar.css";
 
 const icons = {

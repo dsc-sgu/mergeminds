@@ -1,4 +1,4 @@
-import { Brand } from "./brand.ui.tsx";
+import { Brand } from "../brand/public.ui.ts";
 import "./loading.css";
 
 export function LoadingScreen() {

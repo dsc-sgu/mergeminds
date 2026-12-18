@@ -1,5 +1,5 @@
 import { createRootRoute, createRoute } from "@tanstack/react-router";
-import { routeNavigation } from "../../../src/app/navigation";
+import { routeNavigation } from "../../../src/modules/navigation/public.ui.ts";
 
 // Проверяется командой typecheck; функция не исполняется в браузерном стенде.
 function checkNavigationTypes() {
