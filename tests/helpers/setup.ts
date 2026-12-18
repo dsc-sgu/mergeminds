@@ -1,5 +1,5 @@
 import { migrate } from "drizzle-orm/node-postgres/migrator";
-import { connect } from "../../src/platform/public.server.ts";
+import { connect } from "../../src/modules/postgres/public.server.ts";
 
 export default async function setup() {
   const admin = connect(process.env.TEST_DATABASE_URL ?? "postgres://mm:mm@127.0.0.1:54329/mm");

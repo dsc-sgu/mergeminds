@@ -1,7 +1,11 @@
 import { afterAll } from "vitest";
-import { connect } from "../../src/platform/public.server.ts";
-import type { Context } from "../../src/platform/public.server.ts";
+import { connect, type Transaction } from "../../src/modules/postgres/public.server.ts";
 import { clock } from "./clock";
+
+type DatabaseTestContext = {
+  db: Transaction;
+  now: () => Date;
+};
 
 const baseUrl = () => process.env.TEST_DATABASE_URL ?? "postgres://mm:mm@127.0.0.1:54329/mm";
 
@@ -39,7 +43,8 @@ afterAll(async () => {
     await (await workerDatabase).close();
   }
 });
-export async function rollbackTest(run: (context: Context) => Promise<void>) {
+
+export async function rollbackTest(run: (context: DatabaseTestContext) => Promise<void>) {
   const database = await (workerDatabase ??= isolatedDatabase(
     `worker${process.env.VITEST_POOL_ID ?? "0"}`,
   ));

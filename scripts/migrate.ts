@@ -1,5 +1,7 @@
 import { migrate } from "drizzle-orm/node-postgres/migrator";
-import { connect, readConfig, createLogger } from "../src/platform/public.server.ts";
+import { readConfig } from "../src/modules/config/public.server.ts";
+import { createLogger } from "../src/modules/logging/public.server.ts";
+import { connect } from "../src/modules/postgres/public.server.ts";
 
 const config = readConfig();
 const logger = createLogger(config.LOG_LEVEL);

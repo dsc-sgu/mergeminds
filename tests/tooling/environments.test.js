@@ -18,7 +18,7 @@ await test("публичные входы и транзитивные грани
     };
 
     // Новый файл регистрации и предметный UI не требуют новых исключений.
-    const routerProbe = "src/platform/router-probe.ui.ts";
+    const routerProbe = "src/modules/auth/router-probe.ui.ts";
     const moduleRouterProbe = "src/modules/fixture/router-probe.ui.ts";
     const routeMetadata = "src/app/extra-route-metadata.ts";
 
@@ -31,7 +31,7 @@ await test("публичные входы и транзитивные грани
     run("easement.yml", true);
     run("easement.environments.yml", true);
 
-    writeFileSync(routerProbe, 'export { getRouter } from "../router.tsx";\n');
+    writeFileSync(routerProbe, 'export { getRouter } from "../../router.tsx";\n');
     run("easement.yml", false, /dependency/);
     run("easement.environments.yml", false, /dependency|reach/);
     unlinkSync(routerProbe);
@@ -51,7 +51,7 @@ await test("публичные входы и транзитивные грани
     run("easement.yml", false, /privacy/);
     writeFileSync(
       "src/app/probe.ts",
-      'export { createRpcClient } from "../platform/rpc-client.ui.ts";\n',
+      'export { readConfig } from "../modules/config/config.server.ts";\n',
     );
     run("easement.yml", false, /privacy/);
     unlinkSync("src/app/probe.ts");
@@ -86,8 +86,11 @@ await test("публичные входы и транзитивные грани
     unlinkSync("src/app/middle.ts");
 
     for (const entry of [
-      "src/platform/public.server.ts",
-      "src/platform/public.shared.ts",
+      "src/modules/config/public.server.ts",
+      "src/modules/logging/public.server.ts",
+      "src/modules/postgres/public.server.ts",
+      "src/modules/auth/public.server.ts",
+      "src/modules/auth/public.shared.ts",
       "src/modules/navigation/public.shared.ts",
       "src/modules/fixture/public.server.ts",
       "src/modules/fixture/public.shared.ts",

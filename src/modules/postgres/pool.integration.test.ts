@@ -1,8 +1,9 @@
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { once } from "node:events";
-import { it, expect } from "vitest";
-import { isolatedDatabase } from "../../tests/helpers/database";
-import { connect, createLogger } from "./public.server.ts";
+import { expect, it } from "vitest";
+import { isolatedDatabase } from "../../../tests/helpers/database";
+import { createLogger } from "../logging/public.server.ts";
+import { connect } from "./public.server.ts";
 
 it("повторное применение миграций не выполняет SQL заново", async () => {
   const database = await isolatedDatabase("migration");
@@ -10,6 +11,16 @@ it("повторное применение миграций не выполня
   try {
     await expect(migrate(database.db, { migrationsFolder: "migrations" })).resolves.toBeUndefined();
     await expect(migrate(database.db, { migrationsFolder: "migrations" })).resolves.toBeUndefined();
+  } finally {
+    await database.close();
+  }
+});
+
+it("ping() подтверждает доступность Postgres", async () => {
+  const database = await isolatedDatabase("ping");
+
+  try {
+    await expect(database.ping()).resolves.toBeUndefined();
   } finally {
     await database.close();
   }
@@ -28,7 +39,6 @@ it("пул из connect() выполняет следующий запрос п�
 
   try {
     const { rows } = await connection.pool.query<{ pid: number }>("SELECT pg_backend_pid() AS pid");
-
     const idleError = once(connection.pool, "error", { signal: AbortSignal.timeout(5000) });
 
     await Promise.all([
@@ -37,6 +47,7 @@ it("пул из connect() выполняет следующий запрос п�
     ]);
 
     expect(messages.join(" ")).toContain("terminating connection");
+
     const result = await connection.pool.query("SELECT 1 AS value");
 
     expect(result.rows).toEqual([{ value: 1 }]);

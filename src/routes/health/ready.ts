@@ -6,7 +6,7 @@ export const Route = createFileRoute("/health/ready")({
     handlers: {
       GET: async () => {
         try {
-          await getDatabase().pool.query("SELECT 1");
+          await getDatabase().ping();
 
           return Response.json({ status: "ready" });
         } catch {

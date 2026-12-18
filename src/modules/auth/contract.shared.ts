@@ -1,7 +1,7 @@
 import { oc } from "@orpc/contract";
 import { z } from "zod";
 
-const user = z.object({
+const userSchema = z.object({
   id: z.bigint(),
   fullName: z.string(),
   email: z.string(),
@@ -10,13 +10,15 @@ const user = z.object({
 });
 const authenticated = oc.errors({ UNAUTHORIZED: {} });
 
+export type User = z.infer<typeof userSchema>;
+
 export const authContract = {
-  users: oc.output(z.array(user)),
+  users: oc.output(z.array(userSchema)),
   login: oc
     .input(z.object({ userId: z.bigint().positive() }))
-    .output(user)
+    .output(userSchema)
     .errors({ NOT_FOUND: {} }),
-  me: authenticated.output(user),
+  me: authenticated.output(userSchema),
   logout: authenticated.output(z.object({ ok: z.literal(true) })),
   logoutAll: authenticated.output(z.object({ ok: z.literal(true) })),
 };

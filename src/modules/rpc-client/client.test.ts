@@ -28,6 +28,7 @@ it("клиент модуля вызывает свою процедуру по 
 
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
+
   const address = server.address();
 
   if (!address || typeof address === "string") {

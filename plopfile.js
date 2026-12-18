@@ -208,7 +208,8 @@ export default function generators(plop) {
           path: "easement.yml",
           skip: keepDomainGraph,
           pattern: "  # plop:rules",
-          template: "  {{name}}: { may_depend_on: [platform] }",
+          template:
+            "  {{name}}: { may_depend_on: [postgres, rpc_client{{#if updatedBy}}, auth{{/if}}] }",
         },
         {
           type: "append",

@@ -17,3 +17,5 @@ export function createLogger(level: LevelWithSilent = "info", destination?: Dest
 
   return destination ? pino(options, destination) : pino(options);
 }
+
+export type Logger = ReturnType<typeof createLogger>;

@@ -3,7 +3,6 @@
     "src/routes/**/*.{ts,tsx}",
     "src/**/*.test.ts",
     "src/modules/*/public.*",
-    "src/platform/public.*",
     "scripts/*.ts",
     "scripts/*.js",
     "src/app/lifecycle.server.ts",

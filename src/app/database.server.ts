@@ -1,4 +1,6 @@
-import { connect, readConfig, createLogger } from "../platform/public.server.ts";
+import { readConfig } from "../modules/config/public.server.ts";
+import { createLogger } from "../modules/logging/public.server.ts";
+import { connect } from "../modules/postgres/public.server.ts";
 
 declare global {
   var mergeMindsDatabase:
