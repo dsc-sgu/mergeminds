@@ -1,10 +1,22 @@
 import { implement } from "@orpc/server";
 import { eq } from "drizzle-orm";
-import { transaction, {{#if updatedBy}}authed, {{/if}}type Context } from "../../platform/public.server.ts";
+{{#if updatedBy}}
+import { requireUser } from "../auth/public.server.ts";
+import type { User } from "../auth/public.shared.ts";
+{{/if}}
+import { transaction, type Db } from "../postgres/public.server.ts";
 import { contract } from "./contract.shared.ts";
 import { {{camelCase name}} } from "./schema.server.ts";
 
 // plop:imports
+type Context = {
+  db: Db;
+  now: () => Date;
+{{#if updatedBy}}
+  user: User | null;
+{{/if}}
+};
+
 const os = implement(contract).$context<Context>();
 
 const serialize = (row: typeof {{camelCase name}}.$inferSelect) => ({
@@ -18,7 +30,7 @@ const serialize = (row: typeof {{camelCase name}}.$inferSelect) => ({
 export const api = {
   // plop:handlers
 {{#if audit}}
-  update: os.update{{#if updatedBy}}.use(authed){{/if}}.use(transaction).handler(async ({ input, context, errors }) => {
+  update: os.update{{#if updatedBy}}.use(requireUser){{/if}}.use(transaction).handler(async ({ input, context, errors }) => {
     const [entry] = await context.db.update({{camelCase name}}).set({
       // Добавить предметные изменения; поля аудита задаются только сервером.
 {{#if updatedAt}}

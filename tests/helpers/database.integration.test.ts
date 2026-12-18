@@ -1,6 +1,6 @@
 import { it, expect } from "vitest";
 import { isolatedDatabase } from "./database";
-import { connect } from "../../src/platform/public.server.ts";
+import { connect } from "../../src/modules/postgres/public.server.ts";
 
 it("database.close() удаляет БД после закрытия дополнительных соединений", async () => {
   const admin = connect(process.env.TEST_DATABASE_URL ?? "postgres://mm:mm@127.0.0.1:54329/mm");

@@ -3,12 +3,12 @@ import { RPCLink } from "@orpc/client/fetch";
 import { RPCHandler } from "@orpc/server/fetch";
 import { describe, it, expect } from "vitest";
 import { createRouterClient, type RouterClient } from "@orpc/server";
-import type { Context } from "../../platform/public.server.ts";
 import { rollbackTest } from "../../../tests/helpers/database";
 import { clock } from "../../../tests/helpers/clock";
+import type { Db } from "../postgres/public.server.ts";
 import { api } from "./public.server.ts";
 
-function clientFor(context: Context) {
+function clientFor(context: { db: Db; now: () => Date }) {
   const time = clock();
   const client = createRouterClient(api, {
     context: {
@@ -36,7 +36,10 @@ describe("{{name}}: публичный API", () => {
       const client: RouterClient<typeof api> = createORPCClient(new RPCLink({
         url: "http://test.local/rpc",
         fetch: async (request) => {
-          const { response } = await handler.handle(request, { prefix: "/rpc", context });
+          const { response } = await handler.handle(request, {
+            prefix: "/rpc",
+            context: {{#if updatedBy}}{ ...context, user: null }{{else}}context{{/if}},
+          });
 
           return response ?? new Response(null, { status: 404 });
         },
@@ -161,7 +164,7 @@ describe("{{name}}: публичный API", () => {
       const { client } = clientFor(context);
 
       const entry = await client.create({});
-      const anonymous = createRouterClient(api, { context });
+      const anonymous = createRouterClient(api, { context: { ...context, user: null } });
 
       await expect(anonymous.update({ id: entry.id })).rejects.toMatchObject({ code: "UNAUTHORIZED" });
 

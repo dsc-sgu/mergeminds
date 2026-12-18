@@ -31,9 +31,10 @@ HTTP слушает `HOST` и `PORT`; у production-рантайма Nitro та�
    Nitro создаёт `.output/` с HTTP-сервером и клиентскими ресурсами.
 2. **Выпуск:** связать собранную ревизию с конфигурацией окружения и присвоить
    выпуску неизменяемый идентификатор, например Git SHA. Выпуск содержит `.output/`,
-   `migrations/`, `scripts/migrate.ts`, `src/platform/`, `package.json`,
+   `migrations/`, `scripts/migrate.ts`, `src/modules/config/`, `src/modules/logging/`,
+   `src/modules/postgres/`, `package.json`,
    `pnpm-lock.yaml` и production-зависимости (`pnpm install --prod --frozen-lockfile`).
-   Исходники платформы нужны отдельному CLI миграций; HTTP-серверу достаточно `.output/`.
+   Исходники этих модулей нужны отдельному CLI миграций; HTTP-серверу достаточно `.output/`.
 3. **Администрирование:** из корня того же выпуска выполнить `node scripts/migrate.ts`
    с его `DATABASE_URL`. Платформа запускает эту команду один раз перед обновлением
    HTTP-процессов и прекращает выпуск при ошибке. Параллельные миграции исключает

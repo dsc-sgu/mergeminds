@@ -48,25 +48,24 @@ export default {
         schema: [],
         messages: {
           environment: "Файл модуля должен иметь суффикс .server, .shared, .ui или .browser",
-          sql: "Записывать только свои таблицы через Drizzle; сырой SQL оставлять платформе и миграциям",
+          sql: "Записывать только свои таблицы через Drizzle; сырой SQL оставлять модулю postgres и миграциям",
         },
       },
       create(context) {
         const filename = context.filename ?? context.getFilename();
+
+        if (filename.endsWith(".test.ts") || !filename.includes("/src/modules/")) {
+          return {};
+        }
+
+        const isPostgresPool = filename.endsWith("/src/modules/postgres/pool.server.ts");
+        const isServer = /\.server\.tsx?$/.test(filename);
 
         const checkEnvironment = (node) => {
           if (!/\.(?:shared\.ts|(?:server|ui|browser)\.tsx?)$/.test(filename)) {
             context.report({ node, messageId: "environment" });
           }
         };
-
-        if (filename.endsWith(".test.ts")) {
-          return {};
-        }
-
-        if (!filename.includes("/src/modules/")) {
-          return filename.includes("/src/platform/") ? { Program: checkEnvironment } : {};
-        }
 
         return {
           Program: checkEnvironment,
@@ -78,14 +77,29 @@ export default {
               context.report({ node, messageId: "sql" });
             }
 
-            if (["pg", "postgres", "node:child_process"].includes(node.source.value)) {
+            if (node.source.value === "pg" && !isPostgresPool) {
+              context.report({ node, messageId: "sql" });
+            }
+
+            if (["postgres", "node:child_process"].includes(node.source.value)) {
               context.report({ node, messageId: "sql" });
             }
           },
           MemberExpression(node) {
-            if (["execute", "query", "$client"].includes(node.property.name)) {
-              context.report({ node, messageId: "sql" });
+            if (!isServer || !["execute", "query", "$client"].includes(node.property.name)) {
+              return;
             }
+
+            if (
+              isPostgresPool &&
+              node.property.name === "query" &&
+              node.object?.type === "Identifier" &&
+              node.object.name === "pool"
+            ) {
+              return;
+            }
+
+            context.report({ node, messageId: "sql" });
           },
         };
       },

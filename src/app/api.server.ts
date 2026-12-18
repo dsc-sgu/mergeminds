@@ -1,9 +1,10 @@
 import type { Router } from "@orpc/server";
-import { authApi, type Context } from "../platform/public.server.ts";
+import { authApi } from "../modules/auth/public.server.ts";
 import type { contract } from "./contract.shared.ts";
+import type { RequestContext } from "./request-context.server.ts";
 // plop:imports
 
 export const api = {
   auth: authApi,
   // plop:api
-} satisfies Router<typeof contract, Context>;
+} satisfies Router<typeof contract, RequestContext>;

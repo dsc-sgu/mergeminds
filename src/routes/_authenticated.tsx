@@ -6,7 +6,7 @@ import {
   routeNavigation,
   Sidebar,
 } from "../modules/navigation/public.ui.ts";
-import { authRpc } from "../platform/public.ui.ts";
+import { authRpc } from "../modules/auth/public.ui.ts";
 
 export const Route = createFileRoute("/_authenticated")({
   beforeLoad: async ({ context }) => {

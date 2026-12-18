@@ -7,7 +7,7 @@ import { withFixture } from "./fixture-workspace.js";
 const probes = [
   {
     name: "публичный изоморфный вход",
-    imports: 'import { authContract } from "../platform/public.shared.ts";',
+    imports: 'import { authContract } from "../modules/auth/public.shared.ts";',
     expression: "String(Boolean(authContract))",
     allowed: true,
   },
@@ -19,17 +19,18 @@ const probes = [
   },
   {
     name: "публичный серверный вход",
-    imports: 'import { connect } from "../platform/public.server.ts";',
+    imports: 'import { connect } from "../modules/postgres/public.server.ts";',
     expression: "String(connect)",
   },
   {
     name: "динамический серверный вход",
     imports: "",
-    expression: '<button onClick={() => import("../platform/public.server.ts")}>Загрузить</button>',
+    expression:
+      '<button onClick={() => import("../modules/postgres/public.server.ts")}>Загрузить</button>',
   },
   {
     name: "клиентский RPC",
-    imports: 'import { authRpc } from "../platform/public.ui.ts";',
+    imports: 'import { authRpc } from "../modules/auth/public.ui.ts";',
     expression: "String(Boolean(authRpc))",
     allowed: true,
   },

@@ -1,4 +1,4 @@
-import { authContract } from "../platform/public.shared.ts";
+import { authContract } from "../modules/auth/public.shared.ts";
 // plop:imports
 
 export const contract = {

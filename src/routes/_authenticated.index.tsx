@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { Title, Stack, Text } from "@mantine/core";
-import { authRpc } from "../platform/public.ui.ts";
+import { authRpc } from "../modules/auth/public.ui.ts";
 
 export const Route = createFileRoute("/_authenticated/")({ component: Home });
 

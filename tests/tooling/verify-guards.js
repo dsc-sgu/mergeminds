@@ -54,9 +54,9 @@ const probes = [
     expected: "switch-exhaustiveness-check",
   },
   {
-    file: "src/platform/guard-probe.server.ts",
+    file: "src/modules/postgres/guard-probe.server.ts",
     command: ["easement", "check"],
-    source: 'export { api } from "../modules/fixture/public.server.ts";',
+    source: 'export { api } from "../fixture/public.server.ts";',
     expected: "dependency",
   },
   {

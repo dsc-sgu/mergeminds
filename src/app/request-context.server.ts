@@ -1,26 +1,19 @@
 import { getCookie, setCookie } from "@tanstack/react-start/server";
-import { resolveUser, type Context } from "../platform/public.server.ts";
+import { createAuthContext } from "../modules/auth/public.server.ts";
 import { getDatabase } from "./database.server.ts";
 
-export async function createRequestContext(request: Request): Promise<Context> {
+export async function createRequestContext(request: Request) {
   const { db } = getDatabase();
   const now = () => new Date();
-  const sessionToken = getCookie("session");
-  const user = await resolveUser(db, sessionToken, now());
-
-  return {
+  const auth = await createAuthContext({
     db,
-    now,
-    user,
-    sessionToken,
-    setSessionCookie: (token, maxAge) => {
-      setCookie("session", token, {
-        path: "/",
-        httpOnly: true,
-        sameSite: "lax",
-        maxAge,
-        secure: process.env.NODE_ENV === "production" || new URL(request.url).protocol === "https:",
-      });
-    },
-  };
+    now: now(),
+    requestUrl: request.url,
+    isProduction: process.env.NODE_ENV === "production",
+    cookies: { getCookie, setCookie },
+  });
+
+  return { db, now, ...auth };
 }
+
+export type RequestContext = Awaited<ReturnType<typeof createRequestContext>>;

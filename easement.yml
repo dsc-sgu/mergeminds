@@ -6,7 +6,11 @@ accept_augmentations:
     because: принять неявные связи через глобальную регистрацию типов TanStack Router
 components:
   # plop:components
-  platform: { in: src/platform, public: ["src/platform/**/public.*"] }
+  config: { in: src/modules/config, public: ["src/modules/config/**/public.*"] }
+  logging: { in: src/modules/logging, public: ["src/modules/logging/**/public.*"] }
+  postgres: { in: src/modules/postgres, public: ["src/modules/postgres/**/public.*"] }
+  rpc_client: { in: src/modules/rpc-client, public: ["src/modules/rpc-client/**/public.*"] }
+  auth: { in: src/modules/auth, public: ["src/modules/auth/**/public.*"] }
   brand: { in: src/modules/brand, public: ["src/modules/brand/**/public.*"] }
   loading_screen:
     { in: src/modules/loading-screen, public: ["src/modules/loading-screen/**/public.*"] }
@@ -25,30 +29,35 @@ components:
       public: ["src/modules/notifications/**/public.*"],
       optional: true,
     }
-  app: { in: [src/app, src/routes, src/router.tsx] }
-  generated: { in: src/routeTree.gen.ts }
+  app: { in: [src/app, src/routes, src/router.tsx, src/routeTree.gen.ts] }
   test_helpers: { in: tests/helpers, allow_importers: [tests] }
   navigation_fixture: { in: tests/fixtures/navigation, priority: 20, optional: true }
   tests: { in: ["**/*.test.ts", tests/e2e, tests/tooling], priority: 10, optional: true }
   tooling: { in: ["*.ts", scripts], priority: -1 }
 rules:
   # plop:rules
-  platform: { may_depend_on: [] }
+  config: { may_depend_on: [] }
+  logging: { may_depend_on: [] }
+  postgres: { may_depend_on: [logging] }
+  rpc_client: { may_depend_on: [] }
+  auth: { may_depend_on: [postgres, rpc_client] }
   brand: { may_depend_on: [] }
   loading_screen: { may_depend_on: [brand] }
   navigation: { may_depend_on: [brand] }
-  courses: { may_depend_on: [platform] }
-  invitations: { may_depend_on: [platform, courses] }
-  tasks: { may_depend_on: [platform, courses] }
-  attempts: { may_depend_on: [platform, tasks] }
-  reviews: { may_depend_on: [platform, attempts] }
-  git: { may_depend_on: [platform, attempts] }
-  notifications: { may_depend_on: [platform, tasks] }
+  courses: { may_depend_on: [postgres, rpc_client] }
+  invitations: { may_depend_on: [postgres, rpc_client, courses] }
+  tasks: { may_depend_on: [postgres, rpc_client, courses] }
+  attempts: { may_depend_on: [postgres, rpc_client, tasks] }
+  reviews: { may_depend_on: [postgres, rpc_client, attempts] }
+  git: { may_depend_on: [postgres, rpc_client, attempts] }
+  notifications: { may_depend_on: [postgres, rpc_client, tasks] }
   app:
     may_depend_on:
       # plop:app-dependencies
-      - platform
-      - brand
+      - config
+      - logging
+      - postgres
+      - auth
       - loading_screen
       - navigation
       - courses
@@ -58,13 +67,15 @@ rules:
       - reviews
       - git
       - notifications
-      - generated
-  generated: { may_depend_on: [app] }
-  test_helpers: { may_depend_on: [platform] }
+  test_helpers: { may_depend_on: [postgres] }
   tests:
     may_depend_on:
       # plop:test-dependencies
-      - platform
+      - config
+      - logging
+      - postgres
+      - rpc_client
+      - auth
       - brand
       - loading_screen
       - navigation
@@ -77,20 +88,6 @@ rules:
       - notifications
       - test_helpers
   navigation_fixture: { may_depend_on: [navigation] }
-  tooling: { may_depend_on: [platform] }
-no_cycles:
-  [
-    platform,
-    brand,
-    loading_screen,
-    navigation,
-    courses,
-    invitations,
-    tasks,
-    attempts,
-    reviews,
-    git,
-    notifications,
-    app,
-  ]
+  tooling: { may_depend_on: [config, logging, postgres, auth] }
+no_cycles: true
 exclude: [".agents/**", ".claude/**", ".codex/**", "generators/**"]

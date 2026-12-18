@@ -102,23 +102,64 @@ await test("разрешает один тернарник", () => {
   assert.deepEqual(lint("const value = ready ? first : second;", "no-nested-ternary"), []);
 });
 
-for (const [name, source, violations] of [
+for (const [name, source, filename, violations] of [
   [
     "разрешает className и style в предметном UI",
     'export const Probe = () => <div className="local" style={{ color: "red" }} />;',
+    "src/modules/probe/view.ui.tsx",
     0,
   ],
   ...["css", "scss", "sass", "less"].map((extension) => [
     `разрешает импорт ${extension} в предметном UI`,
     `import "./styles.${extension}";`,
+    "src/modules/probe/view.ui.tsx",
     0,
   ]),
-  ["сохраняет запрет raw SQL", 'import { sql } from "drizzle-orm";', 1],
-  ["сохраняет запрет прямого драйвера", 'import "pg";', 1],
-  ["сохраняет запрет execute", "database.execute();", 1],
+  [
+    "не срабатывает на queryClient.query в UI",
+    "export const run = (queryClient) => queryClient.query();",
+    "src/modules/probe/view.ui.tsx",
+    0,
+  ],
+  [
+    "сохраняет запрет raw SQL",
+    'import { sql } from "drizzle-orm";',
+    "src/modules/probe/api.server.ts",
+    1,
+  ],
+  [
+    "сохраняет запрет прямого драйвера вне postgres/pool.server.ts",
+    'import "pg";',
+    "src/modules/probe/api.server.ts",
+    1,
+  ],
+  [
+    "сохраняет запрет execute на сервере",
+    "database.execute();",
+    "src/modules/probe/api.server.ts",
+    1,
+  ],
+  [
+    "сохраняет запрет query на сервере вне postgres/pool.server.ts",
+    'pool.query("SELECT 1");',
+    "src/modules/probe/api.server.ts",
+    1,
+  ],
+  [
+    "разрешает pg и pool.query в src/modules/postgres/pool.server.ts",
+    'import { Pool } from "pg";\nconst pool = new Pool();\nawait pool.query("SELECT 1");',
+    "src/modules/postgres/pool.server.ts",
+    0,
+  ],
+  [
+    "сохраняет запрет execute даже в src/modules/postgres/pool.server.ts",
+    "db.execute();",
+    "src/modules/postgres/pool.server.ts",
+    1,
+  ],
 ]) {
   await test(name, () => {
-    const diagnostics = lint(source, "project/module-boundaries", "src/modules/probe/view.ui.tsx");
+    const diagnostics = lint(source, "project/module-boundaries", filename);
 
     assert.equal(diagnostics.length, violations, JSON.stringify(diagnostics));
     assert.ok(diagnostics.every((item) => item.code === "project(module-boundaries)"));
