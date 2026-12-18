@@ -9,12 +9,15 @@ import {
   Link,
 } from "@tanstack/react-router";
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
-import { Button, Text, Title } from "@mantine/core";
-import { Layout } from "../../../src/platform/public.ui.ts";
-import { AppSidebar } from "../../../src/app/sidebar";
-import { CourseBranch } from "../../../src/app/course-branch";
-import type { NavigationCourse } from "../../../src/app/navigation-types";
-import { NavigationComposition, routeNavigation } from "../../../src/app/navigation";
+import { Button, MantineProvider, Text, Title } from "@mantine/core";
+import "@mantine/core/styles.css";
+import {
+  CourseBranch,
+  NavigationComposition,
+  routeNavigation,
+  Sidebar,
+} from "../../../src/modules/navigation/public.ui.ts";
+import type { NavigationCourse } from "../../../src/modules/navigation/public.shared.ts";
 import type { ReactNode } from "react";
 
 const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -126,11 +129,11 @@ function Root() {
   }));
 
   return (
-    <Layout>
+    <MantineProvider defaultColorScheme="auto">
       <NavigationComposition
         routes={navigation}
         renderSidebar={(sidebarProps) => (
-          <AppSidebar
+          <Sidebar
             {...sidebarProps}
             courses={courses}
             renderCourseBranch={(course, heading) => <Branch course={course} heading={heading} />}
@@ -140,7 +143,7 @@ function Root() {
       >
         <Outlet />
       </NavigationComposition>
-    </Layout>
+    </MantineProvider>
   );
 }
 

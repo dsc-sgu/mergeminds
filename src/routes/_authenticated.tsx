@@ -1,8 +1,11 @@
 import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
 import { ORPCError } from "@orpc/client";
 import { useSuspenseQuery, useMutation } from "@tanstack/react-query";
-import { NavigationComposition, routeNavigation } from "../app/navigation";
-import { AppSidebar } from "../app/sidebar";
+import {
+  NavigationComposition,
+  routeNavigation,
+  Sidebar,
+} from "../modules/navigation/public.ui.ts";
 import { authRpc } from "../platform/public.ui.ts";
 
 export const Route = createFileRoute("/_authenticated")({
@@ -38,7 +41,7 @@ function AuthenticatedLayout() {
     <NavigationComposition
       routes={navigationRoutes}
       renderSidebar={(sidebarProps) => (
-        <AppSidebar
+        <Sidebar
           {...sidebarProps}
           courses={[]}
           renderCourseBranch={() => null}

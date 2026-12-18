@@ -12,9 +12,9 @@ const probes = [
     allowed: true,
   },
   {
-    name: "публичный UI оболочки",
-    imports: 'import { Layout } from "../platform/public.ui.ts";',
-    expression: "<Layout>Оболочка</Layout>",
+    name: "публичный UI модуля",
+    imports: 'import { LoadingScreen } from "../modules/loading-screen/public.ui.ts";',
+    expression: "<LoadingScreen />",
     allowed: true,
   },
   {

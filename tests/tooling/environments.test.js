@@ -49,7 +49,10 @@ await test("публичные входы и транзитивные грани
       'export { value } from "../modules/fixture/private.shared.ts";\n',
     );
     run("easement.yml", false, /privacy/);
-    writeFileSync("src/app/probe.ts", 'export { Layout } from "../platform/layout.ui.tsx";\n');
+    writeFileSync(
+      "src/app/probe.ts",
+      'export { createRpcClient } from "../platform/rpc-client.ui.ts";\n',
+    );
     run("easement.yml", false, /privacy/);
     unlinkSync("src/app/probe.ts");
 
@@ -85,6 +88,7 @@ await test("публичные входы и транзитивные грани
     for (const entry of [
       "src/platform/public.server.ts",
       "src/platform/public.shared.ts",
+      "src/modules/navigation/public.shared.ts",
       "src/modules/fixture/public.server.ts",
       "src/modules/fixture/public.shared.ts",
     ]) {

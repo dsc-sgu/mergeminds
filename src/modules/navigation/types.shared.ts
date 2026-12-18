@@ -1,4 +1,8 @@
-import type { Breadcrumb } from "../platform/public.shared.ts";
+/** Общее описание хлебной крошки для чистых функций предметных модулей. */
+export type Breadcrumb = {
+  label: string;
+  href: string;
+};
 
 export type NavigationLink = Breadcrumb & {
   icon?: "tasks" | "attempts" | "members" | "settings";

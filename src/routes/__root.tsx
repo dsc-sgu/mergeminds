@@ -1,7 +1,8 @@
 import { createRootRouteWithContext, HeadContent, Outlet, Scripts } from "@tanstack/react-router";
 import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
-import { ColorSchemeScript, mantineHtmlProps, Text } from "@mantine/core";
-import { Layout, LoadingScreen } from "../platform/public.ui.ts";
+import { ColorSchemeScript, mantineHtmlProps, MantineProvider, Text } from "@mantine/core";
+import "@mantine/core/styles.css";
+import { LoadingScreen } from "../modules/loading-screen/public.ui.ts";
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
   ssr: false,
@@ -31,7 +32,7 @@ function Shell({ children }: { children: React.ReactNode }) {
         <HeadContent />
       </head>
       <body>
-        <Layout>{children}</Layout>
+        <MantineProvider defaultColorScheme="auto">{children}</MantineProvider>
         <Scripts />
       </body>
     </html>

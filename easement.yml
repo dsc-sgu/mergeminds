@@ -7,6 +7,10 @@ accept_augmentations:
 components:
   # plop:components
   platform: { in: src/platform, public: ["src/platform/**/public.*"] }
+  brand: { in: src/modules/brand, public: ["src/modules/brand/**/public.*"] }
+  loading_screen:
+    { in: src/modules/loading-screen, public: ["src/modules/loading-screen/**/public.*"] }
+  navigation: { in: src/modules/navigation, public: ["src/modules/navigation/**/public.*"] }
   courses: { in: src/modules/courses, public: ["src/modules/courses/**/public.*"], optional: true }
   invitations:
     { in: src/modules/invitations, public: ["src/modules/invitations/**/public.*"], optional: true }
@@ -30,17 +34,23 @@ components:
 rules:
   # plop:rules
   platform: { may_depend_on: [] }
-  courses: { may_depend_on: [platform] }
-  invitations: { may_depend_on: [platform, courses] }
-  tasks: { may_depend_on: [platform, courses] }
-  attempts: { may_depend_on: [platform, tasks] }
-  reviews: { may_depend_on: [platform, attempts] }
-  git: { may_depend_on: [platform, attempts] }
-  notifications: { may_depend_on: [platform, tasks] }
+  brand: { may_depend_on: [] }
+  loading_screen: { may_depend_on: [brand] }
+  navigation: { may_depend_on: [brand] }
+  courses: { may_depend_on: [platform, navigation] }
+  invitations: { may_depend_on: [platform, navigation, courses] }
+  tasks: { may_depend_on: [platform, navigation, courses] }
+  attempts: { may_depend_on: [platform, navigation, tasks] }
+  reviews: { may_depend_on: [platform, navigation, attempts] }
+  git: { may_depend_on: [platform, navigation, attempts] }
+  notifications: { may_depend_on: [platform, navigation, tasks] }
   app:
     may_depend_on:
       # plop:app-dependencies
       - platform
+      - brand
+      - loading_screen
+      - navigation
       - courses
       - invitations
       - tasks
@@ -55,6 +65,9 @@ rules:
     may_depend_on:
       # plop:test-dependencies
       - platform
+      - brand
+      - loading_screen
+      - navigation
       - courses
       - invitations
       - tasks
@@ -63,7 +76,21 @@ rules:
       - git
       - notifications
       - test_helpers
-  navigation_fixture: { may_depend_on: [platform, app, generated] }
+  navigation_fixture: { may_depend_on: [navigation] }
   tooling: { may_depend_on: [platform] }
-no_cycles: [platform, courses, invitations, tasks, attempts, reviews, git, notifications]
+no_cycles:
+  [
+    platform,
+    brand,
+    loading_screen,
+    navigation,
+    courses,
+    invitations,
+    tasks,
+    attempts,
+    reviews,
+    git,
+    notifications,
+    app,
+  ]
 exclude: [".agents/**", ".claude/**", ".codex/**", "generators/**"]

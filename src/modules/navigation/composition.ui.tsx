@@ -6,8 +6,8 @@ import {
 } from "@tanstack/react-router";
 import { useQueries, type UseQueryOptions } from "@tanstack/react-query";
 import type { ReactNode } from "react";
-import { AppLayout } from "../platform/public.ui.ts";
-import type { Breadcrumb } from "../platform/public.shared.ts";
+import { AppLayout } from "./layout.ui.tsx";
+import type { Breadcrumb } from "./types.shared.ts";
 
 declare module "@tanstack/react-router" {
   // oxlint-disable-next-line typescript/consistent-type-definitions -- module augmentation: слияние с типами TanStack Router
@@ -16,11 +16,13 @@ declare module "@tanstack/react-router" {
   }
 }
 
-/** Запись реестра с типами, скрытыми только внутри сборки навигации. */
+/** Запись реестра с типами, скрытыми только внутри модуля навигации. */
 type RouteNavigation = {
   routeId: string;
   breadcrumbs: (data: unknown) => readonly Breadcrumb[];
-  query?: (loaderData: unknown) => Pick<UseQueryOptions, "queryKey" | "queryFn" | "staleTime">;
+  queryOptions?: (
+    loaderData: unknown,
+  ) => Pick<UseQueryOptions, "queryKey" | "queryFn" | "staleTime">;
   courseId?: (data: unknown) => string;
 };
 
@@ -47,7 +49,7 @@ export function routeNavigation<TRoute extends AnyRoute>(
       return route.id;
     },
     breadcrumbs: (data) => breadcrumbs(data as Data),
-    query: query ? (data) => query(data as Data) : undefined,
+    queryOptions: query ? (data) => query(data as Data) : undefined,
     courseId: courseId ? (data) => courseId(data as Data) : undefined,
   };
 }
@@ -114,11 +116,11 @@ function useNavigationRouteData(
   });
 
   const routeQueries = activeNavigationRoutes.flatMap(({ source, loaderData }) => {
-    if (!source.query) {
+    if (!source.queryOptions) {
       return [];
     }
 
-    return [{ routeId: source.routeId, options: source.query(loaderData) }];
+    return [{ routeId: source.routeId, options: source.queryOptions(loaderData) }];
   });
   const queryResults = useQueries({
     queries: routeQueries.map(({ options }) => options),

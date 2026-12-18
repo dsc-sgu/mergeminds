@@ -10,7 +10,7 @@ import {
   SidebarSimpleIcon,
   SunIcon,
 } from "@phosphor-icons/react";
-import type { Breadcrumb } from "../public.shared.ts";
+import type { Breadcrumb } from "./types.shared.ts";
 import "./styles.css";
 
 export type AppLayoutProps = {
