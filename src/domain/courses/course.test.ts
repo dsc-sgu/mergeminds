@@ -1,7 +1,10 @@
 import { describe, expect, expectTypeOf, it } from "vitest";
 import {
-  change,
+  addGroupInput,
+  deleteCourseInput,
   normalizeGroupName,
+  saveSettingsInput,
+  setStatusInput,
   type JoinParticipation,
   type Participation,
 } from "./course.shared.ts";
@@ -38,19 +41,30 @@ describe("типы участия в курсе", () => {
 });
 
 describe("валидация версии в операциях изменения курса", () => {
-  it("требует положительную целую версию в пределах int4 для save, state и delete", () => {
-    expect(change.safeParse({ action: "state", status: "open", version: 1 }).success).toBe(true);
-    expect(change.safeParse({ action: "delete", name: "Курс", version: 2147483647 }).success).toBe(
+  it("требует положительную целую версию в пределах int4 для saveSettings, setStatus и deleteCourse", () => {
+    const validSettings = { name: "Курс", description: "Описание", emoji: "📚" } as const;
+
+    expect(
+      saveSettingsInput.safeParse({ courseId: 1n, settings: validSettings, version: 1 }).success,
+    ).toBe(true);
+    expect(setStatusInput.safeParse({ courseId: 1n, status: "open", version: 1 }).success).toBe(
       true,
     );
-    expect(change.safeParse({ action: "addGroup" }).success).toBe(true);
+    expect(
+      deleteCourseInput.safeParse({ courseId: 1n, name: "Курс", version: 2147483647 }).success,
+    ).toBe(true);
+    expect(addGroupInput.safeParse({ courseId: 1n }).success).toBe(true);
 
-    expect(change.safeParse({ action: "state", status: "open" }).success).toBe(false);
-    expect(change.safeParse({ action: "state", status: "open", version: 0 }).success).toBe(false);
-    expect(change.safeParse({ action: "state", status: "open", version: 2147483648 }).success).toBe(
+    expect(setStatusInput.safeParse({ courseId: 1n, status: "open" }).success).toBe(false);
+    expect(setStatusInput.safeParse({ courseId: 1n, status: "open", version: 0 }).success).toBe(
       false,
     );
-    expect(change.safeParse({ action: "delete", name: "Курс" }).success).toBe(false);
-    expect(change.safeParse({ action: "delete", name: "Курс", version: 1.5 }).success).toBe(false);
+    expect(
+      setStatusInput.safeParse({ courseId: 1n, status: "open", version: 2147483648 }).success,
+    ).toBe(false);
+    expect(deleteCourseInput.safeParse({ courseId: 1n, name: "Курс" }).success).toBe(false);
+    expect(deleteCourseInput.safeParse({ courseId: 1n, name: "Курс", version: 1.5 }).success).toBe(
+      false,
+    );
   });
 });
