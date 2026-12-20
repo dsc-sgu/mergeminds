@@ -121,11 +121,11 @@ export const loader = (context: ContextWithDatabase, source: Source) => context.
     expected: "isolation",
   },
   {
-    file: "src/business/auth/guard-probe.server.ts",
+    file: "src/domain/auth/guard-probe.server.ts",
     command: ["easement", "check"],
     source:
       'import { listUsers } from "../../use-cases/auth/list-users.server.ts";\n\nexport const read = (...args: Parameters<typeof listUsers>) => listUsers(...args);',
-    expected: "business_helpers -> use_cases",
+    expected: "domain -> use_cases",
   },
 ];
 

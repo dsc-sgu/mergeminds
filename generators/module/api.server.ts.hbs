@@ -1,6 +1,6 @@
 import { implement } from "@orpc/server";
 {{#if updatedBy}}
-import type { User } from "../../business/auth/user.shared.ts";
+import type { User } from "../../domain/auth/user.shared.ts";
 import { requireUser } from "../auth/require-user.server.ts";
 {{/if}}
 import { contract, type Entry } from "./contract.shared.ts";

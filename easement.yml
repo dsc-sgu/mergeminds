@@ -8,6 +8,8 @@ components:
   logging: { in: src/modules/logging, public: ["src/modules/logging/**/public.*"] }
   postgres: { in: src/modules/postgres, public: ["src/modules/postgres/**/public.*"] }
   rpc_client: { in: src/modules/rpc-client, public: ["src/modules/rpc-client/**/public.*"] }
+  session_token:
+    { in: src/modules/session-token, public: ["src/modules/session-token/**/public.*"] }
   brand: { in: src/modules/brand, public: ["src/modules/brand/**/public.*"] }
   loading_screen:
     { in: src/modules/loading-screen, public: ["src/modules/loading-screen/**/public.*"] }
@@ -15,8 +17,8 @@ components:
   presentation: { in: src/presentation }
   routes: { in: [src/routes, src/router.tsx, src/routeTree.gen.ts] }
   use_cases: { in: "src/use-cases/*/*", isolated: true }
-  business_helpers: { in: src/business, optional: true }
-  policies: { in: "src/business/**/*.shared.ts", priority: 1 }
+  domain: { in: src/domain, optional: true }
+  domain_shared: { in: "src/domain/**/*.shared.ts", priority: 1 }
   data: { in: src/data }
   app:
     in: src/app
@@ -36,11 +38,12 @@ rules:
   logging: { may_depend_on: [] }
   postgres: { may_depend_on: [logging] }
   rpc_client: { may_depend_on: [] }
+  session_token: { may_depend_on: [] }
   brand: { may_depend_on: [] }
   loading_screen: { may_depend_on: [brand] }
   navigation: { may_depend_on: [brand] }
   presentation:
-    may_depend_on: [rpc_client, brand, loading_screen, navigation, policies]
+    may_depend_on: [rpc_client, brand, loading_screen, navigation, domain_shared]
     forbid_external: &database_packages [drizzle-orm, "drizzle-orm/*", pg, pg-pool, postgres]
     # По разрешённому символу, даже если подключение пришло из контекста без импорта БД.
     forbid_symbol: &database_operations
@@ -64,14 +67,14 @@ rules:
       - "@types/pg.Pool.query"
       - "@types/pg.ClientBase.query"
   routes:
-    may_depend_on: [presentation, policies, app, brand, loading_screen, navigation]
+    may_depend_on: [presentation, domain_shared, app, brand, loading_screen, navigation]
     forbid_external: *database_packages
     forbid_symbol: *database_operations
-  use_cases: { may_depend_on: [business_helpers, policies, data, postgres, logging] }
-  business_helpers: { may_depend_on: [policies, data, postgres, logging] }
-  policies: { may_depend_on: [] }
-  data: { may_depend_on: [postgres, policies] }
-  app: { may_depend_on: [presentation, use_cases, config, logging, postgres, policies] }
+  use_cases: { may_depend_on: [domain, domain_shared, data, postgres, logging, session_token] }
+  domain: { may_depend_on: [domain_shared], forbid_external: *database_packages }
+  domain_shared: { may_depend_on: [] }
+  data: { may_depend_on: [postgres, domain_shared] }
+  app: { may_depend_on: [presentation, use_cases, config, logging, postgres, domain_shared] }
   test_helpers: { may_depend_on: [postgres] }
   tests:
     may_depend_on:
@@ -86,7 +89,7 @@ rules:
         presentation,
         app,
         use_cases,
-        policies,
+        domain_shared,
         test_helpers,
       ]
   navigation_fixture: { may_depend_on: [navigation] }
