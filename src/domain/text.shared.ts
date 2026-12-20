@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-const lengthOf = (text: string) => Array.from(text).length;
+export const lengthOf = (text: string) => Array.from(text).length;
 
 export function requiredText(maxLength: number) {
   return z

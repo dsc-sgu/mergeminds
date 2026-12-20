@@ -22,7 +22,7 @@ test("вход и выход защищают страницу", async ({ page, 
   expect((await page.context().cookies()).some((cookie) => cookie.name === "session")).toBe(false);
 
   login.release();
-  await expect(page.getByText("anna@example.test")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Меню аккаунта: Анна Иванова" })).toBeVisible();
 
   const authenticatedDocument = await page.request.get("/");
   const authenticatedHtml = await authenticatedDocument.text();
@@ -42,7 +42,7 @@ test("вход и выход защищают страницу", async ({ page, 
   await page.getByRole("menuitem", { name: "Тёмная" }).click();
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("data-mantine-color-scheme", "dark");
-  await expect(page.getByText("anna@example.test")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Меню аккаунта: Анна Иванова" })).toBeVisible();
 
   const logout = await holdRequest("**/rpc/auth/logout");
 

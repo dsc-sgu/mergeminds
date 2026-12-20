@@ -112,7 +112,9 @@ function useNavigationRouteData(
   const activeNavigationRoutes = matches.flatMap((match) => {
     const source = routes.find((route) => route.routeId === match.routeId);
 
-    return source ? [{ source, loaderData: match.loaderData }] : [];
+    return source && (!source.courseId || match.loaderData !== undefined)
+      ? [{ source, loaderData: match.loaderData }]
+      : [];
   });
 
   const routeQueries = activeNavigationRoutes.flatMap(({ source, loaderData }) => {

@@ -15,6 +15,8 @@ import { Route as AuthenticatedIndexRouteImport } from './routes/_authenticated.
 import { Route as HealthLiveRouteImport } from './routes/health/live'
 import { Route as HealthReadyRouteImport } from './routes/health/ready'
 import { Route as RpcSplatRouteImport } from './routes/rpc/$'
+import { Route as AuthenticatedCoursesNewRouteImport } from './routes/_authenticated.courses.new'
+import { Route as AuthenticatedCoursesCourseIdChar123SectionChar125RouteImport } from './routes/_authenticated.courses.$courseId.{-$section}'
 
 const AuthenticatedRoute = AuthenticatedRouteImport.update({
   id: '/_authenticated',
@@ -45,6 +47,17 @@ const RpcSplatRoute = RpcSplatRouteImport.update({
   path: '/rpc/$',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuthenticatedCoursesNewRoute = AuthenticatedCoursesNewRouteImport.update({
+  id: '/courses/new',
+  path: '/courses/new',
+  getParentRoute: () => AuthenticatedRoute,
+} as any)
+const AuthenticatedCoursesCourseIdChar123SectionChar125Route =
+  AuthenticatedCoursesCourseIdChar123SectionChar125RouteImport.update({
+    id: '/courses/$courseId/{-$section}',
+    path: '/courses/$courseId/{-$section}',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AuthenticatedIndexRoute
@@ -52,6 +65,8 @@ export interface FileRoutesByFullPath {
   '/health/live': typeof HealthLiveRoute
   '/health/ready': typeof HealthReadyRoute
   '/rpc/$': typeof RpcSplatRoute
+  '/courses/new': typeof AuthenticatedCoursesNewRoute
+  '/courses/$courseId/{-$section}': typeof AuthenticatedCoursesCourseIdChar123SectionChar125Route
 }
 export interface FileRoutesByTo {
   '/login': typeof LoginRoute
@@ -59,6 +74,8 @@ export interface FileRoutesByTo {
   '/health/ready': typeof HealthReadyRoute
   '/rpc/$': typeof RpcSplatRoute
   '/': typeof AuthenticatedIndexRoute
+  '/courses/new': typeof AuthenticatedCoursesNewRoute
+  '/courses/$courseId/{-$section}': typeof AuthenticatedCoursesCourseIdChar123SectionChar125Route
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -68,12 +85,28 @@ export interface FileRoutesById {
   '/health/ready': typeof HealthReadyRoute
   '/rpc/$': typeof RpcSplatRoute
   '/_authenticated/': typeof AuthenticatedIndexRoute
+  '/_authenticated/courses/new': typeof AuthenticatedCoursesNewRoute
+  '/_authenticated/courses/$courseId/{-$section}': typeof AuthenticatedCoursesCourseIdChar123SectionChar125Route
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/login' | '/health/live' | '/health/ready' | '/rpc/$'
+  fullPaths:
+    | '/'
+    | '/login'
+    | '/health/live'
+    | '/health/ready'
+    | '/rpc/$'
+    | '/courses/new'
+    | '/courses/$courseId/{-$section}'
   fileRoutesByTo: FileRoutesByTo
-  to: '/login' | '/health/live' | '/health/ready' | '/rpc/$' | '/'
+  to:
+    | '/login'
+    | '/health/live'
+    | '/health/ready'
+    | '/rpc/$'
+    | '/'
+    | '/courses/new'
+    | '/courses/$courseId/{-$section}'
   id:
     | '__root__'
     | '/_authenticated'
@@ -82,6 +115,8 @@ export interface FileRouteTypes {
     | '/health/ready'
     | '/rpc/$'
     | '/_authenticated/'
+    | '/_authenticated/courses/new'
+    | '/_authenticated/courses/$courseId/{-$section}'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -136,15 +171,34 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof RpcSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_authenticated/courses/new': {
+      id: '/_authenticated/courses/new'
+      path: '/courses/new'
+      fullPath: '/courses/new'
+      preLoaderRoute: typeof AuthenticatedCoursesNewRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/courses/$courseId/{-$section}': {
+      id: '/_authenticated/courses/$courseId/{-$section}'
+      path: '/courses/$courseId/{-$section}'
+      fullPath: '/courses/$courseId/{-$section}'
+      preLoaderRoute: typeof AuthenticatedCoursesCourseIdChar123SectionChar125RouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
   }
 }
 
 interface AuthenticatedRouteChildren {
   AuthenticatedIndexRoute: typeof AuthenticatedIndexRoute
+  AuthenticatedCoursesNewRoute: typeof AuthenticatedCoursesNewRoute
+  AuthenticatedCoursesCourseIdChar123SectionChar125Route: typeof AuthenticatedCoursesCourseIdChar123SectionChar125Route
 }
 
 const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedIndexRoute: AuthenticatedIndexRoute,
+  AuthenticatedCoursesNewRoute: AuthenticatedCoursesNewRoute,
+  AuthenticatedCoursesCourseIdChar123SectionChar125Route:
+    AuthenticatedCoursesCourseIdChar123SectionChar125Route,
 }
 
 const AuthenticatedRouteWithChildren = AuthenticatedRoute._addFileChildren(
