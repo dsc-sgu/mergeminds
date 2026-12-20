@@ -88,22 +88,26 @@ it("версия общая для настроек, смены состояни
     const courseId = await owner.create(settings);
 
     // Повторный перевод в текущее состояние с актуальной версией не меняет версию и аудит.
-    expect(await owner.setStatus({ courseId, status: "draft", version: 1 })).toEqual({
+    expect(await owner.setStatus({ courseId, status: "draft", expectedVersion: 1 })).toEqual({
       version: 1,
     });
     expect(await owner.get(courseId)).toMatchObject({ version: 1, status: "draft" });
 
     // Смена состояния увеличивает версию; устаревшее сохранение отклоняется.
-    expect(await owner.setStatus({ courseId, status: "open", version: 1 })).toEqual({
+    expect(await owner.setStatus({ courseId, status: "open", expectedVersion: 1 })).toEqual({
       version: 2,
     });
-    await expect(owner.saveSettings({ courseId, settings, version: 1 })).rejects.toMatchObject({
+    await expect(
+      owner.saveSettings({ courseId, settings, expectedVersion: 1 }),
+    ).rejects.toMatchObject({
       code: "STALE_COURSE",
       status: 409,
     });
 
     // Повторный перевод в уже текущее состояние с устаревшей версией отклоняется.
-    await expect(owner.setStatus({ courseId, status: "open", version: 1 })).rejects.toMatchObject({
+    await expect(
+      owner.setStatus({ courseId, status: "open", expectedVersion: 1 }),
+    ).rejects.toMatchObject({
       code: "STALE_COURSE",
       status: 409,
     });
@@ -132,14 +136,18 @@ it("версия общая для настроек, смены состояни
       await owner.saveSettings({
         courseId,
         settings: { ...settings, emoji: "💻" },
-        version: 2,
+        expectedVersion: 2,
       }),
     ).toEqual({ version: 3 });
-    await expect(owner.setStatus({ courseId, status: "draft", version: 2 })).rejects.toMatchObject({
+    await expect(
+      owner.setStatus({ courseId, status: "draft", expectedVersion: 2 }),
+    ).rejects.toMatchObject({
       code: "STALE_COURSE",
       status: 409,
     });
-    await expect(owner.deleteCourse({ courseId, name: "Курс", version: 2 })).rejects.toMatchObject({
+    await expect(
+      owner.deleteCourse({ courseId, name: "Курс", expectedVersion: 2 }),
+    ).rejects.toMatchObject({
       code: "STALE_COURSE",
       status: 409,
     });
@@ -151,36 +159,42 @@ it("версия общая для настроек, смены состояни
     });
 
     // Возврат в подготовку увеличивает версию; устаревшее открытие и сохранение отклоняются.
-    expect(await owner.setStatus({ courseId, status: "draft", version: 3 })).toEqual({
+    expect(await owner.setStatus({ courseId, status: "draft", expectedVersion: 3 })).toEqual({
       version: 4,
     });
-    await expect(owner.setStatus({ courseId, status: "open", version: 3 })).rejects.toMatchObject({
+    await expect(
+      owner.setStatus({ courseId, status: "open", expectedVersion: 3 }),
+    ).rejects.toMatchObject({
       code: "STALE_COURSE",
       status: 409,
     });
-    await expect(owner.saveSettings({ courseId, settings, version: 3 })).rejects.toMatchObject({
+    await expect(
+      owner.saveSettings({ courseId, settings, expectedVersion: 3 }),
+    ).rejects.toMatchObject({
       code: "STALE_COURSE",
       status: 409,
     });
 
     // Версия вне диапазона int4 отклоняется валидацией с 400 BAD_REQUEST.
     await expect(
-      owner.saveSettings({ courseId, settings, version: 2147483648 }),
+      owner.saveSettings({ courseId, settings, expectedVersion: 2147483648 }),
     ).rejects.toMatchObject({ code: "BAD_REQUEST", status: 400 });
 
     // Проверка имени при удалении сохраняется.
-    await expect(owner.deleteCourse({ courseId, name: "Курс ", version: 4 })).rejects.toMatchObject(
-      { code: "NAME_CHANGED", status: 409 },
-    );
+    await expect(
+      owner.deleteCourse({ courseId, name: "Курс ", expectedVersion: 4 }),
+    ).rejects.toMatchObject({ code: "NAME_CHANGED", status: 409 });
 
     // Удаление с актуальной версией увеличивает версию и закрывает доступ.
-    expect(await owner.deleteCourse({ courseId, name: "кУРС", version: 4 })).toEqual({
+    expect(await owner.deleteCourse({ courseId, name: "кУРС", expectedVersion: 4 })).toEqual({
       version: 5,
     });
     expect(await owner.list()).toEqual([]);
     await expect(owner.get(courseId)).rejects.toMatchObject({ code: "NOT_FOUND", status: 404 });
     await expect(owner.roster(courseId)).rejects.toMatchObject({ code: "NOT_FOUND", status: 404 });
-    await expect(owner.setStatus({ courseId, status: "open", version: 5 })).rejects.toMatchObject({
+    await expect(
+      owner.setStatus({ courseId, status: "open", expectedVersion: 5 }),
+    ).rejects.toMatchObject({
       code: "NOT_FOUND",
       status: 404,
     });
@@ -255,14 +269,18 @@ it("вступление не заменяет роль, студент не в�
       code: "FORBIDDEN",
       status: 403,
     });
-    await expect(other.saveSettings({ courseId, settings, version: 1 })).rejects.toMatchObject({
+    await expect(
+      other.saveSettings({ courseId, settings, expectedVersion: 1 }),
+    ).rejects.toMatchObject({
       code: "FORBIDDEN",
       status: 403,
     });
 
-    await owner.setStatus({ courseId, status: "open", version: 1 });
+    await owner.setStatus({ courseId, status: "open", expectedVersion: 1 });
     expect(await other.get(courseId)).toMatchObject({ description: " текст " });
-    await expect(owner.setStatus({ courseId, status: "draft", version: 2 })).rejects.toMatchObject({
+    await expect(
+      owner.setStatus({ courseId, status: "draft", expectedVersion: 2 }),
+    ).rejects.toMatchObject({
       code: "HAS_STUDENTS",
       status: 409,
     });
@@ -340,10 +358,12 @@ it("только владелец управляет преподавателя�
     await joinCourse(db, courseId, users[1].id, { role: "teacher" }, now);
     const { teachers } = await other.roster(courseId);
 
-    await other.saveSettings({ courseId, settings, version: 1 });
+    await other.saveSettings({ courseId, settings, expectedVersion: 1 });
     await other.addGroup({ courseId });
-    await other.setStatus({ courseId, status: "open", version: 2 });
-    await expect(other.deleteCourse({ courseId, name: "Курс", version: 3 })).rejects.toMatchObject({
+    await other.setStatus({ courseId, status: "open", expectedVersion: 2 });
+    await expect(
+      other.deleteCourse({ courseId, name: "Курс", expectedVersion: 3 }),
+    ).rejects.toMatchObject({
       code: "FORBIDDEN",
       status: 403,
     });
@@ -383,7 +403,7 @@ it("независимые подключения сериализуют уда�
     );
     const [group] = (await owner.roster(courseId)).groups;
 
-    await owner.setStatus({ courseId, status: "open", version: 1 });
+    await owner.setStatus({ courseId, status: "open", expectedVersion: 1 });
     const [joined, returned] = await Promise.allSettled([
       joinCourse(
         database.db,
@@ -395,7 +415,7 @@ it("независимые подключения сериализуют уда�
         },
         now,
       ),
-      second.setStatus({ courseId, status: "draft", version: 2 }),
+      second.setStatus({ courseId, status: "draft", expectedVersion: 2 }),
     ]);
 
     expect(joined).toMatchObject({ value: "JOINED" });
@@ -413,7 +433,7 @@ it("независимые подключения сериализуют уда�
 
     const deleteVersion = currentCourse.role === "student" ? 0 : currentCourse.version;
 
-    await owner.deleteCourse({ courseId, name: "Курс", version: deleteVersion });
+    await owner.deleteCourse({ courseId, name: "Курс", expectedVersion: deleteVersion });
     const audit = await database.pool.query(
       "select version,deleted_by,deleted_at,(select count(*) from memberships) as people,(select count(*) from student_groups) as groups from courses",
     );
@@ -463,14 +483,16 @@ it("права владельца в одном курсе не дают пра�
       joinCourse(db, courseId, users[1].id, { role: "student", groupId: group }, now);
 
     await expect(other.roster(courseId)).rejects.toMatchObject({ code: "FORBIDDEN", status: 403 });
-    await expect(other.setStatus({ courseId, status: "open", version: 1 })).rejects.toMatchObject({
+    await expect(
+      other.setStatus({ courseId, status: "open", expectedVersion: 1 }),
+    ).rejects.toMatchObject({
       code: "FORBIDDEN",
       status: 403,
     });
     expect(await join(foreign)).toBe("ROSTER_CHANGED");
     expect(await join(groupId)).toBe("JOINED");
 
-    await owner.setStatus({ courseId, status: "open", version: 1 });
+    await owner.setStatus({ courseId, status: "open", expectedVersion: 1 });
     const { students } = await owner.roster(courseId);
 
     await expect(
@@ -504,17 +526,19 @@ it("проверяет текущее название при удалении �
     await joinCourse(db, courseId, users[1].id, { role: "teacher" }, now);
     await other.saveSettings({
       courseId,
-      version: 1,
+      expectedVersion: 1,
       settings: { ...settings, name: "Практика" },
     });
-    await expect(owner.deleteCourse({ courseId, name: "Курс", version: 1 })).rejects.toMatchObject({
+    await expect(
+      owner.deleteCourse({ courseId, name: "Курс", expectedVersion: 1 }),
+    ).rejects.toMatchObject({
       code: "NAME_CHANGED",
       status: 409,
     });
     await expect(
-      owner.deleteCourse({ courseId, name: "ПРАКТИКА", version: 1 }),
+      owner.deleteCourse({ courseId, name: "ПРАКТИКА", expectedVersion: 1 }),
     ).rejects.toMatchObject({ code: "STALE_COURSE", status: 409 });
-    await owner.deleteCourse({ courseId, name: "ПРАКТИКА", version: 2 });
+    await owner.deleteCourse({ courseId, name: "ПРАКТИКА", expectedVersion: 2 });
 
     await expect(other.get(courseId)).rejects.toMatchObject({ code: "NOT_FOUND", status: 404 });
     expect(await other.list()).toEqual([]);
@@ -554,7 +578,7 @@ union all select created_at,created_by,updated_at,updated_by from memberships`);
 
     await other.saveSettings({
       courseId,
-      version: 1,
+      expectedVersion: 1,
       settings: { ...settings, name: "Практика" },
     });
     const courseAudit = async () =>
@@ -568,7 +592,7 @@ union all select created_at,created_by,updated_at,updated_by from memberships`);
     });
 
     time.set("2026-11-06T12:00:00Z");
-    await owner.setStatus({ courseId, status: "open", version: 2 });
+    await owner.setStatus({ courseId, status: "open", expectedVersion: 2 });
     await owner.renameGroup({ courseId, groupId: second, name: "Проект" });
     const changed = { updated_at: time.now(), updated_by: String(users[0].id) };
 
@@ -576,7 +600,7 @@ union all select created_at,created_by,updated_at,updated_by from memberships`);
 
     // Повторный перевод в уже текущее состояние не меняет аудит и версию.
     time.set("2026-11-06T18:00:00Z");
-    expect(await other.setStatus({ courseId, status: "open", version: 3 })).toEqual({
+    expect(await other.setStatus({ courseId, status: "open", expectedVersion: 3 })).toEqual({
       version: 3,
     });
     expect(await courseAudit()).toEqual({ ...creation, ...changed });
@@ -620,7 +644,7 @@ union all select created_at,created_by,updated_at,updated_by from memberships`);
       { created_at: joined, created_by: String(teacher), ...changed, updated_at: moved },
     ]);
 
-    await owner.deleteCourse({ courseId, name: "Практика", version: 3 });
+    await owner.deleteCourse({ courseId, name: "Практика", expectedVersion: 3 });
     expect(await courseAudit()).toEqual({ ...creation, ...changed, updated_at: time.now() });
   } finally {
     await db.close();
@@ -652,8 +676,8 @@ it("список курсов возвращает черновики и отк�
     const openId = await owner.create({ ...settings, name: "Открытый" });
     const deletedId = await owner.create({ ...settings, name: "Удалённый" });
 
-    await owner.setStatus({ courseId: openId, status: "open", version: 1 });
-    await owner.deleteCourse({ courseId: deletedId, name: "Удалённый", version: 1 });
+    await owner.setStatus({ courseId: openId, status: "open", expectedVersion: 1 });
+    await owner.deleteCourse({ courseId: deletedId, name: "Удалённый", expectedVersion: 1 });
 
     expect(await owner.list()).toEqual([
       { id: draftId, name: "Черновик", emoji: "📚", role: "owner", status: "draft" },

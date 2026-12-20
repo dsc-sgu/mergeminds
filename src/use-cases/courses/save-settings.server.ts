@@ -17,7 +17,7 @@ export function saveSettings(
     const updated = await data.saveSettings(
       tx,
       input.courseId,
-      input.version,
+      input.expectedVersion,
       input.settings,
       update,
     );

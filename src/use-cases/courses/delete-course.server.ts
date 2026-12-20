@@ -21,7 +21,7 @@ export function deleteCourse(
       return "NAME_CHANGED";
     }
 
-    const updated = await data.markDeleted(tx, input.courseId, input.version, update);
+    const updated = await data.markDeleted(tx, input.courseId, input.expectedVersion, update);
 
     return updated.success ? { version: updated.version } : "STALE_COURSE";
   });
