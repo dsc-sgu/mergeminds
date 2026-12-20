@@ -25,6 +25,7 @@ components:
       - src/app/request-context.server.ts
       - src/app/readiness.server.ts
     surfaces:
+      cli_seed: { in: src/app/seed.server.ts, importers: [tooling] }
       test_wiring: { in: src/app/create-context.server.ts, importers: [tests] }
   test_helpers: { in: tests/helpers, allow_importers: [tests] }
   navigation_fixture: { in: tests/fixtures/navigation, priority: 20, optional: true }
@@ -43,6 +44,9 @@ rules:
     forbid_external: &database_packages [drizzle-orm, "drizzle-orm/*", pg, pg-pool, postgres]
     # По разрешённому символу, даже если подключение пришло из контекста без импорта БД.
     forbid_symbol: &database_operations
+      - drizzle-orm.BasePgAsyncDatabase.$count
+      - drizzle-orm.BasePgAsyncDatabase.$with
+      - drizzle-orm.BasePgAsyncDatabase.refreshMaterializedView
       - drizzle-orm.BasePgAsyncDatabase.select
       - drizzle-orm.BasePgAsyncDatabase.selectDistinct
       - drizzle-orm.BasePgAsyncDatabase.selectDistinctOn
@@ -54,6 +58,9 @@ rules:
       - drizzle-orm.BasePgAsyncDatabase.execute
       - drizzle-orm.PgAsyncDatabase.transaction
       - drizzle-orm.PgAsyncTransaction.transaction
+      - drizzle-orm.PgAsyncTransaction.setTransaction
+      - drizzle-orm.PgAsyncTransaction.rollback
+      - "@types/pg.Pool.connect"
       - "@types/pg.Pool.query"
       - "@types/pg.ClientBase.query"
   routes:
@@ -83,7 +90,7 @@ rules:
         test_helpers,
       ]
   navigation_fixture: { may_depend_on: [navigation] }
-  tooling: { may_depend_on: [config, logging, postgres, use_cases] }
+  tooling: { may_depend_on: [config, logging, postgres, app] }
 strict: true
 no_cycles: true
 exclude: [".agents/**", ".claude/**", ".codex/**", "generators/**"]

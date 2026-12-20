@@ -1,6 +1,6 @@
-import { checkReadiness } from "../use-cases/health/check-readiness.server.ts";
 import { getDatabase } from "./database.server.ts";
 
+// Инфраструктурный health check, не предметная операция.
 export function checkDatabaseReadiness() {
-  return checkReadiness(getDatabase().ping);
+  return getDatabase().ping();
 }

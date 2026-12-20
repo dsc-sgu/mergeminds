@@ -104,6 +104,16 @@ export const loader = ({ context: { db: connection } }: { context: ContextWithDa
     expected: "routes must not use drizzle-orm.BasePgAsyncDatabase.selectDistinct",
   },
   {
+    file: "src/routes/guard-probe.ts",
+    command: ["easement", "check"],
+    source: `import type { ContextWithDatabase } from "../app/request-context.server.ts";
+
+type Source = Parameters<ContextWithDatabase["db"]["$count"]>[0];
+
+export const loader = (context: ContextWithDatabase, source: Source) => context.db.$count(source);`,
+    expected: "routes must not use drizzle-orm.BasePgAsyncDatabase.$count",
+  },
+  {
     file: "src/use-cases/fixture/guard-probe.server.ts",
     command: ["easement", "check"],
     source:

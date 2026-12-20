@@ -1,5 +1,6 @@
 import { oc } from "@orpc/contract";
 import { z } from "zod";
+import type { User } from "../../business/auth/user.shared.ts";
 
 const userSchema = z.object({
   id: z.bigint(),
@@ -7,7 +8,7 @@ const userSchema = z.object({
   email: z.string(),
   createdAt: z.date(),
   updatedAt: z.date(),
-});
+}) satisfies z.ZodType<User>;
 const authenticated = oc.errors({ UNAUTHORIZED: {} });
 
 export const authContract = {
