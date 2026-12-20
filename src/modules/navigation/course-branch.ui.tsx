@@ -90,6 +90,7 @@ export function CourseBranch({
         {state.status === "ready" && (
           <>
             <div className="mm-task-links" aria-label="Задания курса">
+              {state.tasks.length === 0 && <span className="mm-group-label">Заданий пока нет</span>}
               {state.tasks.map((link) => (
                 <NavigationItem key={link.href} path={path} link={link} />
               ))}

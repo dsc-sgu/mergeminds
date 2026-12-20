@@ -1,0 +1,356 @@
+import { connect } from "../../src/modules/postgres/public.server.ts";
+import { test, expect, type Page } from "@playwright/test";
+
+function database() {
+  if (!process.env.DATABASE_URL) {
+    throw new Error("Задайте DATABASE_URL для E2E");
+  }
+
+  return connect(process.env.DATABASE_URL);
+}
+
+const created = new Set<string>();
+
+test.afterEach(async () => {
+  if (!created.size) {
+    return;
+  }
+
+  const { pool } = database();
+
+  try {
+    for (const id of created) {
+      await pool.query("delete from memberships where course_id=$1", [id]);
+      await pool.query("delete from student_groups where course_id=$1", [id]);
+      await pool.query("delete from courses where id=$1", [id]);
+    }
+
+    created.clear();
+  } finally {
+    await pool.end();
+  }
+});
+
+async function login(page: Page) {
+  await page.goto("/login");
+  await page.getByRole("button", { name: "Анна Иванова" }).click();
+  await expect(page.getByRole("heading", { name: "Мои курсы" })).toBeVisible();
+}
+
+test("создание, поиск, разметка и открытие", async ({ page }) => {
+  await login(page);
+  const title = "Практикум " + crypto.randomUUID();
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+
+  await button("Создать курс").click();
+  const name = page.getByLabel("Название курса");
+  const source = page.getByRole("textbox", { name: "Описание курса" });
+
+  await name.fill(title);
+  await source.fill("Книга");
+  await source.selectText();
+  await button("Жирный").click();
+  await expect(source).toHaveValue("**Книга**");
+
+  await source.press("Control+z");
+  await expect(source).toHaveValue("Книга");
+  await source.press("Control+Shift+z");
+  await expect(source).toHaveValue("**Книга**");
+
+  await page.getByRole("tab", { name: "Предпросмотр" }).click();
+  await expect(page.locator("strong", { hasText: "Книга" })).toBeVisible();
+  await button("Создать курс").click();
+
+  await expect(page).toHaveURL(/\/courses\/\d+$/);
+  await expect(page.locator("main strong", { hasText: "Книга" })).toBeVisible();
+  created.add(new URL(page.url()).pathname.split("/")[2]);
+
+  await page.getByRole("tab", { name: "Настройки" }).click();
+  await button("Открыть курс").click();
+  const modal = page.getByRole("dialog");
+
+  await expect(modal.getByRole("button", { name: "Отмена" })).toBeFocused();
+  const open = modal.getByRole("button", { name: "Открыть курс" });
+
+  await expect(open).toBeDisabled();
+  await open.click();
+  await expect(button("Вернуть в подготовку")).toBeEnabled();
+  await page.goto("/");
+  await page.getByPlaceholder("Поиск по названию").fill(title);
+  await expect(page.locator("main").getByText(title)).toBeVisible();
+});
+
+async function fixture(role = "student") {
+  const { pool } = database();
+
+  try {
+    const {
+      rows: [{ id }],
+    } = await pool.query(
+      "insert into courses(name,emoji,description) values($1,'📚','Скрытый текст') returning id",
+      ["Практикум " + crypto.randomUUID()],
+    );
+
+    created.add(id);
+    const {
+      rows: [group],
+    } = await pool.query(
+      "insert into student_groups(course_id,name,name_key) values($1,'Подгруппа 1','подгруппа 1') returning id",
+      [id],
+    );
+
+    await pool.query(
+      "insert into memberships(course_id,user_id,role) select $1,id,'owner' from users where email='anna@example.test'",
+      [id],
+    );
+    await pool.query(
+      "insert into memberships(course_id,user_id,role,group_id) select $1,id,$2,$3 from users where email='ivan@example.test'",
+      [id, role, role === "student" ? group.id : null],
+    );
+
+    return String(id);
+  } finally {
+    await pool.end();
+  }
+}
+
+test("конфликт настроек сохраняет Markdown до явной перезагрузки", async ({ page, browser }) => {
+  const id = await fixture("teacher");
+  const path = "/courses/" + id + "/settings";
+
+  await login(page);
+  await page.goto(path);
+  const other = await browser.newPage({ permissions: ["clipboard-read", "clipboard-write"] });
+
+  try {
+    await other.goto("/login");
+    await other.getByRole("button", { name: "Иван Петров" }).click();
+    await expect(other.getByRole("heading", { name: "Мои курсы" })).toBeVisible();
+    await other.goto(path);
+    const source = other.getByRole("textbox", { name: "Описание курса" });
+
+    await expect(source).toHaveValue("Скрытый текст");
+
+    await page.getByLabel("Выбрать эмодзи").click();
+    await page.getByLabel("Поиск эмодзи").fill("computer");
+    await page.getByLabel("Эмодзи 💻").click();
+    await page.getByText("Сохранить изменения", { exact: true }).click();
+    await expect(page.getByText("Изменения сохранены")).toBeVisible();
+
+    const markdown = "## Урок\nНовая **тема**";
+
+    await source.fill(markdown);
+    await expect(other.getByRole("button", { name: "Открыть курс" })).toBeDisabled();
+    await other.getByText("Сохранить изменения", { exact: true }).click();
+    await expect(other.getByText("Другой преподаватель изменил курс")).toBeVisible();
+
+    await other.getByText("Скопировать мои изменения").click();
+    await expect(other.getByText("Изменения скопированы")).toBeVisible();
+    expect(await other.evaluate(() => navigator.clipboard.readText())).toContain(markdown);
+    await expect(source).toHaveValue(markdown);
+    await other.getByText("Загрузить актуальную версию").click();
+    await expect(source).toHaveValue("Скрытый текст");
+
+    await expect(other.getByLabel("Выбрать эмодзи")).toContainText("💻");
+    await source.fill(markdown);
+    await other.getByText("Сохранить изменения", { exact: true }).click();
+    await expect(other.getByText("Изменения сохранены")).toBeVisible();
+    await other.getByRole("tab", { name: "О курсе" }).click();
+    await expect(other.locator("main strong")).toHaveText("тема");
+  } finally {
+    await other.close();
+  }
+});
+
+test("смена статуса и удаление конфликтуют с параллельным редактированием и открытой модалкой", async ({
+  page,
+  browser,
+}) => {
+  const id = await fixture("teacher");
+  const path = "/courses/" + id + "/settings";
+
+  await login(page);
+  await page.goto(path);
+  const other = await browser.newPage();
+
+  try {
+    await other.goto("/login");
+    await other.getByRole("button", { name: "Иван Петров" }).click();
+    await expect(other.getByRole("heading", { name: "Мои курсы" })).toBeVisible();
+    await other.goto(path);
+
+    // Другой преподаватель начинает править описание, пока владелец открывает курс.
+    const otherDescription = other.getByRole("textbox", { name: "Описание курса" });
+
+    await otherDescription.fill("Черновик коллеги");
+    await page.getByRole("button", { name: "Открыть курс", exact: true }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Открыть курс" }).click();
+    await expect(page.getByRole("button", { name: "Вернуть в подготовку" })).toBeVisible();
+
+    // Сохранение настроек у коллеги отклоняется, черновик сохраняется до явной загрузки.
+    await other.getByRole("button", { name: "Сохранить изменения", exact: true }).click();
+    await expect(other.getByText("Другой преподаватель изменил курс")).toBeVisible();
+    await expect(otherDescription).toHaveValue("Черновик коллеги");
+
+    await other.getByRole("button", { name: "Загрузить актуальную версию" }).click();
+    await expect(otherDescription).toHaveValue("Скрытый текст");
+    await expect(other.getByRole("button", { name: "Вернуть в подготовку" })).toBeVisible();
+
+    // Владелец открывает модалку удаления, в этот момент коллега обновляет описание.
+    await page.locator("main").getByRole("button", { name: "Удалить курс" }).click();
+    const deleteDialog = page.getByRole("dialog");
+    const courseName = await deleteDialog.locator("strong").innerText();
+
+    await otherDescription.fill("Обновлённое описание");
+    await other.getByRole("button", { name: "Сохранить изменения", exact: true }).click();
+    await expect(other.getByText("Изменения сохранены")).toBeVisible();
+
+    // Подтверждение в уже открытой модалке отправляет исходную версию и получает конфликт.
+    await deleteDialog.getByRole("textbox").fill(courseName);
+    await deleteDialog.getByRole("button", { name: "Удалить курс" }).click();
+    await expect(page.getByText("Другой преподаватель изменил курс")).toBeVisible();
+    await expect(page).toHaveURL(path);
+
+    await page.getByRole("button", { name: "Загрузить актуальную версию" }).click();
+    await expect(page.getByRole("textbox", { name: "Описание курса" })).toHaveValue(
+      "Обновлённое описание",
+    );
+  } finally {
+    await other.close();
+  }
+});
+
+test("студент не видит черновик и разделы управления по прямому URL", async ({ page }) => {
+  const id = await fixture();
+
+  await page.goto("/login");
+  await page.getByRole("button", { name: "Иван Петров" }).click();
+  await expect(page.getByRole("heading", { name: "Мои курсы" })).toBeVisible();
+  await page.goto("/courses/" + id);
+  await expect(page.getByText("Курс готовится")).toBeVisible();
+
+  await expect(page.getByText("Скрытый текст")).toHaveCount(0);
+  await expect(page.getByRole("tab")).toHaveCount(1);
+  await expect(page.getByRole("link", { name: "Настройки" })).toHaveCount(0);
+  await page.goto("/courses/" + id + "/settings");
+  await expect(page.getByText("Нет доступа")).toBeVisible();
+});
+
+test("удаление курса с повторным подтверждением", async ({ page }) => {
+  const id = await fixture("teacher");
+
+  await login(page);
+  const path = "/courses/" + id;
+
+  await page.goto(path + "/settings");
+  const dialog = page.getByRole("dialog");
+  const open = page.locator("main").getByRole("button", { name: "Удалить курс" });
+
+  await open.click();
+  const name = await dialog.locator("strong").innerText();
+  const field = dialog.getByRole("textbox");
+  const confirm = dialog.getByRole("button", { name: "Удалить курс" });
+
+  await field.fill(name);
+  await expect(confirm).toBeDisabled();
+  await dialog.getByRole("button", { name: "Отмена" }).click();
+
+  await open.click();
+  await expect(field).toHaveValue("");
+  await field.fill(name.toUpperCase());
+  await expect(confirm).toBeDisabled();
+
+  await expect(confirm).toBeEnabled();
+  await field.fill(name + " ");
+  await expect(confirm).toBeDisabled();
+  await field.fill(name.toUpperCase());
+  await confirm.click();
+  await expect(page).toHaveURL("/");
+
+  await expect(page.getByText(name)).toHaveCount(0);
+  await page.goto(path);
+  await expect(page.getByText("Страница не найдена")).toBeVisible();
+});
+
+test("валидация редактора, выбор эмодзи и безопасный GFM", async ({ page }) => {
+  await login(page);
+  await page.goto("/courses/new");
+  const title = page.getByLabel("Название курса");
+  const text = page.getByRole("textbox", { name: "Описание курса" });
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+
+  await title.fill("   ");
+  await text.fill(" \n ");
+  await button("Создать курс").click();
+  await expect(page.getByText("Заполните поле")).toHaveCount(2);
+
+  await title.fill("🔥".repeat(121));
+  await expect(page.getByText("Не более 120 символов")).toBeVisible();
+  await title.fill("🔥".repeat(120));
+  await expect(page.getByText("120 / 120")).toBeVisible();
+
+  await text.fill("x".repeat(4000));
+  await button("Вставить эмодзи").click();
+  await page.getByLabel("Поиск эмодзи").fill("книга");
+  await button("Эмодзи 📚").click();
+  await expect(page.getByText("Не более 4000 символов")).toBeVisible();
+
+  await text.press("Control+z");
+  await expect(page.getByText("4000 / 4000")).toBeVisible();
+  await expect(page.getByText("Не более 4000 символов")).toHaveCount(0);
+  await text.press("Control+y");
+  await expect(text).toHaveValue("x".repeat(4000) + "📚");
+
+  for (const [label, expected] of [
+    ["Курсив", "*Раз*"],
+    ["Заголовок", "## Раз"],
+    ["Маркированный список", "- Раз"],
+    ["Нумерованный список", "1. Раз"],
+  ]) {
+    await text.fill("Раз");
+    await text.selectText();
+    await button(label).click();
+    await expect(text).toHaveValue(expected);
+  }
+
+  await text.fill("Строка");
+  await text.press("ArrowLeft");
+  await button("Заголовок").click();
+  await expect(text).toHaveValue("## Строка");
+
+  const source = "| A | B |\n|---|---|\n| 1 | 2 |\n\n<img src=x onerror=alert(1)>\n\n![фото](x)";
+
+  await text.fill(source);
+  await page.getByRole("tab", { name: "Предпросмотр" }).click();
+  await expect(page.getByRole("cell", { name: "2" })).toBeVisible();
+  await expect(page.locator("main img")).toHaveCount(0);
+
+  await page.getByRole("tab", { name: "Редактирование" }).click();
+  await expect(text).toHaveValue(source);
+  const warning = page.waitForEvent("dialog");
+  const click = button("Отмена").click();
+
+  await (await warning).dismiss();
+  await click;
+  await expect(text).toHaveValue(source);
+});
+
+test("прокрутка длинной страницы оставляет аккаунт на месте", async ({ page }) => {
+  await login(page);
+  const id = await fixture();
+
+  await page.setViewportSize({ width: 1220, height: 540 });
+  await page.goto("/courses/" + id + "/settings");
+  const account = page.getByRole("button", { name: /Меню аккаунта/ });
+
+  await expect(page.getByText("Заданий пока нет")).toBeAttached();
+  const before = await account.boundingBox();
+
+  const remove = page.getByRole("button", { name: "Удалить курс" });
+
+  await expect(remove).not.toBeInViewport();
+  await remove.scrollIntoViewIfNeeded();
+  await expect(remove).toBeInViewport();
+  await expect(account).toBeInViewport();
+  expect(await account.boundingBox()).toEqual(before);
+});
