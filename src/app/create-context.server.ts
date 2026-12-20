@@ -1,3 +1,4 @@
+import { courseActions } from "../use-cases/courses/courses.server.ts";
 import type { Db } from "../modules/postgres/public.server.ts";
 import { createSessionCookie, type CookieAdapter } from "../presentation/auth/cookie.server.ts";
 import { listUsers } from "../use-cases/auth/list-users.server.ts";
@@ -21,6 +22,7 @@ export async function createContext({ db, now, requestUrl, isProduction, cookies
 
   return {
     user,
+    courses: courseActions(db, now),
     sessionCookie,
     auth: {
       listUsers: () => listUsers(db),
