@@ -29,8 +29,9 @@ components:
     surfaces:
       cli_seed: { in: src/app/seed.server.ts, importers: [tooling] }
       test_wiring: { in: src/app/create-context.server.ts, importers: [tests] }
-  test_helpers: { in: tests/helpers, allow_importers: [tests] }
+  test_helpers: { in: tests/helpers, allow_importers: [tests, data_tests] }
   navigation_fixture: { in: tests/fixtures/navigation, priority: 20, optional: true }
+  data_tests: { in: "src/data/**/*.test.ts", priority: 15, optional: true }
   tests: { in: ["**/*.test.ts", tests/e2e, tests/tooling], priority: 10, optional: true }
   tooling: { in: ["*.ts", "*.js", scripts], priority: -1 }
 rules:
@@ -76,6 +77,7 @@ rules:
   data: { may_depend_on: [postgres, domain_shared] }
   app: { may_depend_on: [presentation, use_cases, config, logging, postgres, domain_shared] }
   test_helpers: { may_depend_on: [postgres] }
+  data_tests: { may_depend_on: [data, postgres, domain_shared, test_helpers] }
   tests:
     may_depend_on:
       [

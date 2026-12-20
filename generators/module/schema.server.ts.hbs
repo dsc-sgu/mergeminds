@@ -1,12 +1,7 @@
-import { pgTable, bigint, timestamp } from "drizzle-orm/pg-core";
+import { defineTable } from "../define-table.server.ts";
 
-export const {{camelCase name}} = pgTable("{{snakeCase name}}", {
-  id: bigint({ mode: "bigint" }).primaryKey().generatedAlwaysAsIdentity(),
-  createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
-{{#if updatedAt}}
-  updatedAt: timestamp("updated_at", { withTimezone: true }),
-{{/if}}
-{{#if updatedBy}}
-  updatedBy: bigint("updated_by", { mode: "bigint" }),
-{{/if}}
-});
+export const {{camelCase name}} = defineTable(
+  "{{snakeCase name}}",
+  { create: "system"{{#if updatedAt}}, update: "{{#if updatedBy}}user{{else}}system{{/if}}"{{/if}} },
+  {},
+);

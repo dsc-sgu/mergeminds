@@ -15,7 +15,7 @@ type Context = {
     get: (id: bigint) => Promise<Entry | undefined>;
     create: () => Promise<Entry>;
     delete: (id: bigint) => Promise<boolean>;
-{{#if audit}}
+{{#if updatedAt}}
     update: (input: { id: bigint{{#if updatedBy}}; user: { id: bigint }{{/if}} }) => Promise<Entry | undefined>;
 {{else}}
     update: () => null;
@@ -27,7 +27,7 @@ const os = implement(contract).$context<Context>();
 
 export const api = {
   // plop:handlers
-{{#if audit}}
+{{#if updatedAt}}
   update: os.update{{#if updatedBy}}.use(requireUser){{/if}}.handler(async ({ input, context, errors }) => {
     const entry = await context.{{camelCase name}}.update({ id: input.id{{#if updatedBy}}, user: context.user{{/if}} });
 

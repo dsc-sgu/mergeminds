@@ -23,9 +23,9 @@ export async function deleteEntry(db: Db, id: bigint) {
 
   return Boolean(entry);
 }
-{{#if audit}}
+{{#if updatedAt}}
 
-export async function updateEntry(db: Db, id: bigint, changes: Pick<typeof entries.$inferInsert, {{#if updatedAt}}"updatedAt"{{/if}}{{#if updatedBy}}{{#if updatedAt}} | {{/if}}"updatedBy"{{/if}}>) {
+export async function updateEntry(db: Db, id: bigint, changes: Pick<typeof entries.$inferInsert, "updatedAt"{{#if updatedBy}} | "updatedBy"{{/if}}>) {
   const [entry] = await db.update(entries).set(changes).where(eq(entries.id, id)).returning();
 
   return entry;

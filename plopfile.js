@@ -89,7 +89,7 @@ export default function generators(plop) {
       throw new Error("Имя модуля уже занято в API или контракте");
     }
 
-    answers.audit = Boolean(answers.updatedAt || answers.updatedBy);
+    answers.updatedAt = Boolean(answers.updatedAt || answers.updatedBy);
 
     return "Новый модуль проверен";
   });
@@ -217,7 +217,7 @@ export default function generators(plop) {
       get: {{camelCase name}}get.bind(null, db),
       list: () => {{camelCase name}}list(db),
       delete: {{camelCase name}}delete.bind(null, db),
-      update: {{#if audit}}(input: { id: bigint{{#if updatedBy}}; user: { id: bigint }{{/if}} }) => {{camelCase name}}update(db, input.id{{#if updatedAt}}, now(){{/if}}{{#if updatedBy}}, input.user.id{{/if}}){{else}}{{camelCase name}}update{{/if}},
+      update: {{#if updatedAt}}(input: { id: bigint{{#if updatedBy}}; user: { id: bigint }{{/if}} }) => {{camelCase name}}update(db, input.id, now(){{#if updatedBy}}, input.user.id{{/if}}){{else}}{{camelCase name}}update{{/if}},
       // plop:{{name}}-actions
     },`,
         },
@@ -300,7 +300,7 @@ export default function generators(plop) {
         pattern: "// plop:scenarios",
         template: `  it("{{name}} сообщает, что сценарий ещё не реализован", () =>
     rollbackTest(async (context) => {
-      const { client } = clientFor(context);
+      const { client } = await clientFor(context);
 
       await expect(client.{{camelCase name}}({})).rejects.toMatchObject({ code: "NOT_IMPLEMENTED" });
     }));
