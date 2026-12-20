@@ -1,10 +1,10 @@
+import type { UseCases } from "../../app/bind-use-cases.server.ts";
 import { implement } from "@orpc/server";
 import type { User } from "../../domain/auth/user.shared.ts";
-import type { CourseActions } from "../../domain/courses/course.shared.ts";
 import { requireUser } from "../auth/require-user.server.ts";
 import { coursesContract } from "./contract.shared.ts";
 
-const os = implement(coursesContract).$context<{ user: User | null; courses: CourseActions }>();
+const os = implement(coursesContract).$context<Pick<UseCases, "courses"> & { user: User | null }>();
 
 function unwrap<R extends object | string>(
   value: R,

@@ -39,6 +39,15 @@ for (const options of [
         ],
       );
 
+      // Серверный обработчик может использовать типы юзкейса без ручного интерфейса.
+      writeFileSync(
+        "src/presentation/course-notes/types-probe.server.ts",
+        `import type { run } from "../../use-cases/course-notes/list.server.ts";
+
+export type ListResult = Awaited<ReturnType<typeof run>>;
+`,
+      );
+
       // Клиент доступен внутри своего модуля, без обратного импорта app.
       writeFileSync(
         "src/presentation/course-notes/client-probe.ui.ts",

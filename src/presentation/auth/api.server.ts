@@ -1,21 +1,13 @@
+import type { UseCases } from "../../app/bind-use-cases.server.ts";
 import { implement } from "@orpc/server";
 import type { User } from "../../domain/auth/user.shared.ts";
 import { authContract } from "./contract.shared.ts";
 import type { SessionCookie } from "./cookie.server.ts";
 import { requireUser } from "./require-user.server.ts";
 
-type AuthContext = {
+type AuthContext = Pick<UseCases, "auth"> & {
   user: User | null;
   sessionCookie: SessionCookie;
-  auth: {
-    listUsers: () => Promise<User[]>;
-    login: (
-      userId: bigint,
-      previousToken: string | undefined,
-    ) => Promise<{ user: User; token: string } | null>;
-    logout: (token: string | undefined) => Promise<void>;
-    logoutAll: (userId: bigint) => Promise<void>;
-  };
 };
 
 const os = implement(authContract).$context<AuthContext>();

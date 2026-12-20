@@ -46,7 +46,7 @@ export default function generators(plop) {
     for (const [file, markers] of Object.entries({
       "src/app/api.server.ts": ["// plop:imports", "// plop:api"],
       "src/app/contract.shared.ts": ["// plop:imports", "// plop:contracts"],
-      "src/app/create-context.server.ts": ["// plop:imports", "// plop:actions"],
+      "src/app/bind-use-cases.server.ts": ["// plop:imports", "// plop:actions"],
     })) {
       const text = readFileSync(file, "utf8");
 
@@ -66,6 +66,8 @@ export default function generators(plop) {
         "entry",
         "input",
         "context",
+        "user",
+        "sessionCookie",
         "errors",
         "row",
         "pgTable",
@@ -84,7 +86,7 @@ export default function generators(plop) {
     if (
       hasProperty("src/app/api.server.ts", property) ||
       hasProperty("src/app/contract.shared.ts", property) ||
-      hasProperty("src/app/create-context.server.ts", property)
+      hasProperty("src/app/bind-use-cases.server.ts", property)
     ) {
       throw new Error("Имя модуля уже занято в API или контракте");
     }
@@ -105,7 +107,6 @@ export default function generators(plop) {
     for (const [file, marker] of [
       ["contract.shared.ts", "// plop:contracts"],
       ["api.server.ts", "// plop:handlers"],
-      ["api.server.ts", "// plop:actions"],
       ["api.integration.test.ts", "// plop:scenarios"],
     ]) {
       if (!readFileSync(`src/presentation/${answers.module}/${file}`, "utf8").includes(marker)) {
@@ -114,7 +115,7 @@ export default function generators(plop) {
     }
 
     if (
-      !readFileSync("src/app/create-context.server.ts", "utf8").includes(
+      !readFileSync("src/app/bind-use-cases.server.ts", "utf8").includes(
         `// plop:${answers.module}-actions`,
       )
     ) {
@@ -198,7 +199,7 @@ export default function generators(plop) {
         {
           type: "append",
           unique: false,
-          path: "src/app/create-context.server.ts",
+          path: "src/app/bind-use-cases.server.ts",
           pattern: "// plop:imports",
           template: ["create", "get", "list", "delete", "update"]
             .map(
@@ -210,7 +211,7 @@ export default function generators(plop) {
         {
           type: "append",
           unique: false,
-          path: "src/app/create-context.server.ts",
+          path: "src/app/bind-use-cases.server.ts",
           pattern: "// plop:actions",
           template: `    {{camelCase name}}: {
       create: () => {{camelCase name}}create(db, now()),
@@ -259,7 +260,7 @@ export default function generators(plop) {
       {
         type: "append",
         unique: false,
-        path: "src/app/create-context.server.ts",
+        path: "src/app/bind-use-cases.server.ts",
         pattern: "// plop:imports",
         template:
           "import { run as {{camelCase module}}_{{camelCase name}} } from '../use-cases/{{module}}/{{name}}.server.ts';",
@@ -267,16 +268,9 @@ export default function generators(plop) {
       {
         type: "append",
         unique: false,
-        path: "src/app/create-context.server.ts",
+        path: "src/app/bind-use-cases.server.ts",
         pattern: new RegExp(`// plop:${answers.module}-actions`),
         template: "      {{camelCase name}}: {{camelCase module}}_{{camelCase name}},",
-      },
-      {
-        type: "append",
-        unique: false,
-        path: "src/presentation/{{module}}/api.server.ts",
-        pattern: "// plop:actions",
-        template: "    {{camelCase name}}: () => Record<string, never> | null;",
       },
       {
         type: "append",

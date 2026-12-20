@@ -1,23 +1,27 @@
-import type { CourseAccessError } from "../../domain/courses/course.shared.ts";
-import type {
-  CourseMinRole,
-  CourseUpdateContext,
-  WithCourseForUpdate,
-} from "../../domain/courses/course-update.server.ts";
-import { inTransaction, type Db, type Transaction } from "../../modules/postgres/public.server.ts";
-import type { CreationAudit, UpdateAudit } from "../../data/audit.server.ts";
-import * as data from "../../data/courses/queries.server.ts";
+import type { ActiveStatus } from "../../../domain/courses/course.shared.ts";
+import {
+  inTransaction,
+  type Db,
+  type Transaction,
+} from "../../../modules/postgres/public.server.ts";
+import type { CreationAudit, UpdateAudit } from "../../../data/audit.server.ts";
+import * as data from "../../../data/courses/queries.server.ts";
 
-type CourseMutationContext = CourseUpdateContext<Transaction, CreationAudit, UpdateAudit>;
+export type CourseAccessError = "NOT_FOUND" | "FORBIDDEN";
+export type WithCourseForUpdate = ReturnType<typeof createCourseUpdater>;
 
-export function createCourseUpdater(
-  db: Db,
-  now: () => Date,
-): WithCourseForUpdate<CourseMutationContext> {
+type CourseMutationContext = {
+  tx: Transaction;
+  course: { id: bigint; name: string; status: ActiveStatus; version: number };
+  creation: CreationAudit;
+  update: UpdateAudit;
+};
+
+export function createCourseUpdater(db: Db, now: () => Date) {
   return function withCourseForUpdate<T>(
     courseId: bigint,
     userId: bigint,
-    minRole: CourseMinRole,
+    minRole: "teacher" | "owner",
     run: (context: CourseMutationContext) => Promise<T>,
   ): Promise<T | CourseAccessError> {
     return inTransaction(db, async (tx): Promise<T | CourseAccessError> => {

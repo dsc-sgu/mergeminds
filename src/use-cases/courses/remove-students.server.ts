@@ -1,17 +1,11 @@
-import type {
-  OkResult,
-  RemoveStudentsError,
-  RemoveStudentsInput,
-} from "../../domain/courses/course.shared.ts";
-import type { WithCourseForUpdate } from "../../domain/courses/course-update.server.ts";
-import type { Transaction } from "../../modules/postgres/public.server.ts";
+import type { WithCourseForUpdate, CourseAccessError } from "./support/course-access.server.ts";
 import * as data from "../../data/courses/queries.server.ts";
 
 export function removeStudents(
-  withCourse: WithCourseForUpdate<{ tx: Transaction }>,
+  withCourse: WithCourseForUpdate,
   userId: bigint,
-  input: RemoveStudentsInput,
-): Promise<OkResult | RemoveStudentsError> {
+  input: { courseId: bigint; students: { id: bigint; groupId: bigint }[] },
+): Promise<{ ok: true } | CourseAccessError | "ROSTER_CHANGED"> {
   return withCourse(input.courseId, userId, "teacher", async ({ tx }) => {
     const membershipIds = input.students.map((s) => s.id);
     const rows = await data.selectedStudents(tx, input.courseId, membershipIds);
