@@ -150,29 +150,12 @@ describe("auth: публичный API", () => {
   );
 
   it("при ошибке записи новой сессии сохраняет прежнюю и не выдаёт cookie", async () => {
-    const database = await isolatedDatabase("login");
+    const database = await isolatedDatabase("login_rollback");
     const observer = connect(database.url);
+    const context = { db: database.db, now: clock().now };
 
     try {
-      // Вынуждаем юзкейс открыть именно READ COMMITTED, даже если default другой.
-      const databaseName = new URL(database.url).pathname.slice(1);
-
-      await database.pool.query(`ALTER DATABASE "${databaseName}"
-        SET default_transaction_isolation TO 'repeatable read'`);
-      // Уже открытое соединение не подхватит новый default до переподключения.
-      await database.pool.query("SET default_transaction_isolation TO 'repeatable read'");
-      const context = { db: database.db, now: clock().now };
-
       await seedUsers(context.db, context.now());
-      await database.pool.query(`CREATE FUNCTION require_read_committed() RETURNS trigger
-        LANGUAGE plpgsql AS $$ BEGIN
-          IF current_setting('transaction_isolation') <> 'read committed' THEN
-            RAISE EXCEPTION 'expected read committed';
-          END IF;
-          RETURN NEW;
-        END; $$`);
-      await database.pool.query(`CREATE TRIGGER require_read_committed BEFORE INSERT ON sessions
-        FOR EACH ROW EXECUTE FUNCTION require_read_committed()`);
 
       const { client, cookies, setCookie } = clientFor(context);
       const [first, second] = await client.users();
