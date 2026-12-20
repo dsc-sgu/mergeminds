@@ -55,6 +55,32 @@ void courseNotesRpc.missing.call();
 `,
       );
 
+      writeFileSync(
+        "src/data/course-notes/table-probe.server.ts",
+        `import { text, index } from "drizzle-orm/pg-core";
+import { defineTable } from "../define-table.server.ts";
+
+const logs = defineTable("logs", { create: "system", softDelete: "system" }, {
+  message: text().notNull(),
+}, (t) => [
+  index("deleted_logs").on(t.deletedAt, t.message),
+  // @ts-expect-error Системное удаление не добавляет автора.
+  index("missing_author").on(t.deletedBy),
+]);
+
+const entry: typeof logs.$inferInsert = { message: "test" };
+
+// @ts-expect-error Поля обновления не включены.
+entry.updatedAt = new Date();
+// @ts-expect-error Предметные колонки не могут заменить идентификатор.
+defineTable("bad_id", { create: "user" }, { id: text() });
+// @ts-expect-error Поля удаления зарезервированы даже без softDelete.
+defineTable("bad_delete", { create: "user" }, { deletedAt: text() });
+// @ts-expect-error Поле version зарезервировано даже без versioned.
+defineTable("bad_version", { create: "user" }, { version: text() });
+`,
+      );
+
       // Проверить PostgreSQL и API на значениях выше Number.MAX_SAFE_INTEGER.
       const folder = readdirSync("migrations").find((name) =>
         name.endsWith("_create_course_notes"),
@@ -65,11 +91,13 @@ void courseNotesRpc.missing.call();
       }
 
       const migration = `migrations/${folder}/migration.sql`;
+      const sql = readFileSync(migration, "utf8");
 
-      writeFileSync(
-        migration,
-        readFileSync(migration, "utf8").replace("START WITH 1", "START WITH 9007199254740993"),
-      );
+      assert.equal(sql.includes('"updated_at"'), Boolean(options.updatedAt || options.updatedBy));
+      assert.equal(sql.includes('"updated_by"'), Boolean(options.updatedBy));
+      assert.doesNotMatch(sql, /"created_by"|"deleted_at"|"deleted_by"/);
+
+      writeFileSync(migration, sql.replace("START WITH 1", "START WITH 9007199254740993"));
       for (const { command, args } of [
         {
           command: "oxlint",

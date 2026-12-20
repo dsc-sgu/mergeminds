@@ -10,28 +10,28 @@ import { createContext } from "../../app/create-context.server.ts";
 import type { RequestContext } from "../../app/request-context.server.ts";
 import type { Db } from "../../modules/postgres/public.server.ts";
 
+{{#if updatedBy}}
+import type { User } from "../../domain/auth/user.shared.ts";
+import { seedUsers } from "../../use-cases/auth/seed-users.server.ts";
+{{/if}}
+
 const cookies = { getCookie: () => undefined, setCookie: () => {} };
 const authContext = (context: { db: Db; now: () => Date }) =>
   createContext({ ...context, cookies, requestUrl: "http://test.local/rpc", isProduction: false });
 
-function clientFor(context: { db: Db; now: () => Date }) {
+async function clientFor(context: { db: Db; now: () => Date }) {
   const time = clock();
-  const client = createRouterClient(api, {
-    context: async () => ({
-      ...(await authContext({ ...context, now: time.now })),
+  const request = await authContext({ ...context, now: time.now });
 {{#if updatedBy}}
-      user: {
-        id: 9007199254740995n,
-        fullName: "Анна Иванова",
-        email: "anna@example.test",
-        createdAt: new Date("2026-11-04T12:00:00.000Z"),
-        updatedAt: new Date("2026-11-04T12:00:00.000Z"),
-      },
-{{/if}}
-    }),
-  });
 
-  return { client: client.{{camelCase name}}, time };
+  await seedUsers(context.db, time.now());
+  const [user]: User[] = await request.auth.listUsers();
+  const client = createRouterClient(api, { context: { ...request, user } });
+{{else}}
+  const client = createRouterClient(api, { context: request });
+{{/if}}
+
+  return { client: client.{{camelCase name}}, time{{#if updatedBy}}, user{{/if}} };
 }
 
 describe("{{name}}: публичный API", () => {
@@ -65,7 +65,7 @@ describe("{{name}}: публичный API", () => {
   // plop:scenarios
   it("возвращает созданную запись с серверным временем", () =>
     rollbackTest(async (context) => {
-      const { client } = clientFor(context);
+      const { client } = await clientFor(context);
 
       const entry = await client.create({});
 
@@ -83,7 +83,7 @@ describe("{{name}}: публичный API", () => {
 
   it("включает созданную запись в список", () =>
     rollbackTest(async (context) => {
-      const { client } = clientFor(context);
+      const { client } = await clientFor(context);
 
       const entry = await client.create({});
 
@@ -92,7 +92,7 @@ describe("{{name}}: публичный API", () => {
 
   it("удалённая запись больше не доступна", () =>
     rollbackTest(async (context) => {
-      const { client } = clientFor(context);
+      const { client } = await clientFor(context);
 
       const entry = await client.create({});
 
@@ -103,22 +103,22 @@ describe("{{name}}: публичный API", () => {
 
   it.each([0n, -1n, 9223372036854775808n])("отклоняет id вне положительного диапазона bigint: %s", (id) =>
     rollbackTest(async (context) => {
-      const { client } = clientFor(context);
+      const { client } = await clientFor(context);
 
       await expect(client.get({ id })).rejects.toMatchObject({ code: "BAD_REQUEST" });
     }));
 
   it("отклоняет чтение отсутствующей записи", () =>
     rollbackTest(async (context) => {
-      const { client } = clientFor(context);
+      const { client } = await clientFor(context);
 
       await expect(client.get({ id: 9223372036854775807n })).rejects.toMatchObject({ code: "NOT_FOUND" });
     }));
 
-  {{#if audit}}
+  {{#if updatedAt}}
   it("обновляет серверные метаданные, сохраняя время создания", () =>
     rollbackTest(async (context) => {
-      const { client, time } = clientFor(context);
+      const { client, time{{#if updatedBy}}, user{{/if}} } = await clientFor(context);
 
       const entry = await client.create({});
 
@@ -129,11 +129,9 @@ describe("{{name}}: публичный API", () => {
       expect(updated).toEqual({
         id: entry.id,
         createdAt: new Date("2026-11-04T12:00:00.000Z"),
-  {{#if updatedAt}}
         updatedAt: new Date("2026-11-05T15:00:00.000Z"),
-  {{/if}}
   {{#if updatedBy}}
-        updatedBy: 9007199254740995n,
+        updatedBy: user.id,
   {{/if}}
       });
 
@@ -142,7 +140,7 @@ describe("{{name}}: публичный API", () => {
 
   it("игнорирует подставленные клиентом поля аудита", () =>
     rollbackTest(async (context) => {
-      const { client, time } = clientFor(context);
+      const { client, time{{#if updatedBy}}, user{{/if}} } = await clientFor(context);
 
       const entry = await client.create({});
 
@@ -151,26 +149,24 @@ describe("{{name}}: публичный API", () => {
       const input = { id: entry.id, updatedAt: new Date("2000-01-01T00:00:00.000Z"), updatedBy: 999n };
 
       const updated = await client.update(input);
-  {{#if updatedAt}}
 
       expect(updated.updatedAt).toEqual(new Date("2026-11-05T15:00:00.000Z"));
-  {{/if}}
   {{#if updatedBy}}
 
-      expect(updated.updatedBy).toBe(9007199254740995n);
+      expect(updated.updatedBy).toBe(user.id);
   {{/if}}
     }));
 
   it("отклоняет обновление отсутствующей записи", () =>
     rollbackTest(async (context) => {
-      const { client } = clientFor(context);
+      const { client } = await clientFor(context);
 
       await expect(client.update({ id: 9223372036854775807n })).rejects.toMatchObject({ code: "NOT_FOUND" });
     }));
   {{#if updatedBy}}
   it("отклоняет обновление без пользователя и сохраняет запись", () =>
     rollbackTest(async (context) => {
-      const { client } = clientFor(context);
+      const { client } = await clientFor(context);
 
       const entry = await client.create({});
       const anonymous = createRouterClient(api, { context: () => authContext(context) }).{{camelCase name}};
@@ -183,7 +179,7 @@ describe("{{name}}: публичный API", () => {
   {{else}}
   it("оставляет обновление каркасом без изменяемых полей", () =>
     rollbackTest(async (context) => {
-      const { client } = clientFor(context);
+      const { client } = await clientFor(context);
 
       const entry = await client.create({});
 

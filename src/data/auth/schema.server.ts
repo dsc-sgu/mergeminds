@@ -1,9 +1,10 @@
 import { pgTable, bigint, timestamp, text, index, customType } from "drizzle-orm/pg-core";
+import { identity } from "../identity.server.ts";
 
 const bytea = customType<{ data: Buffer; driverData: Buffer }>({ dataType: () => "bytea" });
 
 export const users = pgTable("users", {
-  id: bigint({ mode: "bigint" }).primaryKey().generatedAlwaysAsIdentity(),
+  id: identity(),
   fullName: text("full_name").notNull(),
   email: text().notNull().unique(),
   keycloakSubject: text("keycloak_subject").unique(),
