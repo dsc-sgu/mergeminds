@@ -20,6 +20,8 @@ components:
   domain: { in: src/domain, optional: true }
   domain_shared: { in: "src/domain/**/*.shared.ts", priority: 1 }
   data: { in: src/data }
+  bindings: { in: src/app/bind-use-cases.server.ts, priority: 1 }
+  use_case_support: { in: "src/use-cases/*/support/**", priority: 1 }
   app:
     in: src/app
     public:
@@ -44,7 +46,8 @@ rules:
   loading_screen: { may_depend_on: [brand] }
   navigation: { may_depend_on: [brand] }
   presentation:
-    may_depend_on: [rpc_client, brand, loading_screen, navigation, domain_shared]
+    may_depend_on:
+      [bindings, use_cases, rpc_client, brand, loading_screen, navigation, domain_shared]
     forbid_external: &database_packages [drizzle-orm, "drizzle-orm/*", pg, pg-pool, postgres]
     # По разрешённому символу, даже если подключение пришло из контекста без импорта БД.
     forbid_symbol: &database_operations
@@ -71,11 +74,18 @@ rules:
     may_depend_on: [presentation, domain_shared, app, brand, loading_screen, navigation]
     forbid_external: *database_packages
     forbid_symbol: *database_operations
-  use_cases: { may_depend_on: [domain, domain_shared, data, postgres, logging, session_token] }
+  bindings: { may_depend_on: [use_cases, use_case_support, postgres] }
+  use_case_support: { may_depend_on: [data, postgres, domain_shared] }
+  use_cases:
+    {
+      may_depend_on:
+        [use_case_support, domain, domain_shared, data, postgres, logging, session_token],
+    }
   domain: { may_depend_on: [domain_shared], forbid_external: *database_packages }
   domain_shared: { may_depend_on: [] }
   data: { may_depend_on: [postgres, domain_shared] }
-  app: { may_depend_on: [presentation, use_cases, config, logging, postgres, domain_shared] }
+  app:
+    { may_depend_on: [bindings, presentation, use_cases, config, logging, postgres, domain_shared] }
   test_helpers: { may_depend_on: [postgres] }
   data_tests: { may_depend_on: [data, postgres, domain_shared, test_helpers] }
   tests:
@@ -90,6 +100,7 @@ rules:
         navigation,
         presentation,
         app,
+        bindings,
         use_cases,
         domain_shared,
         test_helpers,

@@ -24,6 +24,9 @@ Single-context: one `GLOSSARY.md` and `docs/adr/` at the repo root. Documentatio
 сначала прочитать [правила слоёв и примеры авторизации](docs/development/architecture.md#три-слоя).
 Подключать юзкейсы в `src/app`, оставлять транзакции и проверки предметных прав
 в юзкейсах. Представлению передавать операции, не подключение к БД.
+Сигнатуру операции задавать в самой функции. В обработчиках брать тип операций
+из `UseCases` в `src/app/bind-use-cases.server.ts`. Схемы RPC держать в
+`presentation`, предметные правила — в `domain`.
 
 ## Аудит записей в БД
 

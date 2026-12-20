@@ -1,18 +1,11 @@
-import type {
-  OkResult,
-  RenameGroupError,
-  RenameGroupInput,
-} from "../../domain/courses/course.shared.ts";
-import type { WithCourseForUpdate } from "../../domain/courses/course-update.server.ts";
-import type { Transaction } from "../../modules/postgres/public.server.ts";
-import type { UpdateAudit } from "../../data/audit.server.ts";
+import type { WithCourseForUpdate, CourseAccessError } from "./support/course-access.server.ts";
 import * as data from "../../data/courses/queries.server.ts";
 
 export async function renameGroup(
-  withCourse: WithCourseForUpdate<{ tx: Transaction; update: UpdateAudit }>,
+  withCourse: WithCourseForUpdate,
   userId: bigint,
-  input: RenameGroupInput,
-): Promise<OkResult | RenameGroupError> {
+  input: { courseId: bigint; groupId: bigint; name: string },
+): Promise<{ ok: true } | CourseAccessError | "ROSTER_CHANGED" | "GROUP_EXISTS"> {
   try {
     return await withCourse(input.courseId, userId, "teacher", async ({ tx, update }) => {
       const group = await data.findGroup(tx, input.courseId, input.groupId);

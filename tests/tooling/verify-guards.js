@@ -121,6 +121,12 @@ export const loader = (context: ContextWithDatabase, source: Source) => context.
     expected: "isolation",
   },
   {
+    file: "src/use-cases/courses/support/guard-probe.server.ts",
+    command: ["easement", "check"],
+    source: 'export { listCourses } from "../list.server.ts";',
+    expected: "use_case_support -> use_cases",
+  },
+  {
     file: "src/domain/auth/guard-probe.server.ts",
     command: ["easement", "check"],
     source:

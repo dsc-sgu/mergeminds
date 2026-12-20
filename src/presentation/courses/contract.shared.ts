@@ -1,3 +1,4 @@
+import { settings } from "../../domain/courses/course.shared.ts";
 import { oc } from "@orpc/contract";
 import { z } from "zod";
 import {
@@ -13,10 +14,9 @@ import {
   roster,
   saveSettingsInput,
   setStatusInput,
-  settings,
   summary,
   version,
-} from "../../domain/courses/course.shared.ts";
+} from "./schemas.shared.ts";
 
 const authenticated = oc.errors({ UNAUTHORIZED: {} });
 const byId = authenticated.errors({ NOT_FOUND: {}, FORBIDDEN: {} });

@@ -1,18 +1,12 @@
-import type {
-  SaveSettingsError,
-  SaveSettingsInput,
-  VersionResult,
-} from "../../domain/courses/course.shared.ts";
-import type { WithCourseForUpdate } from "../../domain/courses/course-update.server.ts";
-import type { Transaction } from "../../modules/postgres/public.server.ts";
-import type { UpdateAudit } from "../../data/audit.server.ts";
+import type { Settings } from "../../domain/courses/course.shared.ts";
+import type { WithCourseForUpdate, CourseAccessError } from "./support/course-access.server.ts";
 import * as data from "../../data/courses/queries.server.ts";
 
 export function saveSettings(
-  withCourse: WithCourseForUpdate<{ tx: Transaction; update: UpdateAudit }>,
+  withCourse: WithCourseForUpdate,
   userId: bigint,
-  input: SaveSettingsInput,
-): Promise<VersionResult | SaveSettingsError> {
+  input: { courseId: bigint; settings: Settings; expectedVersion: number },
+): Promise<{ version: number } | CourseAccessError | "STALE_COURSE"> {
   return withCourse(input.courseId, userId, "teacher", async ({ tx, update }) => {
     const updated = await data.saveSettings(
       tx,

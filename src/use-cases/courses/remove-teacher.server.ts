@@ -1,17 +1,11 @@
-import type {
-  OkResult,
-  RemoveTeacherError,
-  RemoveTeacherInput,
-} from "../../domain/courses/course.shared.ts";
-import type { WithCourseForUpdate } from "../../domain/courses/course-update.server.ts";
-import type { Transaction } from "../../modules/postgres/public.server.ts";
+import type { WithCourseForUpdate, CourseAccessError } from "./support/course-access.server.ts";
 import * as data from "../../data/courses/queries.server.ts";
 
 export function removeTeacher(
-  withCourse: WithCourseForUpdate<{ tx: Transaction }>,
+  withCourse: WithCourseForUpdate,
   userId: bigint,
-  input: RemoveTeacherInput,
-): Promise<OkResult | RemoveTeacherError> {
+  input: { courseId: bigint; membershipId: bigint },
+): Promise<{ ok: true } | CourseAccessError | "ROSTER_CHANGED"> {
   return withCourse(input.courseId, userId, "owner", async ({ tx }) => {
     const removed = await data.removeTeacher(tx, input.courseId, input.membershipId);
 

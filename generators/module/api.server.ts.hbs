@@ -3,25 +3,10 @@ import { implement } from "@orpc/server";
 import type { User } from "../../domain/auth/user.shared.ts";
 import { requireUser } from "../auth/require-user.server.ts";
 {{/if}}
-import { contract, type Entry } from "./contract.shared.ts";
+import { contract } from "./contract.shared.ts";
+import type { UseCases } from "../../app/bind-use-cases.server.ts";
 
-type Context = {
-{{#if updatedBy}}
-  user: User | null;
-{{/if}}
-  {{camelCase name}}: {
-    // plop:actions
-    list: () => Promise<Entry[]>;
-    get: (id: bigint) => Promise<Entry | undefined>;
-    create: () => Promise<Entry>;
-    delete: (id: bigint) => Promise<boolean>;
-{{#if updatedAt}}
-    update: (input: { id: bigint{{#if updatedBy}}; user: { id: bigint }{{/if}} }) => Promise<Entry | undefined>;
-{{else}}
-    update: () => null;
-{{/if}}
-  };
-};
+type Context = Pick<UseCases, "{{camelCase name}}">{{#if updatedBy}} & { user: User | null }{{/if}};
 
 const os = implement(contract).$context<Context>();
 

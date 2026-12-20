@@ -1,21 +1,11 @@
-import type {
-  DeleteCourseError,
-  DeleteCourseInput,
-  VersionResult,
-} from "../../domain/courses/course.shared.ts";
-import type {
-  LockedCourse,
-  WithCourseForUpdate,
-} from "../../domain/courses/course-update.server.ts";
-import type { Transaction } from "../../modules/postgres/public.server.ts";
-import type { UpdateAudit } from "../../data/audit.server.ts";
+import type { WithCourseForUpdate, CourseAccessError } from "./support/course-access.server.ts";
 import * as data from "../../data/courses/queries.server.ts";
 
 export function deleteCourse(
-  withCourse: WithCourseForUpdate<{ tx: Transaction; course: LockedCourse; update: UpdateAudit }>,
+  withCourse: WithCourseForUpdate,
   userId: bigint,
-  input: DeleteCourseInput,
-): Promise<VersionResult | DeleteCourseError> {
+  input: { courseId: bigint; name: string; expectedVersion: number },
+): Promise<{ version: number } | CourseAccessError | "NAME_CHANGED" | "STALE_COURSE"> {
   return withCourse(input.courseId, userId, "owner", async ({ tx, course, update }) => {
     if (input.name.toLowerCase() !== course.name.toLowerCase()) {
       return "NAME_CHANGED";

@@ -1,17 +1,11 @@
-import type {
-  DeleteGroupError,
-  DeleteGroupInput,
-  OkResult,
-} from "../../domain/courses/course.shared.ts";
-import type { WithCourseForUpdate } from "../../domain/courses/course-update.server.ts";
-import type { Transaction } from "../../modules/postgres/public.server.ts";
+import type { WithCourseForUpdate, CourseAccessError } from "./support/course-access.server.ts";
 import * as data from "../../data/courses/queries.server.ts";
 
 export function deleteGroup(
-  withCourse: WithCourseForUpdate<{ tx: Transaction }>,
+  withCourse: WithCourseForUpdate,
   userId: bigint,
-  input: DeleteGroupInput,
-): Promise<OkResult | DeleteGroupError> {
+  input: { courseId: bigint; groupId: bigint },
+): Promise<{ ok: true } | CourseAccessError | "ROSTER_CHANGED" | "LAST_GROUP" | "HAS_STUDENTS"> {
   return withCourse(input.courseId, userId, "teacher", async ({ tx }) => {
     const group = await data.findGroup(tx, input.courseId, input.groupId);
 

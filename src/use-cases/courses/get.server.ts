@@ -1,21 +1,16 @@
-import type { Course, CourseAccessError } from "../../domain/courses/course.shared.ts";
 import { inTransaction, type Db } from "../../modules/postgres/public.server.ts";
 import * as data from "../../data/courses/queries.server.ts";
 
-export function getCourse(
-  db: Db,
-  userId: bigint,
-  courseId: bigint,
-): Promise<Course | CourseAccessError> {
-  return inTransaction(db, async (tx): Promise<Course | CourseAccessError> => {
+export function getCourse(db: Db, userId: bigint, courseId: bigint) {
+  return inTransaction(db, async (tx) => {
     const row = await data.findCourseWithMembership(tx, courseId, userId);
 
     if (!row || row.course.status === "deleted") {
-      return "NOT_FOUND";
+      return "NOT_FOUND" as const;
     }
 
     if (!row.member) {
-      return "FORBIDDEN";
+      return "FORBIDDEN" as const;
     }
 
     const { name, emoji, status, description, version } = row.course;
@@ -24,8 +19,8 @@ export function getCourse(
 
     if (role === "student") {
       return status === "draft"
-        ? { ...common, role, status }
-        : { ...common, role, status, description };
+        ? ({ ...common, role, status } as const)
+        : ({ ...common, role, status, description } as const);
     }
 
     return {

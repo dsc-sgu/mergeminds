@@ -6,11 +6,10 @@ import {
 } from "../../modules/postgres/public.server.ts";
 import {
   normalizeGroupName,
-  summary,
-  type CourseRoster,
+  activeStatuses,
+  type ActiveStatus,
   type Participation,
   type Settings,
-  type Summary,
 } from "../../domain/courses/course.shared.ts";
 import type { CreationAudit, UpdateAudit } from "../audit.server.ts";
 import { updateVersioned } from "../versioning.server.ts";
@@ -35,7 +34,7 @@ export function isGroupNameConflictError(error: unknown) {
   return isPostgresError(error, "23505", GROUP_NAME_UNIQUE_CONSTRAINT);
 }
 
-export async function listCourses(db: Db, userId: bigint): Promise<Summary[]> {
+export async function listCourses(db: Db, userId: bigint) {
   const rows = await db
     .select({
       id: courses.id,
@@ -46,11 +45,11 @@ export async function listCourses(db: Db, userId: bigint): Promise<Summary[]> {
     })
     .from(courses)
     .innerJoin(members, eq(courses.id, members.courseId))
-    .where(and(eq(members.userId, userId), inArray(courses.status, summary.shape.status.options)))
+    .where(and(eq(members.userId, userId), inArray(courses.status, activeStatuses)))
     .orderBy(courses.id);
 
   // Drizzle не сужает тип status по условию inArray в WHERE.
-  return rows as Summary[];
+  return rows as Array<(typeof rows)[number] & { status: ActiveStatus }>;
 }
 
 export async function insertCourse(tx: Transaction, input: Settings, creation: CreationAudit) {
@@ -189,6 +188,13 @@ export async function listGroups(db: Db, courseId: bigint) {
 
   return rows;
 }
+
+type Participant = { id: bigint; fullName: string; email: string };
+type CourseRoster = {
+  groups: { id: bigint; name: string }[];
+  teachers: (Participant & { role: "owner" | "teacher" })[];
+  students: (Participant & { groupId: bigint })[];
+};
 
 export async function readRoster(db: Db, courseId: bigint): Promise<CourseRoster> {
   const people = await db

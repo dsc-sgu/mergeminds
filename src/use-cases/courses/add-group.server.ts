@@ -1,19 +1,12 @@
-import {
-  normalizeGroupName,
-  type AddGroupError,
-  type AddGroupInput,
-  type OkResult,
-} from "../../domain/courses/course.shared.ts";
-import type { WithCourseForUpdate } from "../../domain/courses/course-update.server.ts";
-import type { Transaction } from "../../modules/postgres/public.server.ts";
-import type { CreationAudit } from "../../data/audit.server.ts";
+import { normalizeGroupName } from "../../domain/courses/course.shared.ts";
+import type { WithCourseForUpdate, CourseAccessError } from "./support/course-access.server.ts";
 import * as data from "../../data/courses/queries.server.ts";
 
 export function addGroup(
-  withCourse: WithCourseForUpdate<{ tx: Transaction; creation: CreationAudit }>,
+  withCourse: WithCourseForUpdate,
   userId: bigint,
-  input: AddGroupInput,
-): Promise<OkResult | AddGroupError> {
+  input: { courseId: bigint },
+): Promise<{ ok: true } | CourseAccessError> {
   return withCourse(input.courseId, userId, "teacher", async ({ tx, creation }) => {
     const groups = await data.listGroups(tx, input.courseId);
     const names = new Set(groups.map((g) => normalizeGroupName(g.name)));
