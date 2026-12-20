@@ -31,8 +31,7 @@ function AuthenticatedLayout() {
   const { data: user } = useSuspenseQuery(authRpc.me.queryOptions());
   const logout = useMutation({
     throwOnError: true,
-    mutationFn: (scope: "current" | "all") =>
-      scope === "all" ? authRpc.logoutAll.call(undefined) : authRpc.logout.call(undefined),
+    mutationFn: () => authRpc.logout.call(undefined),
     onSuccess: () => {
       window.location.href = "/login";
     },
@@ -49,8 +48,7 @@ function AuthenticatedLayout() {
           user={{
             name: user.fullName,
             busy: logout.isPending,
-            onLogout: () => logout.mutate("current"),
-            onLogoutAll: () => logout.mutate("all"),
+            onLogout: () => logout.mutate(),
           }}
         />
       )}

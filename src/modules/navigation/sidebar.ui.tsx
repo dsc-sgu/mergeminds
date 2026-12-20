@@ -21,7 +21,6 @@ export type SidebarProps = {
   user?: {
     name: string;
     onLogout: () => void;
-    onLogoutAll?: () => void;
     busy: boolean;
     settingsHref?: string;
   };
@@ -132,15 +131,6 @@ export function Sidebar({
               >
                 Выйти
               </Menu.Item>
-              {user.onLogoutAll && (
-                <Menu.Item
-                  onClick={user.onLogoutAll}
-                  disabled={user.busy}
-                  leftSection={<SignOutIcon size={18} />}
-                >
-                  Выйти со всех устройств
-                </Menu.Item>
-              )}
             </Menu.Dropdown>
           </Menu>
         </div>
