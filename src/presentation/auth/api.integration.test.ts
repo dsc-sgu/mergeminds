@@ -8,7 +8,7 @@ import { isolatedDatabase, rollbackTest } from "../../../tests/helpers/database"
 import { api } from "../../app/api.server.ts";
 import { createContext } from "../../app/create-context.server.ts";
 import type { RequestContext } from "../../app/request-context.server.ts";
-import type { Db } from "../../modules/postgres/public.server.ts";
+import { connect, type Db } from "../../modules/postgres/public.server.ts";
 import { seedUsers } from "../../use-cases/auth/seed-users.server.ts";
 import type { CookieAdapter } from "./cookie.server.ts";
 
@@ -107,6 +107,28 @@ describe("auth: публичный API", () => {
       await expect(replayed.me()).rejects.toMatchObject({ code: "UNAUTHORIZED" });
     }));
 
+  it("повторный вход заменяет сессию и отзывает старый токен", () =>
+    rollbackTest(async (context) => {
+      await seedUsers(context.db, context.now());
+
+      const { client, cookies } = clientFor(context);
+      const [first, second] = await client.users();
+
+      await client.login({ userId: first.id });
+      const previousToken = cookies.getCookie("session");
+
+      expect(previousToken).toEqual(expect.any(String));
+
+      const oldSession = clientFor(context, { initialToken: previousToken }).client;
+
+      expect(await oldSession.me()).toEqual(first);
+
+      await client.login({ userId: second.id });
+
+      expect(await client.me()).toEqual(second);
+      await expect(oldSession.me()).rejects.toMatchObject({ code: "UNAUTHORIZED" });
+    }));
+
   it.each([
     { requestUrl: "https://example.test/rpc", isProduction: false },
     { requestUrl: "http://internal:3000/rpc", isProduction: true },
@@ -129,6 +151,7 @@ describe("auth: публичный API", () => {
 
   it("при ошибке записи новой сессии сохраняет прежнюю и не выдаёт cookie", async () => {
     const database = await isolatedDatabase("login");
+    const observer = connect(database.url);
 
     try {
       // Вынуждаем юзкейс открыть именно READ COMMITTED, даже если default другой.
@@ -156,7 +179,12 @@ describe("auth: публичный API", () => {
 
       await client.login({ userId: first.id });
       const previousToken = cookies.getCookie("session");
+      const previousSession = clientFor(
+        { db: observer.db, now: context.now },
+        { initialToken: previousToken },
+      ).client;
 
+      expect(await previousSession.me()).toEqual(first);
       setCookie.mockClear();
       await database.pool.query(`ALTER TABLE sessions ADD CONSTRAINT reject_new_session
         CHECK (user_id <> ${second.id})`);
@@ -166,8 +194,9 @@ describe("auth: публичный API", () => {
       });
       expect(setCookie).not.toHaveBeenCalled();
       expect(cookies.getCookie("session")).toBe(previousToken);
-      expect(await client.me()).toEqual(first);
+      expect(await previousSession.me()).toEqual(first);
     } finally {
+      await observer.pool.end();
       await database.close();
     }
   });
