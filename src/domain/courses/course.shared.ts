@@ -68,48 +68,83 @@ export const roster = z.object({
   students: z.array(participant.extend({ groupId: id })),
 });
 const students = z.array(z.object({ id, groupId: id })).nonempty();
-const version = z.int().positive().max(2147483647);
 
-export const change = z.discriminatedUnion("action", [
-  z.object({ action: z.literal("save"), settings, version }),
-  z.object({ action: z.literal("state"), status, version }),
-  z.object({ action: z.literal("delete"), name: z.string(), version }),
-  z.object({ action: z.literal("addGroup") }),
-  z.object({ action: z.literal("renameGroup"), groupId: id, name: groupName }),
-  z.object({ action: z.literal("deleteGroup"), groupId: id }),
-  z.object({ action: z.literal("removeTeacher"), membershipId: id }),
-  z.object({ action: z.literal("move"), students, target: id }),
-  z.object({ action: z.literal("remove"), students }),
-]);
+export const version = z.int().positive().max(2147483647);
 
-export type Change = z.infer<typeof change>;
+export const saveSettingsInput = z.object({ courseId: id, settings, version });
+export const setStatusInput = z.object({ courseId: id, status, version });
+export const deleteCourseInput = z.object({ courseId: id, name: z.string(), version });
+
+export const addGroupInput = z.object({ courseId: id });
+export const renameGroupInput = z.object({ courseId: id, groupId: id, name: groupName });
+export const deleteGroupInput = z.object({ courseId: id, groupId: id });
+
+export const removeTeacherInput = z.object({ courseId: id, membershipId: id });
+export const moveStudentsInput = z.object({ courseId: id, students, targetGroupId: id });
+export const removeStudentsInput = z.object({ courseId: id, students });
+
 export type Settings = z.infer<typeof settings>;
 export type Summary = z.infer<typeof summary>;
 export type Course = z.infer<typeof course>;
 export type CourseRoster = z.infer<typeof roster>;
+
+export type SaveSettingsInput = z.infer<typeof saveSettingsInput>;
+export type SetStatusInput = z.infer<typeof setStatusInput>;
+export type DeleteCourseInput = z.infer<typeof deleteCourseInput>;
+
+export type AddGroupInput = z.infer<typeof addGroupInput>;
+export type RenameGroupInput = z.infer<typeof renameGroupInput>;
+export type DeleteGroupInput = z.infer<typeof deleteGroupInput>;
+
+export type RemoveTeacherInput = z.infer<typeof removeTeacherInput>;
+export type MoveStudentsInput = z.infer<typeof moveStudentsInput>;
+export type RemoveStudentsInput = z.infer<typeof removeStudentsInput>;
+
+export type VersionResult = { version: number };
+export type OkResult = { ok: true };
 
 export type JoinParticipation =
   | { role: "teacher"; groupId?: never }
   | { role: "student"; groupId: bigint };
 export type Participation = { role: "owner"; groupId?: never } | JoinParticipation;
 
-export type Failure =
-  | "NOT_FOUND"
-  | "FORBIDDEN"
-  | "STALE_COURSE"
-  | "NAME_CHANGED"
-  | "HAS_STUDENTS"
-  | "GROUP_EXISTS"
-  | "LAST_GROUP"
-  | "ROSTER_CHANGED";
+export type CourseAccessError = "NOT_FOUND" | "FORBIDDEN";
+export type SaveSettingsError = CourseAccessError | "STALE_COURSE";
+export type SetStatusError = CourseAccessError | "STALE_COURSE" | "HAS_STUDENTS";
+export type DeleteCourseError = CourseAccessError | "NAME_CHANGED" | "STALE_COURSE";
+
+export type AddGroupError = CourseAccessError;
+export type RenameGroupError = CourseAccessError | "ROSTER_CHANGED" | "GROUP_EXISTS";
+export type DeleteGroupError = CourseAccessError | "ROSTER_CHANGED" | "LAST_GROUP" | "HAS_STUDENTS";
+
+export type RemoveTeacherError = CourseAccessError | "ROSTER_CHANGED";
+export type MoveStudentsError = CourseAccessError | "ROSTER_CHANGED";
+export type RemoveStudentsError = CourseAccessError | "ROSTER_CHANGED";
+
 export type CourseActions = {
   list: (userId: bigint) => Promise<Summary[]>;
   create: (userId: bigint, input: Settings) => Promise<bigint>;
-  get: (userId: bigint, courseId: bigint) => Promise<Course | Failure>;
-  roster: (userId: bigint, courseId: bigint) => Promise<CourseRoster | Failure>;
-  change: (
+  get: (userId: bigint, courseId: bigint) => Promise<Course | CourseAccessError>;
+  roster: (userId: bigint, courseId: bigint) => Promise<CourseRoster | CourseAccessError>;
+  saveSettings: (
     userId: bigint,
-    courseId: bigint,
-    input: Change,
-  ) => Promise<{ version?: number } | Failure>;
+    input: SaveSettingsInput,
+  ) => Promise<VersionResult | SaveSettingsError>;
+  setStatus: (userId: bigint, input: SetStatusInput) => Promise<VersionResult | SetStatusError>;
+  deleteCourse: (
+    userId: bigint,
+    input: DeleteCourseInput,
+  ) => Promise<VersionResult | DeleteCourseError>;
+  addGroup: (userId: bigint, input: AddGroupInput) => Promise<OkResult | AddGroupError>;
+  renameGroup: (userId: bigint, input: RenameGroupInput) => Promise<OkResult | RenameGroupError>;
+  deleteGroup: (userId: bigint, input: DeleteGroupInput) => Promise<OkResult | DeleteGroupError>;
+  removeTeacher: (
+    userId: bigint,
+    input: RemoveTeacherInput,
+  ) => Promise<OkResult | RemoveTeacherError>;
+  moveStudents: (userId: bigint, input: MoveStudentsInput) => Promise<OkResult | MoveStudentsError>;
+  removeStudents: (
+    userId: bigint,
+    input: RemoveStudentsInput,
+  ) => Promise<OkResult | RemoveStudentsError>;
 };
