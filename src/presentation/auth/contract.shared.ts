@@ -1,6 +1,6 @@
 import { oc } from "@orpc/contract";
 import { z } from "zod";
-import type { User } from "../../business/auth/user.shared.ts";
+import type { User } from "../../domain/auth/user.shared.ts";
 
 const userSchema = z.object({
   id: z.bigint(),

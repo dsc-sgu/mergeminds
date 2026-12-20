@@ -1,4 +1,4 @@
-import { hashSessionToken } from "../../business/auth/session-token.server.ts";
+import { hashSessionToken } from "../../modules/session-token/public.server.ts";
 import { deleteSession } from "../../data/auth/sessions.server.ts";
 import { inTransaction, type Db } from "../../modules/postgres/public.server.ts";
 

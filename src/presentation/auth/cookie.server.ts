@@ -1,4 +1,4 @@
-import { SESSION_DURATION_SECONDS } from "../../business/auth/session-duration.shared.ts";
+import { SESSION_DURATION_SECONDS } from "../../domain/auth/session-duration.shared.ts";
 
 type CookieAttributes = {
   path: "/";

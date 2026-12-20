@@ -54,7 +54,7 @@ export default {
       create(context) {
         const filename = context.filename ?? context.getFilename();
 
-        const needsEnvironment = /\/src\/(?:modules|presentation|business|data|use-cases)\//.test(
+        const needsEnvironment = /\/src\/(?:modules|presentation|domain|data|use-cases)\//.test(
           filename,
         );
 
