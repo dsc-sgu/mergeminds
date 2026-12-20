@@ -1,0 +1,6 @@
+import { selectEntries } from "../../data/{{name}}/queries.server.ts";
+import type { Db } from "../../modules/postgres/public.server.ts";
+
+export function run(db: Db) {
+  return selectEntries(db);
+}

@@ -1,0 +1,6 @@
+import { deleteEntry } from "../../data/{{name}}/queries.server.ts";
+import { inTransaction, type Db } from "../../modules/postgres/public.server.ts";
+
+export function run(db: Db, id: bigint) {
+  return inTransaction(db, (tx) => deleteEntry(tx, id));
+}

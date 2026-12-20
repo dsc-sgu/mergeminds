@@ -6,7 +6,7 @@ import {
   routeNavigation,
   Sidebar,
 } from "../modules/navigation/public.ui.ts";
-import { authRpc } from "../modules/auth/public.ui.ts";
+import { authRpc } from "../presentation/auth/client.ui.ts";
 
 export const Route = createFileRoute("/_authenticated")({
   beforeLoad: async ({ context }) => {
@@ -31,7 +31,8 @@ function AuthenticatedLayout() {
   const { data: user } = useSuspenseQuery(authRpc.me.queryOptions());
   const logout = useMutation({
     throwOnError: true,
-    mutationFn: () => authRpc.logout.call(undefined),
+    mutationFn: (scope: "current" | "all") =>
+      scope === "all" ? authRpc.logoutAll.call(undefined) : authRpc.logout.call(undefined),
     onSuccess: () => {
       window.location.href = "/login";
     },
@@ -48,7 +49,8 @@ function AuthenticatedLayout() {
           user={{
             name: user.fullName,
             busy: logout.isPending,
-            onLogout: () => logout.mutate(),
+            onLogout: () => logout.mutate("current"),
+            onLogoutAll: () => logout.mutate("all"),
           }}
         />
       )}

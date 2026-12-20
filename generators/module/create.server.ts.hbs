@@ -1,0 +1,6 @@
+import { insertEntry } from "../../data/{{name}}/queries.server.ts";
+import { inTransaction, type Db } from "../../modules/postgres/public.server.ts";
+
+export function run(db: Db, now: Date) {
+  return inTransaction(db, (tx) => insertEntry(tx, now));
+}

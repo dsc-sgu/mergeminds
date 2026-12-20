@@ -33,7 +33,7 @@ for (const options of [
         JSON.parse(listed.stdout).filter(({ file }) => file.includes("/course-notes/")),
         [
           {
-            file: resolve("src/modules/course-notes/api.integration.test.ts"),
+            file: resolve("src/presentation/course-notes/api.integration.test.ts"),
             projectName: "integration",
           },
         ],
@@ -41,8 +41,8 @@ for (const options of [
 
       // Клиент доступен внутри своего модуля, без обратного импорта app.
       writeFileSync(
-        "src/modules/course-notes/client-probe.ui.ts",
-        `import { courseNotesRpc } from "./public.ui.ts";
+        "src/presentation/course-notes/client-probe.ui.ts",
+        `import { courseNotesRpc } from "./client.ui.ts";
 
 const id = 9007199254740993n;
 

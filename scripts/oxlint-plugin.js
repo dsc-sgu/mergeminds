@@ -48,13 +48,17 @@ export default {
         schema: [],
         messages: {
           environment: "Файл модуля должен иметь суффикс .server, .shared, .ui или .browser",
-          sql: "Записывать только свои таблицы через Drizzle; сырой SQL оставлять модулю postgres и миграциям",
+          sql: "Сырой SQL оставлять модулю postgres и миграциям",
         },
       },
       create(context) {
         const filename = context.filename ?? context.getFilename();
 
-        if (filename.endsWith(".test.ts") || !filename.includes("/src/modules/")) {
+        const needsEnvironment = /\/src\/(?:modules|presentation|business|data|use-cases)\//.test(
+          filename,
+        );
+
+        if (filename.endsWith(".test.ts") || !needsEnvironment) {
           return {};
         }
 

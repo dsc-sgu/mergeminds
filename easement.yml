@@ -1,93 +1,89 @@
 version: 1
 # Разрешить только неявные связи через регистрацию типов TanStack Router.
-# Прямые импорты файлов приложения и остальные транзитивные цепочки проверяются.
 accept_augmentations:
   - module: "@tanstack/react-router"
     because: принять неявные связи через глобальную регистрацию типов TanStack Router
 components:
-  # plop:components
   config: { in: src/modules/config, public: ["src/modules/config/**/public.*"] }
   logging: { in: src/modules/logging, public: ["src/modules/logging/**/public.*"] }
   postgres: { in: src/modules/postgres, public: ["src/modules/postgres/**/public.*"] }
   rpc_client: { in: src/modules/rpc-client, public: ["src/modules/rpc-client/**/public.*"] }
-  auth: { in: src/modules/auth, public: ["src/modules/auth/**/public.*"] }
   brand: { in: src/modules/brand, public: ["src/modules/brand/**/public.*"] }
   loading_screen:
     { in: src/modules/loading-screen, public: ["src/modules/loading-screen/**/public.*"] }
   navigation: { in: src/modules/navigation, public: ["src/modules/navigation/**/public.*"] }
-  courses: { in: src/modules/courses, public: ["src/modules/courses/**/public.*"], optional: true }
-  invitations:
-    { in: src/modules/invitations, public: ["src/modules/invitations/**/public.*"], optional: true }
-  tasks: { in: src/modules/tasks, public: ["src/modules/tasks/**/public.*"], optional: true }
-  attempts:
-    { in: src/modules/attempts, public: ["src/modules/attempts/**/public.*"], optional: true }
-  reviews: { in: src/modules/reviews, public: ["src/modules/reviews/**/public.*"], optional: true }
-  git: { in: src/modules/git, public: ["src/modules/git/**/public.*"], optional: true }
-  notifications:
-    {
-      in: src/modules/notifications,
-      public: ["src/modules/notifications/**/public.*"],
-      optional: true,
-    }
-  app: { in: [src/app, src/routes, src/router.tsx, src/routeTree.gen.ts] }
+  presentation: { in: src/presentation }
+  routes: { in: [src/routes, src/router.tsx, src/routeTree.gen.ts] }
+  use_cases: { in: "src/use-cases/*/*", isolated: true }
+  business_helpers: { in: src/business, optional: true }
+  policies: { in: "src/business/**/*.shared.ts", priority: 1 }
+  data: { in: src/data }
+  app:
+    in: src/app
+    public:
+      - src/app/api.server.ts
+      - src/app/request-context.server.ts
+      - src/app/readiness.server.ts
+    surfaces:
+      test_wiring: { in: src/app/create-context.server.ts, importers: [tests] }
   test_helpers: { in: tests/helpers, allow_importers: [tests] }
   navigation_fixture: { in: tests/fixtures/navigation, priority: 20, optional: true }
   tests: { in: ["**/*.test.ts", tests/e2e, tests/tooling], priority: 10, optional: true }
-  tooling: { in: ["*.ts", scripts], priority: -1 }
+  tooling: { in: ["*.ts", "*.js", scripts], priority: -1 }
 rules:
-  # plop:rules
   config: { may_depend_on: [] }
   logging: { may_depend_on: [] }
   postgres: { may_depend_on: [logging] }
   rpc_client: { may_depend_on: [] }
-  auth: { may_depend_on: [postgres, rpc_client] }
   brand: { may_depend_on: [] }
   loading_screen: { may_depend_on: [brand] }
   navigation: { may_depend_on: [brand] }
-  courses: { may_depend_on: [postgres, rpc_client] }
-  invitations: { may_depend_on: [postgres, rpc_client, courses] }
-  tasks: { may_depend_on: [postgres, rpc_client, courses] }
-  attempts: { may_depend_on: [postgres, rpc_client, tasks] }
-  reviews: { may_depend_on: [postgres, rpc_client, attempts] }
-  git: { may_depend_on: [postgres, rpc_client, attempts] }
-  notifications: { may_depend_on: [postgres, rpc_client, tasks] }
-  app:
-    may_depend_on:
-      # plop:app-dependencies
-      - config
-      - logging
-      - postgres
-      - auth
-      - loading_screen
-      - navigation
-      - courses
-      - invitations
-      - tasks
-      - attempts
-      - reviews
-      - git
-      - notifications
+  presentation:
+    may_depend_on: [rpc_client, brand, loading_screen, navigation, policies]
+    forbid_external: &database_packages [drizzle-orm, "drizzle-orm/*", pg, pg-pool, postgres]
+    # По разрешённому символу, даже если подключение пришло из контекста без импорта БД.
+    forbid_symbol: &database_operations
+      - drizzle-orm.BasePgAsyncDatabase.select
+      - drizzle-orm.BasePgAsyncDatabase.selectDistinct
+      - drizzle-orm.BasePgAsyncDatabase.selectDistinctOn
+      - drizzle-orm.BasePgAsyncDatabase.insert
+      - drizzle-orm.BasePgAsyncDatabase.update
+      - drizzle-orm.BasePgAsyncDatabase.delete
+      - drizzle-orm.BasePgAsyncDatabase.with
+      - drizzle-orm.BasePgAsyncDatabase.query
+      - drizzle-orm.BasePgAsyncDatabase.execute
+      - drizzle-orm.PgAsyncDatabase.transaction
+      - drizzle-orm.PgAsyncTransaction.transaction
+      - "@types/pg.Pool.query"
+      - "@types/pg.ClientBase.query"
+  routes:
+    may_depend_on: [presentation, policies, app, brand, loading_screen, navigation]
+    forbid_external: *database_packages
+    forbid_symbol: *database_operations
+  use_cases: { may_depend_on: [business_helpers, policies, data, postgres, logging] }
+  business_helpers: { may_depend_on: [policies, data, postgres, logging] }
+  policies: { may_depend_on: [] }
+  data: { may_depend_on: [postgres, policies] }
+  app: { may_depend_on: [presentation, use_cases, config, logging, postgres, policies] }
   test_helpers: { may_depend_on: [postgres] }
   tests:
     may_depend_on:
-      # plop:test-dependencies
-      - config
-      - logging
-      - postgres
-      - rpc_client
-      - auth
-      - brand
-      - loading_screen
-      - navigation
-      - courses
-      - invitations
-      - tasks
-      - attempts
-      - reviews
-      - git
-      - notifications
-      - test_helpers
+      [
+        config,
+        logging,
+        postgres,
+        rpc_client,
+        brand,
+        loading_screen,
+        navigation,
+        presentation,
+        app,
+        use_cases,
+        policies,
+        test_helpers,
+      ]
   navigation_fixture: { may_depend_on: [navigation] }
-  tooling: { may_depend_on: [config, logging, postgres, auth] }
+  tooling: { may_depend_on: [config, logging, postgres, use_cases] }
+strict: true
 no_cycles: true
 exclude: [".agents/**", ".claude/**", ".codex/**", "generators/**"]

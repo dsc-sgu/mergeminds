@@ -18,8 +18,8 @@ await test("публичные входы и транзитивные грани
     };
 
     // Новый файл регистрации и предметный UI не требуют новых исключений.
-    const routerProbe = "src/modules/auth/router-probe.ui.ts";
-    const moduleRouterProbe = "src/modules/fixture/router-probe.ui.ts";
+    const routerProbe = "src/presentation/auth/router-probe.ui.ts";
+    const moduleRouterProbe = "src/presentation/fixture/router-probe.ui.ts";
     const routeMetadata = "src/app/extra-route-metadata.ts";
 
     writeFileSync(
@@ -38,17 +38,17 @@ await test("публичные входы и транзитивные грани
     unlinkSync(moduleRouterProbe);
     unlinkSync(routeMetadata);
 
-    // Новый публичный вход автоматически доступен без изменения easement.yml.
-    writeFileSync("src/modules/fixture/public.ui.ts", "export const value = 1;\n");
-    writeFileSync("src/app/probe.ts", 'export { value } from "../modules/fixture/public.ui.ts";\n');
-    run("easement.yml", true);
+    // Новый публичный вход самостоятельного модуля не требует изменения Easement.
+    const publicEntry = "src/modules/config/public.probe.server.ts";
 
-    writeFileSync("src/modules/fixture/private.shared.ts", "export const value = 1;\n");
+    writeFileSync(publicEntry, "export const value = 1;\n");
     writeFileSync(
       "src/app/probe.ts",
-      'export { value } from "../modules/fixture/private.shared.ts";\n',
+      'export { value } from "../modules/config/public.probe.server.ts";\n',
     );
-    run("easement.yml", false, /privacy/);
+    run("easement.yml", true);
+    unlinkSync(publicEntry);
+
     writeFileSync(
       "src/app/probe.ts",
       'export { readConfig } from "../modules/config/config.server.ts";\n',
@@ -64,18 +64,18 @@ await test("публичные входы и транзитивные грани
       ["ui", "browser"],
       ["browser", "server"],
     ]) {
-      writeFileSync(`src/modules/fixture/target.${target}.ts`, "export const value = 1;\n");
+      writeFileSync(`src/presentation/fixture/target.${target}.ts`, "export const value = 1;\n");
       // Несуффиксный посредник не должен скрывать достижимость.
       writeFileSync(
         "src/app/middle.ts",
-        `export { value } from "../modules/fixture/target.${target}.ts";\n`,
+        `export { value } from "../presentation/fixture/target.${target}.ts";\n`,
       );
-      const probe = `src/modules/fixture/probe.${source}.ts`;
+      const probe = `src/presentation/fixture/probe.${source}.ts`;
 
       writeFileSync(probe, 'export { value } from "../../app/middle.ts";\n');
       run("easement.environments.yml", false, /reach/);
       unlinkSync(probe);
-      unlinkSync(`src/modules/fixture/target.${target}.ts`);
+      unlinkSync(`src/presentation/fixture/target.${target}.ts`);
       unlinkSync("src/app/middle.ts");
     }
 
@@ -89,11 +89,11 @@ await test("публичные входы и транзитивные грани
       "src/modules/config/public.server.ts",
       "src/modules/logging/public.server.ts",
       "src/modules/postgres/public.server.ts",
-      "src/modules/auth/public.server.ts",
-      "src/modules/auth/public.shared.ts",
+      "src/presentation/auth/api.server.ts",
+      "src/presentation/auth/contract.shared.ts",
       "src/modules/navigation/public.shared.ts",
-      "src/modules/fixture/public.server.ts",
-      "src/modules/fixture/public.shared.ts",
+      "src/presentation/fixture/api.server.ts",
+      "src/presentation/fixture/contract.shared.ts",
     ]) {
       const result = spawnSync(
         process.execPath,

@@ -1,4 +1,4 @@
-import { seedUsers } from "../src/modules/auth/public.server.ts";
+import { seedUsers } from "../src/use-cases/auth/seed-users.server.ts";
 import { readConfig } from "../src/modules/config/public.server.ts";
 import { createLogger } from "../src/modules/logging/public.server.ts";
 import { connect } from "../src/modules/postgres/public.server.ts";

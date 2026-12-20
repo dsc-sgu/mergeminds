@@ -1,12 +1,12 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { getDatabase } from "../../app/database.server.ts";
+import { checkDatabaseReadiness } from "../../app/readiness.server.ts";
 
 export const Route = createFileRoute("/health/ready")({
   server: {
     handlers: {
       GET: async () => {
         try {
-          await getDatabase().ping();
+          await checkDatabaseReadiness();
 
           return Response.json({ status: "ready" });
         } catch {
