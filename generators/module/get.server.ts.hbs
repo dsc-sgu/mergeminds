@@ -1,0 +1,6 @@
+import { selectEntry } from "../../data/{{name}}/queries.server.ts";
+import type { Db } from "../../modules/postgres/public.server.ts";
+
+export function run(db: Db, id: bigint) {
+  return selectEntry(db, id);
+}

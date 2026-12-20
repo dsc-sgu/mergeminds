@@ -1,0 +1,33 @@
+import { eq } from "drizzle-orm";
+import type { Db } from "../../modules/postgres/public.server.ts";
+import { {{camelCase name}} as entries } from "./schema.server.ts";
+
+export function selectEntries(db: Db) {
+  return db.select().from(entries).orderBy(entries.id);
+}
+
+export async function selectEntry(db: Db, id: bigint) {
+  const [entry] = await db.select().from(entries).where(eq(entries.id, id));
+
+  return entry;
+}
+
+export async function insertEntry(db: Db, createdAt: Date) {
+  const [entry] = await db.insert(entries).values({ createdAt }).returning();
+
+  return entry;
+}
+
+export async function deleteEntry(db: Db, id: bigint) {
+  const [entry] = await db.delete(entries).where(eq(entries.id, id)).returning({ id: entries.id });
+
+  return Boolean(entry);
+}
+{{#if audit}}
+
+export async function updateEntry(db: Db, id: bigint, changes: Pick<typeof entries.$inferInsert, {{#if updatedAt}}"updatedAt"{{/if}}{{#if updatedBy}}{{#if updatedAt}} | {{/if}}"updatedBy"{{/if}}>) {
+  const [entry] = await db.update(entries).set(changes).where(eq(entries.id, id)).returning();
+
+  return entry;
+}
+{{/if}}

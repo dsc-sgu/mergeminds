@@ -1,9 +1,18 @@
-import { createRouterClient } from "@orpc/server";
+import { createORPCClient } from "@orpc/client";
+import { RPCLink } from "@orpc/client/fetch";
+import type { RouterClient } from "@orpc/server";
+import { RPCHandler } from "@orpc/server/fetch";
 import { describe, expect, it, vi } from "vitest";
 import { clock } from "../../../tests/helpers/clock";
-import { rollbackTest } from "../../../tests/helpers/database";
-import type { Db } from "../postgres/public.server.ts";
-import { authApi, createAuthContext, seedUsers, type CookieAdapter } from "./public.server.ts";
+import { isolatedDatabase, rollbackTest } from "../../../tests/helpers/database";
+import { api } from "../../app/api.server.ts";
+import { createContext } from "../../app/create-context.server.ts";
+import type { RequestContext } from "../../app/request-context.server.ts";
+import type { Db } from "../../modules/postgres/public.server.ts";
+import { seedUsers } from "../../use-cases/auth/seed-users.server.ts";
+import type { CookieAdapter } from "./cookie.server.ts";
+
+const handler = new RPCHandler<RequestContext>(api);
 
 const thirtyDaysInSeconds = 60 * 60 * 24 * 30;
 
@@ -33,21 +42,26 @@ function clientFor(context: { db: Db; now: () => Date }, options: ClientOptions 
     options.initialToken ? { session: options.initialToken } : undefined,
   );
   const setCookie = vi.spyOn(cookies, "setCookie");
-  const client = createRouterClient(authApi, {
-    context: async () => {
-      const auth = await createAuthContext({
-        db: context.db,
-        now: context.now(),
-        requestUrl: options.requestUrl ?? "http://127.0.0.1:3000/rpc/auth",
-        isProduction: options.isProduction ?? false,
-        cookies,
-      });
+  const client: RouterClient<typeof api> = createORPCClient(
+    new RPCLink({
+      url: options.requestUrl ?? "http://127.0.0.1:3000/rpc",
+      fetch: async (request) => {
+        const { response } = await handler.handle(request, {
+          prefix: "/rpc",
+          context: await createContext({
+            ...context,
+            requestUrl: request.url,
+            isProduction: options.isProduction ?? false,
+            cookies,
+          }),
+        });
 
-      return { ...context, ...auth };
-    },
-  });
+        return response ?? new Response(null, { status: 404 });
+      },
+    }),
+  );
 
-  return { client, cookies, setCookie };
+  return { client: client.auth, cookies, setCookie };
 }
 
 describe("auth: публичный API", () => {
@@ -94,8 +108,8 @@ describe("auth: публичный API", () => {
     }));
 
   it.each([
-    { requestUrl: "https://example.test/rpc/auth/login", isProduction: false },
-    { requestUrl: "http://internal:3000/rpc/auth/login", isProduction: true },
+    { requestUrl: "https://example.test/rpc", isProduction: false },
+    { requestUrl: "http://internal:3000/rpc", isProduction: true },
   ])("включает secure при HTTPS или в production: %o", (options) =>
     rollbackTest(async (context) => {
       await seedUsers(context.db, context.now());
@@ -113,37 +127,50 @@ describe("auth: публичный API", () => {
     }),
   );
 
-  it("не меняет и не очищает cookie при ошибке коммита транзакции Postgres", () =>
-    rollbackTest(async (context) => {
+  it("при ошибке записи новой сессии сохраняет прежнюю и не выдаёт cookie", async () => {
+    const database = await isolatedDatabase("login");
+
+    try {
+      // Вынуждаем юзкейс открыть именно READ COMMITTED, даже если default другой.
+      const databaseName = new URL(database.url).pathname.slice(1);
+
+      await database.pool.query(`ALTER DATABASE "${databaseName}"
+        SET default_transaction_isolation TO 'repeatable read'`);
+      // Уже открытое соединение не подхватит новый default до переподключения.
+      await database.pool.query("SET default_transaction_isolation TO 'repeatable read'");
+      const context = { db: database.db, now: clock().now };
+
       await seedUsers(context.db, context.now());
+      await database.pool.query(`CREATE FUNCTION require_read_committed() RETURNS trigger
+        LANGUAGE plpgsql AS $$ BEGIN
+          IF current_setting('transaction_isolation') <> 'read committed' THEN
+            RAISE EXCEPTION 'expected read committed';
+          END IF;
+          RETURN NEW;
+        END; $$`);
+      await database.pool.query(`CREATE TRIGGER require_read_committed BEFORE INSERT ON sessions
+        FOR EACH ROW EXECUTE FUNCTION require_read_committed()`);
 
-      const { client, setCookie } = clientFor(context);
-      const [user] = await client.users();
+      const { client, cookies, setCookie } = clientFor(context);
+      const [first, second] = await client.users();
 
-      await client.login({ userId: user.id });
+      await client.login({ userId: first.id });
+      const previousToken = cookies.getCookie("session");
+
       setCookie.mockClear();
+      await database.pool.query(`ALTER TABLE sessions ADD CONSTRAINT reject_new_session
+        CHECK (user_id <> ${second.id})`);
 
-      const originalTransaction = context.db.transaction.bind(context.db);
-      const transactionSpy = vi.spyOn(context.db, "transaction").mockImplementation((run) =>
-        originalTransaction(async (tx) => {
-          await run(tx);
-
-          throw new Error("commit failed");
-        }),
-      );
-
-      try {
-        await expect(client.login({ userId: user.id })).rejects.toThrow("commit failed");
-        await expect(client.logout()).rejects.toThrow("commit failed");
-        await expect(client.logoutAll()).rejects.toThrow("commit failed");
-
-        expect(setCookie).not.toHaveBeenCalled();
-      } finally {
-        transactionSpy.mockRestore();
-      }
-
-      expect(await client.me()).toEqual(user);
-    }));
+      await expect(client.login({ userId: second.id })).rejects.toMatchObject({
+        code: "INTERNAL_SERVER_ERROR",
+      });
+      expect(setCookie).not.toHaveBeenCalled();
+      expect(cookies.getCookie("session")).toBe(previousToken);
+      expect(await client.me()).toEqual(first);
+    } finally {
+      await database.close();
+    }
+  });
 
   it("истёкшая сессия больше не даёт доступ", () =>
     rollbackTest(async (context) => {

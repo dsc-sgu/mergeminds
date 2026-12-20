@@ -1,5 +1,5 @@
 import type { Router } from "@orpc/server";
-import { authApi } from "../modules/auth/public.server.ts";
+import { authApi } from "../presentation/auth/api.server.ts";
 import type { contract } from "./contract.shared.ts";
 import type { RequestContext } from "./request-context.server.ts";
 // plop:imports

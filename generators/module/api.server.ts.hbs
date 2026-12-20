@@ -1,20 +1,26 @@
 import { implement } from "@orpc/server";
-import { eq } from "drizzle-orm";
 {{#if updatedBy}}
-import { requireUser } from "../auth/public.server.ts";
-import type { User } from "../auth/public.shared.ts";
+import type { User } from "../../business/auth/user.shared.ts";
+import { requireUser } from "../auth/require-user.server.ts";
 {{/if}}
-import { transaction, type Db } from "../postgres/public.server.ts";
-import { contract } from "./contract.shared.ts";
-import { {{camelCase name}} } from "./schema.server.ts";
+import { contract, type Entry } from "./contract.shared.ts";
 
-// plop:imports
 type Context = {
-  db: Db;
-  now: () => Date;
 {{#if updatedBy}}
   user: User | null;
 {{/if}}
+  {{camelCase name}}: {
+    // plop:actions
+    list: () => Promise<Entry[]>;
+    get: (id: bigint) => Promise<Entry | undefined>;
+    create: () => Promise<Entry>;
+    delete: (id: bigint) => Promise<boolean>;
+{{#if audit}}
+    update: (input: { id: bigint{{#if updatedBy}}; user: { id: bigint }{{/if}} }) => Promise<Entry | undefined>;
+{{else}}
+    update: () => null;
+{{/if}}
+  };
 };
 
 const os = implement(contract).$context<Context>();
@@ -22,16 +28,8 @@ const os = implement(contract).$context<Context>();
 export const api = {
   // plop:handlers
 {{#if audit}}
-  update: os.update{{#if updatedBy}}.use(requireUser){{/if}}.use(transaction).handler(async ({ input, context, errors }) => {
-    const [entry] = await context.db.update({{camelCase name}}).set({
-      // Добавить предметные изменения; поля аудита задаются только сервером.
-{{#if updatedAt}}
-      updatedAt: context.now(),
-{{/if}}
-{{#if updatedBy}}
-      updatedBy: context.user.id,
-{{/if}}
-    }).where(eq({{camelCase name}}.id, input.id)).returning();
+  update: os.update{{#if updatedBy}}.use(requireUser){{/if}}.handler(async ({ input, context, errors }) => {
+    const entry = await context.{{camelCase name}}.update({ id: input.id{{#if updatedBy}}, user: context.user{{/if}} });
 
     if (!entry) {
       throw errors.NOT_FOUND();
@@ -41,32 +39,23 @@ export const api = {
   }),
 {{else}}
   // Добавить предметные поля и реализацию обновления перед использованием.
-  update: os.update.handler(({ errors }) => {
+  update: os.update.handler(({ context, errors }) => {
+    context.{{camelCase name}}.update();
+
     throw errors.NOT_IMPLEMENTED();
   }),
 {{/if}}
-  delete: os.delete.use(transaction).handler(async ({ input, context, errors }) => {
-    const [entry] = await context.db.delete({{camelCase name}}).where(eq({{camelCase name}}.id, input.id)).returning();
-
-    if (!entry) {
+  delete: os.delete.handler(async ({ input, context, errors }) => {
+    if (!(await context.{{camelCase name}}.delete(input.id))) {
       throw errors.NOT_FOUND();
     }
 
     return { deleted: true };
   }),
-  create: os.create.use(transaction).handler(async ({ context }) => {
-    const [entry] = await context.db
-      .insert({{camelCase name}})
-      .values({ createdAt: context.now() })
-      .returning();
-
-    return entry;
-  }),
-  list: os.list.handler(({ context }) =>
-    context.db.select().from({{camelCase name}}).orderBy({{camelCase name}}.id),
-  ),
+  create: os.create.handler(({ context }) => context.{{camelCase name}}.create()),
+  list: os.list.handler(({ context }) => context.{{camelCase name}}.list()),
   get: os.get.handler(async ({ input, context, errors }) => {
-    const [entry] = await context.db.select().from({{camelCase name}}).where(eq({{camelCase name}}.id, input.id));
+    const entry = await context.{{camelCase name}}.get(input.id);
 
     if (!entry) {
       throw errors.NOT_FOUND();

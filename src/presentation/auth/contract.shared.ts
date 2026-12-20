@@ -10,8 +10,6 @@ const userSchema = z.object({
 });
 const authenticated = oc.errors({ UNAUTHORIZED: {} });
 
-export type User = z.infer<typeof userSchema>;
-
 export const authContract = {
   users: oc.output(z.array(userSchema)),
   login: oc

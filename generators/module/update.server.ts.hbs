@@ -1,0 +1,19 @@
+{{#if audit}}
+import { updateEntry } from "../../data/{{name}}/queries.server.ts";
+import { inTransaction, type Db } from "../../modules/postgres/public.server.ts";
+
+export function run(db: Db, id: bigint{{#if updatedAt}}, now: Date{{/if}}{{#if updatedBy}}, userId: bigint{{/if}}) {
+  return inTransaction(db, (tx) => updateEntry(tx, id, {
+{{#if updatedAt}}
+    updatedAt: now,
+{{/if}}
+{{#if updatedBy}}
+    updatedBy: userId,
+{{/if}}
+  }));
+}
+{{else}}
+export function run(): null {
+  return null;
+}
+{{/if}}
