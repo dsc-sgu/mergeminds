@@ -87,6 +87,63 @@ test("создание, поиск, разметка и открытие", async
   await expect(page.locator("main").getByText(title)).toBeVisible();
 });
 
+test("подгруппы и выбор студентов", async ({ page }) => {
+  await login(page);
+  const id = await fixture();
+
+  await page.goto("/courses/" + id + "/students");
+  await page.getByRole("button", { name: "Добавить подгруппу" }).click();
+  await page.getByRole("button", { name: "Переименовать Подгруппа 2" }).click();
+  const field = page.getByLabel("Название подгруппы");
+
+  await expect(field).toBeFocused();
+  await field.fill("А".repeat(31));
+  await field.press("Enter");
+  await expect(page.getByText("Не более 30 символов")).toBeVisible();
+
+  await field.fill(" подгруппа 1 ");
+  await field.press("Enter");
+  await expect(page.getByText("Подгруппа с таким названием уже есть")).toBeVisible();
+
+  await field.fill("Практика");
+  await field.press("Enter");
+  await expect(page.getByRole("button", { name: "Практика", exact: true })).toBeVisible();
+  const row = page.getByRole("row").filter({ hasText: "ivan@example.test" });
+  const position = await row.boundingBox();
+
+  const trash = page.getByRole("button", { name: "Удалить Подгруппа 1" });
+
+  await expect(trash).toBeDisabled();
+  await trash.hover({ force: true });
+  await expect(page.getByRole("tooltip", { name: "В подгруппе есть студенты" })).toBeVisible();
+
+  await row.click();
+  await expect(row.getByRole("checkbox")).toBeChecked();
+  expect((await row.boundingBox())?.y).toEqual(position?.y);
+
+  await page.getByPlaceholder("Подгруппа").click();
+  await page.getByRole("option", { name: "Практика" }).click();
+  await page.getByRole("button", { name: "Перевести", exact: true }).click();
+  await expect(row).toContainText("Практика");
+
+  await page.getByRole("button", { name: "Подгруппа 1", exact: true }).click();
+  await expect(trash).toBeEnabled();
+  await trash.click();
+
+  await expect(page.getByText("Подгруппа удалена")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Подгруппа 1", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Удалить Практика" })).toBeDisabled();
+  await expect(row).toBeVisible();
+
+  await page.getByRole("checkbox", { name: "Выбрать всех в списке" }).check();
+  await page.getByRole("button", { name: "Исключить из курса" }).click();
+  const dialog = page.getByRole("dialog");
+
+  await expect(dialog).toContainText("ivan@example.test");
+  await expect(dialog.getByRole("button", { name: "Исключить из курса" })).toBeDisabled();
+  await dialog.getByRole("button", { name: "Исключить из курса" }).click();
+  await expect(row).toHaveCount(0);
+});
 async function fixture(role = "student") {
   const { pool } = database();
 
@@ -301,19 +358,33 @@ test("студент не видит черновик и разделы упра
 
   await expect(page.getByText("Скрытый текст")).toHaveCount(0);
   await expect(page.getByRole("tab")).toHaveCount(1);
-  await expect(page.getByRole("link", { name: "Настройки" })).toHaveCount(0);
-  await page.goto("/courses/" + id + "/settings");
-  await expect(page.getByText("Нет доступа")).toBeVisible();
+  for (const [label, section] of [
+    ["Студенты", "students"],
+    ["Преподаватели", "teachers"],
+    ["Настройки", "settings"],
+  ]) {
+    await expect(page.getByRole("link", { name: label })).toHaveCount(0);
+    await page.goto("/courses/" + id + "/" + section);
+    await expect(page.getByText("Нет доступа")).toBeVisible();
+  }
 });
 
-test("удаление курса с повторным подтверждением", async ({ page }) => {
+test("удаление преподавателя и курса с повторным подтверждением", async ({ page }) => {
   const id = await fixture("teacher");
 
   await login(page);
   const path = "/courses/" + id;
 
-  await page.goto(path + "/settings");
+  await page.goto(path + "/teachers");
   const dialog = page.getByRole("dialog");
+
+  await page.getByRole("button", { name: /Удалить преподавателя:/ }).click();
+  await expect(dialog).toContainText("ivan@example.test");
+  await expect(dialog.getByRole("button", { name: "Отмена" })).toBeFocused();
+
+  await dialog.getByRole("button", { name: "Удалить преподавателя" }).click();
+  await expect(page.getByText("ivan@example.test")).toHaveCount(0);
+  await page.getByRole("tab", { name: "Настройки" }).click();
   const open = page.locator("main").getByRole("button", { name: "Удалить курс" });
 
   await open.click();
@@ -407,6 +478,32 @@ test("валидация редактора, выбор эмодзи и безо
   await (await warning).dismiss();
   await click;
   await expectMarkdown(text, source);
+});
+
+test("панель действий и уведомление доступны на узком экране", async ({ page }) => {
+  const id = await fixture();
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await login(page);
+  await page.goto("/courses/" + id + "/students");
+  const row = page.getByRole("row").last();
+
+  await row.getByRole("checkbox").check();
+
+  await page.getByRole("button", { name: "Добавить подгруппу" }).click();
+  const notice = page.getByText("Подгруппа создана");
+
+  await expect(notice).toBeVisible();
+  const bounds = await notice.boundingBox();
+  const actions = await page.getByText("Выбрано: 1").boundingBox();
+
+  expect((bounds?.y ?? 0) + (bounds?.height ?? 0)).toBeLessThan(actions?.y ?? 0);
+
+  await expect(page.getByRole("button", { name: "Сбросить" })).toBeInViewport();
+  await expect(notice).toBeHidden({ timeout: 6000 });
+  await page.getByRole("button", { name: "Подгруппа 1", exact: true }).click();
+  await expect(row.getByRole("checkbox")).not.toBeChecked();
+  await expect(page.getByText("Выбрано: 1")).toHaveCount(0);
 });
 
 test("прокрутка длинной страницы оставляет аккаунт на месте", async ({ page }) => {

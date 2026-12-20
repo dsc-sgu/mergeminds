@@ -2,12 +2,18 @@ import { createFileRoute, notFound } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { ORPCError } from "@orpc/client";
 import { Alert, Group, Stack, Tabs, Title, Text } from "@mantine/core";
-import { BookOpenIcon, GearSixIcon } from "@phosphor-icons/react";
+import { BookOpenIcon, ChalkboardTeacherIcon, GearSixIcon, UsersIcon } from "@phosphor-icons/react";
 import { id } from "../domain/id.shared.ts";
-import { details, sections, courseBreadcrumb } from "../presentation/courses/client.ui.ts";
+import {
+  details,
+  rosterQuery,
+  sections,
+  courseBreadcrumb,
+} from "../presentation/courses/client.ui.ts";
 import { Draft } from "../presentation/courses/status.ui.tsx";
 import { Markdown } from "../modules/markdown/public.ui.ts";
 import { CourseForm } from "../presentation/courses/form.ui.tsx";
+import { Members } from "../presentation/courses/members.ui.tsx";
 import "../presentation/courses/courses.css";
 
 export const Route = createFileRoute("/_authenticated/courses/$courseId/{-$section}")({
@@ -15,7 +21,7 @@ export const Route = createFileRoute("/_authenticated/courses/$courseId/{-$secti
     if (
       !/^[1-9]\d{0,18}$/.test(courseId) ||
       !id.safeParse(BigInt(courseId)).success ||
-      (section && section !== "settings")
+      (section && !["students", "teachers", "settings"].includes(section))
     ) {
       throw notFound();
     }
@@ -25,6 +31,10 @@ export const Route = createFileRoute("/_authenticated/courses/$courseId/{-$secti
 
       if (section && course.role === "student") {
         throw new ORPCError("FORBIDDEN");
+      }
+
+      if (section === "students" || section === "teachers") {
+        await queryClient.query(rosterQuery(BigInt(courseId)));
       }
 
       return course;
@@ -50,7 +60,7 @@ function Page() {
   const navigate = Route.useNavigate();
   const { data: course } = useSuspenseQuery(details(BigInt(courseId)));
   const base = courseBreadcrumb(course).href;
-  const icons = [GearSixIcon];
+  const icons = [UsersIcon, ChalkboardTeacherIcon, GearSixIcon];
 
   return (
     <Stack className="course-page" gap="lg" key={courseId}>
@@ -93,6 +103,9 @@ function Page() {
       )}
       {!section && "description" in course && <Markdown source={course.description} />}
       {course.role !== "student" && section === "settings" && <CourseForm course={course} />}
+      {course.role !== "student" && (section === "students" || section === "teachers") && (
+        <Members course={course} section={section} />
+      )}
     </Stack>
   );
 }

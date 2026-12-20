@@ -5,7 +5,7 @@ import { invalidateCourse, invalidateCourseList, removeCourse } from "./cache.ui
 import { rpc } from "./client.ui.ts";
 import { notifyError, notifySuccess } from "./notices.ui.ts";
 
-function reportError(error: unknown) {
+export function reportError(error: unknown) {
   const code = error instanceof ORPCError ? error.code : undefined;
 
   switch (code) {
