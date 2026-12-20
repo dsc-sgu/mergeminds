@@ -69,7 +69,7 @@ Postgres, логирование и навигация) остаются в `src
 `src/routes/__root.tsx` рядом с `ColorSchemeScript`.
 
 `src/routes/_authenticated.tsx` собирает `NavigationComposition` с `Sidebar`
-и передаёт данные пользователя и действия выхода.
+и передаёт данные пользователя и действие выхода.
 
 ## UI и стили
 

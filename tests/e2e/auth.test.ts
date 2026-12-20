@@ -76,32 +76,3 @@ test("прямой вложенный URL и обновление показыв
   await page.reload();
   await expect(page.getByText("Страница не найдена")).toBeVisible();
 });
-
-test("выход со всех устройств закрывает защищённую страницу в обоих браузерах", async ({
-  browser,
-  page,
-}) => {
-  const other = await browser.newContext();
-
-  try {
-    const second = await other.newPage();
-
-    for (const device of [page, second]) {
-      await device.goto("/login");
-      await device.getByRole("button", { name: "Анна Иванова" }).click();
-
-      await expect(device.getByText("anna@example.test")).toBeVisible();
-    }
-
-    await page.getByRole("button", { name: "Меню аккаунта: Анна Иванова" }).click();
-    await page.getByRole("menuitem", { name: "Выйти со всех устройств" }).click();
-
-    await expect(page).toHaveURL(/\/login$/);
-
-    await second.reload();
-
-    await expect(second).toHaveURL(/\/login$/);
-  } finally {
-    await other.close();
-  }
-});
