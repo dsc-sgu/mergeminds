@@ -45,26 +45,32 @@ describe("валидация версии в операциях изменени
     const validSettings = { name: "Курс", description: "Описание", emoji: "📚" } as const;
 
     expect(
-      saveSettingsInput.safeParse({ courseId: 1n, settings: validSettings, version: 1 }).success,
+      saveSettingsInput.safeParse({ courseId: 1n, settings: validSettings, expectedVersion: 1 })
+        .success,
     ).toBe(true);
-    expect(setStatusInput.safeParse({ courseId: 1n, status: "open", version: 1 }).success).toBe(
-      true,
-    );
     expect(
-      deleteCourseInput.safeParse({ courseId: 1n, name: "Курс", version: 2147483647 }).success,
+      setStatusInput.safeParse({ courseId: 1n, status: "open", expectedVersion: 1 }).success,
+    ).toBe(true);
+    expect(
+      deleteCourseInput.safeParse({ courseId: 1n, name: "Курс", expectedVersion: 2147483647 })
+        .success,
     ).toBe(true);
     expect(addGroupInput.safeParse({ courseId: 1n }).success).toBe(true);
 
-    expect(setStatusInput.safeParse({ courseId: 1n, status: "open" }).success).toBe(false);
-    expect(setStatusInput.safeParse({ courseId: 1n, status: "open", version: 0 }).success).toBe(
+    expect(setStatusInput.safeParse({ courseId: 1n, status: "open", version: 1 }).success).toBe(
       false,
     );
+    expect(setStatusInput.safeParse({ courseId: 1n, status: "open" }).success).toBe(false);
     expect(
-      setStatusInput.safeParse({ courseId: 1n, status: "open", version: 2147483648 }).success,
+      setStatusInput.safeParse({ courseId: 1n, status: "open", expectedVersion: 0 }).success,
+    ).toBe(false);
+    expect(
+      setStatusInput.safeParse({ courseId: 1n, status: "open", expectedVersion: 2147483648 })
+        .success,
     ).toBe(false);
     expect(deleteCourseInput.safeParse({ courseId: 1n, name: "Курс" }).success).toBe(false);
-    expect(deleteCourseInput.safeParse({ courseId: 1n, name: "Курс", version: 1.5 }).success).toBe(
-      false,
-    );
+    expect(
+      deleteCourseInput.safeParse({ courseId: 1n, name: "Курс", expectedVersion: 1.5 }).success,
+    ).toBe(false);
   });
 });

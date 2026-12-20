@@ -18,14 +18,22 @@ export function setStatus(
 ): Promise<VersionResult | SetStatusError> {
   return withCourse(input.courseId, userId, "teacher", async ({ tx, course, update }) => {
     if (input.status === course.status) {
-      return input.version === course.version ? { version: course.version } : "STALE_COURSE";
+      return input.expectedVersion === course.version
+        ? { version: course.version }
+        : "STALE_COURSE";
     }
 
     if (input.status === "draft" && (await data.hasStudents(tx, input.courseId))) {
       return "HAS_STUDENTS";
     }
 
-    const updated = await data.setStatus(tx, input.courseId, input.version, input.status, update);
+    const updated = await data.setStatus(
+      tx,
+      input.courseId,
+      input.expectedVersion,
+      input.status,
+      update,
+    );
 
     return updated.success ? { version: updated.version } : "STALE_COURSE";
   });

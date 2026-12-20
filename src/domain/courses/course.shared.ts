@@ -71,9 +71,13 @@ const students = z.array(z.object({ id, groupId: id })).nonempty();
 
 export const version = z.int().positive().max(2147483647);
 
-export const saveSettingsInput = z.object({ courseId: id, settings, version });
-export const setStatusInput = z.object({ courseId: id, status, version });
-export const deleteCourseInput = z.object({ courseId: id, name: z.string(), version });
+export const saveSettingsInput = z.object({ courseId: id, settings, expectedVersion: version });
+export const setStatusInput = z.object({ courseId: id, status, expectedVersion: version });
+export const deleteCourseInput = z.object({
+  courseId: id,
+  name: z.string(),
+  expectedVersion: version,
+});
 
 export const addGroupInput = z.object({ courseId: id });
 export const renameGroupInput = z.object({ courseId: id, groupId: id, name: groupName });
