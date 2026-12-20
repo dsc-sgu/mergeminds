@@ -13,7 +13,6 @@ type AuthContext = {
       userId: bigint,
       previousToken: string | undefined,
     ) => Promise<{ user: User; token: string } | null>;
-    currentUser: (user: User) => User;
     logout: (token: string | undefined) => Promise<void>;
     logoutAll: (userId: bigint) => Promise<void>;
   };
@@ -34,7 +33,7 @@ export const authApi = {
 
     return result.user;
   }),
-  me: os.me.use(requireUser).handler(({ context }) => context.auth.currentUser(context.user)),
+  me: os.me.use(requireUser).handler(({ context }) => context.user),
   logout: os.logout.use(requireUser).handler(async ({ context }) => {
     await context.auth.logout(context.sessionCookie.token);
     context.sessionCookie.clear();
