@@ -65,7 +65,6 @@ export function AppLayout(props: AppLayoutProps) {
   if (previousPath !== path) {
     setPreviousPath(path);
     setDrawer(false);
-    setCollapsed(false);
   }
 
   return (

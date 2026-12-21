@@ -114,6 +114,50 @@ async function fixture(role = "student") {
   }
 }
 
+test("скрытая боковая панель не открывается при смене вкладок курса", async ({ page }) => {
+  const id = await fixture();
+
+  await login(page);
+  await page.goto("/courses/" + id);
+
+  const toggle = page.getByRole("button", { name: "Переключить навигацию" });
+  const sidebar = page.getByRole("complementary");
+
+  await toggle.click();
+  await expect(sidebar).toBeHidden();
+
+  await page.getByRole("tab", { name: "Настройки" }).click();
+  await expect(page).toHaveURL("/courses/" + id + "/settings");
+  await expect(sidebar).toBeHidden();
+
+  await page.getByRole("tab", { name: "О курсе" }).click();
+  await expect(page).toHaveURL("/courses/" + id);
+  await expect(sidebar).toBeHidden();
+
+  await toggle.click();
+  await expect(sidebar).toBeVisible();
+});
+
+test("список курсов центрируется в доступной области с панелью и без неё", async ({ page }) => {
+  await page.setViewportSize({ width: 1500, height: 900 });
+  await login(page);
+  const search = page.getByPlaceholder("Поиск по названию");
+  const toggle = page.getByRole("button", { name: "Переключить навигацию" });
+
+  for (const expanded of [true, false]) {
+    await expect(toggle).toHaveAttribute("aria-expanded", String(expanded));
+    const offset = await search.evaluate((input) => {
+      const box = input.getBoundingClientRect();
+      const main = input.closest("main")!.getBoundingClientRect();
+
+      return Math.abs(box.left - main.left - (main.right - box.right));
+    });
+
+    expect(offset).toBeLessThan(1);
+    await toggle.click();
+  }
+});
+
 test("конфликт настроек сохраняет Markdown до явной перезагрузки", async ({ page, browser }) => {
   const id = await fixture("teacher");
   const path = "/courses/" + id + "/settings";

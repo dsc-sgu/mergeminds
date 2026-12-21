@@ -16,7 +16,7 @@ function Home() {
   const visible = data.filter((c) => c.name.toLowerCase().includes(query.trim().toLowerCase()));
 
   return (
-    <Stack gap="xl" maw={760}>
+    <Stack gap="xl" maw={760} mx="auto">
       <Group justify="space-between" align="baseline">
         <Title order={2}>Мои курсы</Title>
         <Button
