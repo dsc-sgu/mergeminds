@@ -2,13 +2,16 @@ import { expect, it } from "vitest";
 import { sql } from "drizzle-orm";
 import { joinCourse } from "../../use-cases/courses/join.server.ts";
 import type { Db } from "../../modules/postgres/public.server.ts";
-import { now, settings, setupCourse, rollbackTest } from "../../../tests/fixtures/courses";
+import {
+  now,
+  settings,
+  setupCourse,
+  setupCourseWithThreeUsers,
+  rollbackTest,
+} from "../../../tests/fixtures/courses";
 
 async function setupStudents(db: Db) {
-  await db.execute(
-    sql`insert into users(full_name,email,created_at,updated_at) values ('Иван Петров','another@example.test',now(),now())`,
-  );
-  const { owner, users, courseId } = await setupCourse(db);
+  const { owner, users, courseId } = await setupCourseWithThreeUsers(db);
 
   await owner.addGroup({ courseId });
   const [first, last] = (await owner.roster(courseId)).groups;
@@ -27,6 +30,36 @@ it("перевод в ту же подгруппу сохраняет соста
     const { owner, courseId, students, first } = await setupStudents(db);
 
     await owner.moveStudents({ courseId, students, targetGroupId: first.id });
+    expect((await owner.roster(courseId)).students).toEqual(students);
+  }));
+
+it("посторонняя ошибка БД при переводе не превращается в ROSTER_CHANGED", () =>
+  rollbackTest(async ({ db }) => {
+    const { owner, courseId, students, last } = await setupStudents(db);
+
+    // Ограничение действует только в этом тесте и нарушается при первом UPDATE.
+    await db.execute(
+      sql`alter table memberships add constraint reject_move check (updated_at is null)`,
+    );
+
+    await expect(
+      owner.moveStudents({ courseId, students, targetGroupId: last.id }),
+    ).rejects.toMatchObject({ code: "INTERNAL_SERVER_ERROR", status: 500 });
+    expect((await owner.roster(courseId)).students).toEqual(students);
+
+    await db.execute(sql`alter table memberships drop constraint reject_move`);
+    await expect(
+      owner.moveStudents({ courseId, students, targetGroupId: last.id }),
+    ).resolves.toEqual({ ok: true });
+  }));
+
+it("исключение отклоняет повторяющийся ID участия и сохраняет весь состав", () =>
+  rollbackTest(async ({ db }) => {
+    const { owner, courseId, students } = await setupStudents(db);
+
+    await expect(
+      owner.removeStudents({ courseId, students: [students[0], students[1], students[0]] }),
+    ).rejects.toMatchObject({ code: "ROSTER_CHANGED", status: 409 });
     expect((await owner.roster(courseId)).students).toEqual(students);
   }));
 
