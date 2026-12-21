@@ -24,6 +24,7 @@
     "test:bundle": "node tests/tooling/verify-client-bundle.js",
     "test:browser": "playwright test -c playwright.browser.config.ts --workers=1",
     "test:unit": "vitest run --project unit",
+    "test:mutation": "stryker run",
     "test:integration": "vitest run --project integration"
   },
   "dependencies": {
@@ -50,6 +51,8 @@
     "@commitlint/config-conventional": "21.3.0",
     "@playwright/test": "1.66.0",
     "@sourcegraph/scip-typescript": "0.6.2",
+    "@stryker-mutator/core": "10.2.0",
+    "@stryker-mutator/vitest-runner": "10.2.0",
     "@stylistic/eslint-plugin": "6.1.0",
     "@types/node": "26.6.12",
     "@types/pg": "8.23.1",
