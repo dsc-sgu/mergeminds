@@ -1,10 +1,9 @@
+import { err, ok, type Result } from "../domain/result.shared.ts";
 import { and, eq, type ColumnType } from "drizzle-orm";
 import type { PgColumn, PgColumnBaseConfig, PgTable, PgUpdateSetSource } from "drizzle-orm/pg-core";
 import type { Transaction } from "../modules/postgres/public.server.ts";
 
-export type VersionedUpdateResult =
-  | { success: true; version: number }
-  | { success: false; reason: "VERSION_CONFLICT" };
+export type VersionedUpdateResult = Result<{ version: number }, "VERSION_CONFLICT">;
 
 type TypedPgColumn<TData> = PgColumn<
   ColumnType,
@@ -44,8 +43,8 @@ export async function updateVersioned<TTable extends VersionedTable>(
     .returning({ version: table.version });
 
   if (!saved || saved.version === null) {
-    return { success: false, reason: "VERSION_CONFLICT" };
+    return err("VERSION_CONFLICT");
   }
 
-  return { success: true, version: saved.version };
+  return ok({ version: saved.version });
 }

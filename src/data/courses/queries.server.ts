@@ -1,3 +1,4 @@
+import { err, ok, type Result } from "../../domain/result.shared.ts";
 import { inArray, and, eq, ne, or } from "drizzle-orm";
 import {
   isPostgresError,
@@ -22,9 +23,7 @@ import {
   MEMBER_GROUP_FK_CONSTRAINT,
 } from "./schema.server.ts";
 
-type InsertMemberResult =
-  | { success: true; membershipId: bigint }
-  | { success: false; reason: "ALREADY_MEMBER" };
+type InsertMemberResult = Result<{ membershipId: bigint }, "ALREADY_MEMBER">;
 
 export function isMemberGroupForeignKeyError(error: unknown) {
   return isPostgresError(error, "23503", MEMBER_GROUP_FK_CONSTRAINT);
@@ -75,10 +74,10 @@ export async function insertMember(
     .returning({ id: members.id });
 
   if (!row) {
-    return { success: false, reason: "ALREADY_MEMBER" };
+    return err("ALREADY_MEMBER");
   }
 
-  return { success: true, membershipId: row.id };
+  return ok({ membershipId: row.id });
 }
 
 export function insertGroup(

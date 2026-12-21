@@ -1,3 +1,4 @@
+import { err, ok, type Result } from "../../domain/result.shared.ts";
 import type { WithCourseForUpdate, CourseAccessError } from "./support/course-access.server.ts";
 import * as data from "../../data/courses/queries.server.ts";
 
@@ -7,7 +8,7 @@ export async function moveStudents(
   withCourse: WithCourseForUpdate,
   userId: bigint,
   input: { courseId: bigint; students: { id: bigint; groupId: bigint }[]; targetGroupId: bigint },
-): Promise<{ ok: true } | CourseAccessError | "ROSTER_CHANGED"> {
+): Promise<Result<{ ok: true }, CourseAccessError | "ROSTER_CHANGED">> {
   const { courseId, students, targetGroupId } = input;
 
   try {
@@ -19,11 +20,11 @@ export async function moveStudents(
         throw new RosterChanged();
       }
 
-      return { ok: true };
+      return ok({ ok: true });
     });
   } catch (error) {
     if (error instanceof RosterChanged || data.isMemberGroupForeignKeyError(error)) {
-      return "ROSTER_CHANGED";
+      return err("ROSTER_CHANGED");
     }
 
     throw error;

@@ -1,3 +1,4 @@
+import { err, ok } from "../../domain/result.shared.ts";
 import { inTransaction, type Db } from "../../modules/postgres/public.server.ts";
 import * as data from "../../data/courses/queries.server.ts";
 
@@ -8,11 +9,11 @@ export function getCourse(db: Db, userId: bigint, courseId: bigint) {
       const row = await data.findCourseWithMembership(tx, courseId, userId);
 
       if (!row || row.course.status === "deleted") {
-        return "NOT_FOUND" as const;
+        return err("NOT_FOUND");
       }
 
       if (!row.member) {
-        return "FORBIDDEN" as const;
+        return err("FORBIDDEN");
       }
 
       const { name, emoji, status, description, version } = row.course;
@@ -21,20 +22,20 @@ export function getCourse(db: Db, userId: bigint, courseId: bigint) {
 
       if (role === "student") {
         if (status === "draft") {
-          return { ...common, role, status } as const;
+          return ok({ ...common, role, status });
         }
 
-        return { ...common, role, status, description } as const;
+        return ok({ ...common, role, status, description });
       }
 
-      return {
+      return ok({
         ...common,
         role,
         status,
         description,
         version,
         hasStudents: await data.hasStudents(tx, courseId),
-      };
+      });
     },
     { isolationLevel: "repeatable read", readOnly: true },
   );

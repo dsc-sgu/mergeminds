@@ -25,7 +25,7 @@ export async function joinCourse(
         createdBy: userId,
       });
 
-      return inserted.success ? "JOINED" : "ALREADY_MEMBER";
+      return inserted.success ? "JOINED" : inserted.error;
     });
   } catch (error) {
     if (participation.role === "student" && isMemberGroupForeignKeyError(error)) {
