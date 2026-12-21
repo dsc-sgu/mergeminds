@@ -25,10 +25,15 @@ export const settings = z.object({
   description: requiredText(4000),
   emoji: z.enum(emojis),
 });
-export const groupName = requiredTrimmedText(30);
+
+function normalizeGroupNameWhitespace(name: string) {
+  return name.trim().replace(/\s+/gu, " ");
+}
+
+export const groupName = z.string().transform(normalizeGroupNameWhitespace).pipe(requiredText(30));
 
 export function normalizeGroupName(name: string) {
-  return name.trim().toLowerCase();
+  return normalizeGroupNameWhitespace(name).toLowerCase();
 }
 
 export const activeStatuses = ["draft", "open"] as const;
