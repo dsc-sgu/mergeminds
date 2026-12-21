@@ -1,14 +1,5 @@
 import { z } from "zod";
-
-const lengthOf = (text: string) => Array.from(text).length;
-
-function required(limit: number) {
-  return z
-    .string()
-    .refine((v) => v.trim().length > 0, "Заполните поле")
-    .refine((v) => lengthOf(v) <= limit, `Не более ${limit} символов`)
-    .refine((v) => !v.includes("\0"), "Недопустимый символ");
-}
+import { requiredText, requiredTrimmedText } from "../text.shared.ts";
 
 const emojis = [
   "📚",
@@ -30,11 +21,11 @@ const emojis = [
 ] as const;
 
 export const settings = z.object({
-  name: z.string().trim().pipe(required(120)),
-  description: required(4000),
+  name: requiredTrimmedText(120),
+  description: requiredText(4000),
   emoji: z.enum(emojis),
 });
-export const groupName = z.string().trim().pipe(required(30));
+export const groupName = requiredTrimmedText(30);
 
 export function normalizeGroupName(name: string) {
   return name.trim().toLowerCase();
