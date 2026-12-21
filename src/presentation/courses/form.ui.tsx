@@ -1,7 +1,7 @@
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { useBlocker, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Alert, Button, Divider, Group, Stack, Text, TextInput, Title } from "@mantine/core";
+import { Alert, Button, Divider, Group, Input, Stack, Text, TextInput, Title } from "@mantine/core";
 import { ORPCError } from "@orpc/client";
 import { settings, type Settings } from "../../domain/courses/course.shared.ts";
 import { lengthOf } from "../../domain/text.shared.ts";
@@ -36,6 +36,7 @@ function values(course: StaffCourse): Snapshot {
 }
 
 export function CourseForm({ course }: { course?: StaffCourse }) {
+  const nameId = useId();
   const [base, setBase] = useState<Snapshot>(() => (course ? values(course) : empty));
   const [draft, setDraft] = useState<Settings>(() => ({
     name: base.name,
@@ -173,7 +174,7 @@ export function CourseForm({ course }: { course?: StaffCourse }) {
   }
 
   return (
-    <Stack gap="xl" maw={760}>
+    <Stack gap="md" maw={760}>
       {conflict && (
         <Alert color="orange" title="Другой преподаватель изменил курс">
           {dirty
@@ -196,26 +197,28 @@ export function CourseForm({ course }: { course?: StaffCourse }) {
         }}
       >
         <Stack gap="lg">
-          <Group align="start" wrap="nowrap" gap="xs">
-            <div
-              style={{
-                paddingTop: "calc(var(--mantine-font-size-sm) * var(--mantine-line-height) + 3px)",
-              }}
-            >
+          <Stack gap={4}>
+            <Group justify="space-between" wrap="nowrap">
+              <Input.Label htmlFor={nameId} fw={500} required>
+                Название курса
+              </Input.Label>
+              <Text size="xs" c="dimmed">
+                {lengthOf(draft.name.trim())} / 120
+              </Text>
+            </Group>
+            <Group align="start" wrap="nowrap" gap="xs">
               <EmojiPicker value={draft.emoji} select={(emoji) => setDraft({ ...draft, emoji })} />
-            </div>
-            <TextInput
-              miw={0}
-              flex={1}
-              required
-              label="Название курса"
-              value={draft.name}
-              onChange={(e) => setDraft({ ...draft, name: e.currentTarget.value })}
-              description={lengthOf(draft.name.trim()) + " / 120"}
-              inputWrapperOrder={["label", "input", "description", "error"]}
-              error={error("name", 120)}
-            />
-          </Group>
+              <TextInput
+                id={nameId}
+                miw={0}
+                flex={1}
+                required
+                value={draft.name}
+                onChange={(e) => setDraft({ ...draft, name: e.currentTarget.value })}
+                error={error("name", 120)}
+              />
+            </Group>
+          </Stack>
           <Editor
             key={revision}
             value={draft.description}
@@ -348,7 +351,7 @@ function CourseState({
   return (
     <>
       <Divider />
-      <Stack gap="sm" align="start">
+      <Stack gap="xs" align="start">
         <Title order={3}>Состояние курса</Title>
         {snapshot.status === "draft" ? (
           <>
@@ -378,18 +381,19 @@ function CourseState({
       {course.role === "owner" && (
         <>
           <Divider />
-          <Title order={3}>Удаление курса</Title>
-          <Button
-            color="red"
-            w="fit-content"
-            disabled={busy}
-            onClick={() => {
-              set("");
-              setDialog("delete");
-            }}
-          >
-            Удалить курс
-          </Button>
+          <Stack gap="xs" align="start">
+            <Title order={3}>Удаление курса</Title>
+            <Button
+              color="red"
+              disabled={busy}
+              onClick={() => {
+                set("");
+                setDialog("delete");
+              }}
+            >
+              Удалить курс
+            </Button>
+          </Stack>
         </>
       )}
       {dialog === "open" && (
