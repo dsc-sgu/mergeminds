@@ -1,3 +1,4 @@
+import { unwrap } from "../unwrap.server.ts";
 import type { UseCases } from "../../app/bind-use-cases.server.ts";
 import { implement } from "@orpc/server";
 import type { User } from "../../domain/auth/user.shared.ts";
@@ -5,17 +6,6 @@ import { requireUser } from "../auth/require-user.server.ts";
 import { coursesContract } from "./contract.shared.ts";
 
 const os = implement(coursesContract).$context<Pick<UseCases, "courses"> & { user: User | null }>();
-
-function unwrap<R extends object | string>(
-  value: R,
-  errors: Record<Extract<R, string>, () => unknown>,
-): Exclude<R, string> {
-  if (typeof value === "string") {
-    throw errors[value as Extract<R, string>]();
-  }
-
-  return value as Exclude<R, string>;
-}
 
 export const coursesApi = {
   list: os.list.use(requireUser).handler(({ context: c }) => c.courses.list(c.user.id)),

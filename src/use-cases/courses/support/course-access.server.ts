@@ -1,3 +1,4 @@
+import { err, type Result } from "../../../domain/result.shared.ts";
 import type { ActiveStatus } from "../../../domain/courses/course.shared.ts";
 import {
   inTransaction,
@@ -18,29 +19,29 @@ type CourseMutationContext = {
 };
 
 export function createCourseUpdater(db: Db, now: () => Date) {
-  return function withCourseForUpdate<T>(
+  return function withCourseForUpdate<T, E = never>(
     courseId: bigint,
     userId: bigint,
     minRole: "teacher" | "owner",
-    run: (context: CourseMutationContext) => Promise<T>,
-  ): Promise<T | CourseAccessError> {
-    return inTransaction(db, async (tx): Promise<T | CourseAccessError> => {
+    run: (context: CourseMutationContext) => Promise<Result<T, E>>,
+  ): Promise<Result<T, E | CourseAccessError>> {
+    return inTransaction(db, async (tx): Promise<Result<T, E | CourseAccessError>> => {
       const course = await data.findCourseForUpdate(tx, courseId);
 
       if (!course || course.status === "deleted") {
-        return "NOT_FOUND";
+        return err("NOT_FOUND");
       }
 
       const member = await data.findMembership(tx, courseId, userId);
 
       if (!member) {
-        return "FORBIDDEN";
+        return err("FORBIDDEN");
       }
 
       const allowed = member.role === "owner" || member.role === minRole;
 
       if (!allowed) {
-        return "FORBIDDEN";
+        return err("FORBIDDEN");
       }
 
       const at = now();

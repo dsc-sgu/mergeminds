@@ -58,7 +58,7 @@ describe("updateVersioned", () => {
         updateVersioned(tx, items, item.id, 1, { name: "Обновлённая запись", ...update }),
       );
 
-      expect(updated).toEqual({ success: true, version: 2 });
+      expect(updated).toEqual({ success: true, value: { version: 2 } });
 
       const [stored] = await db.select().from(items).where(eq(items.id, item.id));
 
@@ -85,7 +85,7 @@ describe("updateVersioned", () => {
         updateVersioned(tx, items, item.id, 1, { name: "Устаревшее имя", ...update }),
       );
 
-      expect(conflict).toEqual({ success: false, reason: "VERSION_CONFLICT" });
+      expect(conflict).toEqual({ success: false, error: "VERSION_CONFLICT" });
 
       const [stored] = await db.select().from(items).where(eq(items.id, item.id));
 
