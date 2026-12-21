@@ -35,13 +35,17 @@ export function Sidebar({
   user,
   drawer = false,
 }: SidebarProps) {
-  const [expanded, setExpanded] = useState<Record<string, boolean>>({});
+  const [manualExpansion, setManualExpansion] = useState<Record<string, boolean>>({});
   const [previousLocation, setPreviousLocation] = useState({ path, currentCourseId });
 
   if (previousLocation.path !== path || previousLocation.currentCourseId !== currentCourseId) {
     setPreviousLocation({ path, currentCourseId });
-    if (currentCourseId) {
-      setExpanded((old) => ({ ...old, [currentCourseId]: true }));
+
+    if (currentCourseId && manualExpansion[currentCourseId] === false) {
+      const next = { ...manualExpansion };
+
+      delete next[currentCourseId];
+      setManualExpansion(next);
     }
   }
 
@@ -64,7 +68,7 @@ export function Sidebar({
       <div className="mm-sidebar-scroll">
         <p className="mm-group-label">Курсы</p>
         {courses.map((course) => {
-          const open = expanded[course.id] ?? currentCourseId === course.id;
+          const open = manualExpansion[course.id] ?? currentCourseId === course.id;
           const id = `course-${course.id}-${drawer ? "drawer" : "page"}`;
           const heading = (
             <div className="mm-course-heading">
@@ -73,7 +77,7 @@ export function Sidebar({
                 aria-label={`${open ? "Свернуть" : "Раскрыть"} курс: ${course.label}`}
                 aria-expanded={open}
                 aria-controls={id}
-                onClick={() => setExpanded((old) => ({ ...old, [course.id]: !open }))}
+                onClick={() => setManualExpansion((old) => ({ ...old, [course.id]: !open }))}
               >
                 {open ? <CaretDownIcon size={14} /> : <CaretRightIcon size={14} />}
               </button>

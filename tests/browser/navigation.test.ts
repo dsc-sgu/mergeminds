@@ -100,6 +100,34 @@ test("мобильная панель закрывается крестиком"
   await expect(drawer).toBeHidden();
 });
 
+test("при переходах остаются раскрытыми только текущий курс и раскрытые вручную", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const sidebar = page.getByRole("complementary");
+  const python = sidebar.getByRole("link", { name: "Python", exact: true });
+  const project = sidebar.getByRole("link", { name: /^Командный проект/ });
+  const expanded = sidebar.getByRole("button", { expanded: true });
+
+  await python.click();
+  await expect(page).toHaveURL(/courses\/1$/);
+  await project.click();
+  await expect(page).toHaveURL(/courses\/2$/);
+  await expect(expanded).toHaveCount(1);
+
+  await sidebar.getByRole("button", { name: "Раскрыть курс: Python" }).click();
+  await expect(expanded).toHaveCount(2);
+
+  await python.click();
+  await expect(page).toHaveURL(/courses\/1$/);
+  await expect(expanded).toHaveCount(1);
+
+  await sidebar.getByRole("link", { name: "Мои курсы" }).click();
+  await expect(page).toHaveURL("/");
+  await expect(expanded).toHaveCount(1);
+  await expect(expanded).toHaveAccessibleName("Свернуть курс: Python");
+});
+
 test("переход в курс раскрывает ранее свёрнутую пользователем ветку", async ({ page }) => {
   await page.goto("/courses/1/tasks/7");
   const sidebar = page.getByRole("complementary");
@@ -111,6 +139,10 @@ test("переход в курс раскрывает ранее свёрнут�
 
   await expect(page).toHaveURL(/courses\/2$/);
   await expect(sidebar.getByRole("button", { name: `Свернуть курс: ${name}` })).toBeVisible();
+
+  await sidebar.getByRole("link", { name: "Мои курсы" }).click();
+  await expect(page).toHaveURL("/");
+  await expect(sidebar.getByRole("button", { expanded: true })).toHaveCount(0);
 });
 
 test("тёмная тема сохраняется при переходах между страницами и перезагрузке", async ({ page }) => {
