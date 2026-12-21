@@ -1,6 +1,12 @@
-import { expect, it } from "vitest";
+import { assert, expect, it } from "vitest";
 import { joinCourse } from "../../use-cases/courses/join.server.ts";
-import { now, settings, setupCourse, rollbackTest } from "../../../tests/fixtures/courses";
+import {
+  now,
+  settings,
+  setupCourse,
+  setupCourseWithThreeUsers,
+  rollbackTest,
+} from "../../../tests/fixtures/courses";
 
 const staleCourse = { code: "STALE_COURSE", status: 409 };
 
@@ -55,6 +61,39 @@ it("изменения подгрупп и состава не меняют ве
     ).toEqual({ ok: true });
     expect(await owner.deleteGroup({ courseId, groupId: secondGroup.id })).toEqual({ ok: true });
     expect(await owner.get(courseId)).toMatchObject({ version: 2, status: "open" });
+  }));
+
+it("устаревшее описание второго преподавателя не затирает эмодзи первого", () =>
+  rollbackTest(async ({ db }) => {
+    const { other: first, third: second, users, courseId } = await setupCourseWithThreeUsers(db);
+
+    await joinCourse(db, courseId, users[1].id, { role: "teacher" }, now);
+    await joinCourse(db, courseId, users[2].id, { role: "teacher" }, now);
+    const initial = await first.get(courseId);
+    const stale = await second.get(courseId);
+
+    assert(initial.role === "teacher" && stale.role === "teacher");
+    expect(stale.version).toBe(initial.version);
+    expect(stale.emoji).toBe(settings.emoji);
+
+    const saved = await first.saveSettings({
+      courseId,
+      expectedVersion: initial.version,
+      settings: { ...settings, emoji: "💻" },
+    });
+
+    await expect(
+      second.saveSettings({
+        courseId,
+        expectedVersion: stale.version,
+        settings: { ...settings, description: "Новое описание" },
+      }),
+    ).rejects.toMatchObject(staleCourse);
+    expect(await second.get(courseId)).toMatchObject({
+      emoji: "💻",
+      description: initial.description,
+      version: saved.version,
+    });
   }));
 
 it("после сохранения настроек нельзя сменить статус или удалить курс по старой версии", () =>

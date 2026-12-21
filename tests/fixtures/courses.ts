@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm";
 import type { User } from "../../src/domain/auth/user.shared.ts";
 import type { RouterClient } from "@orpc/server";
 import { createORPCClient } from "@orpc/client";
@@ -47,7 +48,7 @@ export async function setup(db: Db, currentTime = now) {
     return router.courses;
   }
 
-  return { owner: client(0), other: client(1), guest: client(-1), users };
+  return { client, owner: client(0), other: client(1), guest: client(-1), users };
 }
 
 export async function setupCourse(db: Db) {
@@ -55,6 +56,16 @@ export async function setupCourse(db: Db) {
   const courseId = await clients.owner.create(settings);
 
   return { ...clients, courseId };
+}
+
+export async function setupCourseWithThreeUsers(db: Db) {
+  await db.execute(
+    sql`insert into users(full_name,email,created_at,updated_at) values ('Мария Смирнова','another@example.test',now(),now())`,
+  );
+
+  const { client, owner, other, users, courseId } = await setupCourse(db);
+
+  return { owner, other, third: client(2), users, courseId };
 }
 
 export async function withDatabase(

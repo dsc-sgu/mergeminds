@@ -113,9 +113,9 @@ it("переименование сохраняет автора создани�
   }));
 
 it("каждый перевод обновляет аудит участия, включая перевод в ту же подгруппу", () =>
-  withDatabase(async (database) => {
+  withDatabase(async ({ db, pool }) => {
     const time = clock();
-    const { owner, users } = await setup(database.db, time.now);
+    const { owner, users } = await setup(db, time.now);
     const courseId = await owner.create(settings);
 
     await owner.addGroup({ courseId });
@@ -123,17 +123,31 @@ it("каждый перевод обновляет аудит участия, в
     const student = users[1].id;
     const joined = time.now();
 
-    await joinCourse(
-      database.db,
-      courseId,
-      student,
-      { role: "student", groupId: first.id },
-      time.now,
-    );
+    await joinCourse(db, courseId, student, { role: "student", groupId: first.id }, time.now);
     const { students } = await owner.roster(courseId);
+
+    async function checkAudit() {
+      const audit = await pool.query(
+        `
+        select created_at, created_by, updated_at, updated_by
+        from memberships where id = $1
+      `,
+        [students[0].id],
+      );
+
+      expect(audit.rows).toEqual([
+        {
+          created_at: joined,
+          created_by: String(student),
+          updated_by: String(users[0].id),
+          updated_at: time.now(),
+        },
+      ]);
+    }
 
     time.set("2026-11-07T12:00:00Z");
     await owner.moveStudents({ courseId, students, targetGroupId: second.id });
+    await checkAudit();
 
     time.set("2026-11-08T12:00:00Z");
     await owner.moveStudents({
@@ -141,19 +155,7 @@ it("каждый перевод обновляет аудит участия, в
       students: (await owner.roster(courseId)).students,
       targetGroupId: second.id,
     });
-
-    const memberAudit = await database.pool.query(
-      "select created_at,created_by,updated_at,updated_by from memberships where role='student'",
-    );
-
-    expect(memberAudit.rows).toEqual([
-      {
-        created_at: joined,
-        created_by: String(student),
-        updated_by: String(users[0].id),
-        updated_at: time.now(),
-      },
-    ]);
+    await checkAudit();
   }));
 
 it("мягкое удаление сохраняет состав и записывает автора, время и версию", () =>

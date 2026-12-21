@@ -1,6 +1,13 @@
 import { expect, it } from "vitest";
 import { joinCourse } from "../../use-cases/courses/join.server.ts";
-import { now, settings, setup, setupCourse, rollbackTest } from "../../../tests/fixtures/courses";
+import {
+  now,
+  settings,
+  setup,
+  setupCourse,
+  setupCourseWithThreeUsers,
+  rollbackTest,
+} from "../../../tests/fixtures/courses";
 
 it("гостю недоступны список курсов и создание подгруппы", () =>
   rollbackTest(async ({ db }) => {
@@ -89,6 +96,31 @@ it("преподаватель управляет настройками и по
       status: 403,
     });
   }));
+
+it.each(["перевод", "исключение"])("права преподавателя допускают %s студента", (operation) =>
+  rollbackTest(async ({ db }) => {
+    const { owner, other: teacher, users, courseId } = await setupCourseWithThreeUsers(db);
+
+    await owner.addGroup({ courseId });
+    const [source, target] = (await owner.roster(courseId)).groups;
+
+    await joinCourse(db, courseId, users[1].id, { role: "teacher" }, now);
+    await joinCourse(db, courseId, users[2].id, { role: "student", groupId: source.id }, now);
+    const { students } = await teacher.roster(courseId);
+
+    expect(students).toHaveLength(1);
+
+    if (operation === "перевод") {
+      await teacher.moveStudents({ courseId, students, targetGroupId: target.id });
+      expect((await owner.roster(courseId)).students).toEqual([
+        { ...students[0], groupId: target.id },
+      ]);
+    } else {
+      await teacher.removeStudents({ courseId, students });
+      expect((await owner.roster(courseId)).students).toEqual([]);
+    }
+  }),
+);
 
 it("только владелец может снять преподавателя, сам владелец остаётся", () =>
   rollbackTest(async ({ db }) => {
