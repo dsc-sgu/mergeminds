@@ -334,6 +334,20 @@ it("перевод и исключение проверяют весь выбо�
 
     expect(updated[0]).toEqual(students[0]);
     expect(updated[1]).toEqual({ ...students[1], groupId: last.id });
+
+    // Наборы ID совпадают, но исходные подгруппы перепутаны.
+    const swapped = [
+      { id: updated[0].id, groupId: last.id },
+      { id: updated[1].id, groupId: first.id },
+    ];
+
+    for (const selection of [swapped, [updated[0], updated[0]]]) {
+      await expect(
+        owner.moveStudents({ courseId, students: selection, targetGroupId: last.id }),
+      ).rejects.toMatchObject({ code: "ROSTER_CHANGED", status: 409 });
+      expect((await owner.roster(courseId)).students).toEqual(updated);
+    }
+
     await owner.removeStudents({ courseId, students: [updated[1]] });
     await join(2);
     await expect(
@@ -631,7 +645,6 @@ union all select created_at,created_by,updated_at,updated_by from memberships`);
 
     time.set("2026-11-07T12:00:00Z");
     await owner.moveStudents({ courseId, students, targetGroupId: second });
-    const moved = time.now();
 
     time.set("2026-11-08T12:00:00Z");
     await owner.moveStudents({
@@ -645,7 +658,7 @@ union all select created_at,created_by,updated_at,updated_by from memberships`);
     );
 
     expect(memberAudit.rows).toEqual([
-      { created_at: joined, created_by: String(teacher), ...changed, updated_at: moved },
+      { created_at: joined, created_by: String(teacher), ...changed, updated_at: time.now() },
     ]);
 
     await owner.deleteCourse({ courseId, name: "Практика", expectedVersion: 3 });
