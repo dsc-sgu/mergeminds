@@ -1,7 +1,6 @@
 import { z } from "zod";
 import { activeStatuses, groupName, settings } from "../../domain/courses/course.shared.ts";
-
-export const id = z.bigint().positive().max(9223372036854775807n);
+import { id } from "../../domain/id.shared.ts";
 
 const status = z.enum(activeStatuses);
 const role = z.enum(["owner", "teacher", "student"]);

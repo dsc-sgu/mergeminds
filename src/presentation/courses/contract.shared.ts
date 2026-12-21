@@ -1,4 +1,5 @@
 import { settings } from "../../domain/courses/course.shared.ts";
+import { id } from "../../domain/id.shared.ts";
 import { oc } from "@orpc/contract";
 import { z } from "zod";
 import {
@@ -6,7 +7,6 @@ import {
   course,
   deleteCourseInput,
   deleteGroupInput,
-  id,
   moveStudentsInput,
   removeStudentsInput,
   removeTeacherInput,
