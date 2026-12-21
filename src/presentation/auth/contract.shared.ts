@@ -1,9 +1,10 @@
 import { oc } from "@orpc/contract";
 import { z } from "zod";
 import type { User } from "../../domain/auth/user.shared.ts";
+import { id } from "../../domain/id.shared.ts";
 
 const userSchema = z.object({
-  id: z.bigint(),
+  id,
   fullName: z.string(),
   email: z.string(),
   createdAt: z.date(),
@@ -14,7 +15,7 @@ const authenticated = oc.errors({ UNAUTHORIZED: {} });
 export const authContract = {
   users: oc.output(z.array(userSchema)),
   login: oc
-    .input(z.object({ userId: z.bigint().positive() }))
+    .input(z.object({ userId: id }))
     .output(userSchema)
     .errors({ NOT_FOUND: {} }),
   me: authenticated.output(userSchema),

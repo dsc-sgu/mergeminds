@@ -231,6 +231,17 @@ describe("auth: публичный API", () => {
     }),
   );
 
+  it.each([-1n, 0n, 2n ** 63n])("вход отклоняет недопустимый ID пользователя %s", (userId) =>
+    rollbackTest(async (context) => {
+      const { client } = clientFor(context);
+
+      await expect(client.login({ userId })).rejects.toMatchObject({
+        code: "BAD_REQUEST",
+        status: 400,
+      });
+    }),
+  );
+
   it("защищённый API отклоняет анонимного пользователя", () =>
     rollbackTest(async (context) => {
       const { client } = clientFor(context);
