@@ -136,7 +136,7 @@ export function CourseForm({ course }: { course?: StaffCourse }) {
           leaving.current = true;
           await cache.invalidateQueries({ queryKey: rpc.list.key() });
           await navigate({ to: "/courses/" + id });
-          notify("Курс создан в подготовке");
+          notify("Курс создан");
         },
       });
 
