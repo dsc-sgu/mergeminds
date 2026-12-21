@@ -37,10 +37,7 @@ export function createCourseUpdater(db: Db, now: () => Date) {
         return "FORBIDDEN";
       }
 
-      const allowed =
-        minRole === "owner"
-          ? member.role === "owner"
-          : member.role === "owner" || member.role === "teacher";
+      const allowed = member.role === "owner" || member.role === minRole;
 
       if (!allowed) {
         return "FORBIDDEN";
