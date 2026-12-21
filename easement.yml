@@ -34,7 +34,12 @@ components:
   test_helpers: { in: tests/helpers, allow_importers: [tests, data_tests] }
   navigation_fixture: { in: tests/fixtures/navigation, priority: 20, optional: true }
   data_tests: { in: "src/data/**/*.test.ts", priority: 15, optional: true }
-  tests: { in: ["**/*.test.ts", tests/e2e, tests/tooling], priority: 10, optional: true }
+  tests:
+    {
+      in: ["**/*.test.ts", tests/e2e, tests/tooling, tests/fixtures/courses.ts],
+      priority: 10,
+      optional: true,
+    }
   tooling: { in: ["*.ts", "*.js", scripts], priority: -1 }
 rules:
   config: { may_depend_on: [] }
