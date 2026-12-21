@@ -1,4 +1,4 @@
-import { inArray, and, eq, ne } from "drizzle-orm";
+import { inArray, and, eq, ne, or } from "drizzle-orm";
 import {
   isPostgresError,
   type Db,
@@ -290,16 +290,28 @@ export function selectedStudents(tx: Transaction, courseId: bigint, membershipId
     );
 }
 
-export function moveStudents(
+export async function moveStudents(
   tx: Transaction,
-  membershipIds: bigint[],
-  groupId: bigint,
+  courseId: bigint,
+  students: { id: bigint; groupId: bigint }[],
+  targetGroupId: bigint,
   update: UpdateAudit,
 ) {
-  return tx
+  const selection = or(
+    ...students.map(({ id, groupId }) => and(eq(members.id, id), eq(members.groupId, groupId))),
+  );
+
+  // Drizzle пропускает пустой or() в WHERE.
+  if (!selection) {
+    return 0;
+  }
+
+  const result = await tx
     .update(members)
-    .set({ groupId, ...update })
-    .where(and(inArray(members.id, membershipIds), ne(members.groupId, groupId)));
+    .set({ groupId: targetGroupId, ...update })
+    .where(and(eq(members.courseId, courseId), eq(members.role, "student"), selection));
+
+  return result.rowCount;
 }
 
 export function removeMembers(tx: Transaction, membershipIds: bigint[]) {
