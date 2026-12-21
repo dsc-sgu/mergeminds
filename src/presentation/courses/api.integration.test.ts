@@ -538,6 +538,10 @@ it("проверяет текущее название при удалении �
 
     await rename("  " + "🎓".repeat(30) + " ");
     expect((await owner.roster(courseId)).groups[0].name).toBe("🎓".repeat(30));
+    const prefix = "🎓".repeat(28);
+
+    await rename(`${prefix}  \t  А`);
+    expect((await owner.roster(courseId)).groups[0].name).toBe(`${prefix} А`);
     await expect(rename("🎓".repeat(31))).rejects.toMatchObject({ code: "BAD_REQUEST" });
     await expect(rename("   ")).rejects.toMatchObject({ code: "BAD_REQUEST" });
 
@@ -804,10 +808,10 @@ it("переименование подгруппы полагается на UN
     expect((await owner.roster(courseId)).groups[0].name).toBe("подгруппа 1");
 
     await expect(
-      owner.renameGroup({ courseId, groupId: first.id, name: " ПОДГРУППА 2 " }),
+      owner.renameGroup({ courseId, groupId: first.id, name: " ПОДГРУППА   2 " }),
     ).rejects.toMatchObject({ code: "GROUP_EXISTS", status: 409 });
 
-    await owner.renameGroup({ courseId, groupId: second.id, name: "Свободное имя" });
+    await owner.renameGroup({ courseId, groupId: second.id, name: "  Свободное\t \nимя  " });
     await owner.renameGroup({
       courseId: otherCourse,
       groupId: otherGroup.id,
