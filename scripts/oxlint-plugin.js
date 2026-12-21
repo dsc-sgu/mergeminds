@@ -103,6 +103,18 @@ export default {
               return;
             }
 
+            if (
+              filename.endsWith("/src/modules/postgres/transaction.server.ts") &&
+              node.property.name === "execute" &&
+              node.parent?.type === "CallExpression" &&
+              node.parent.callee === node &&
+              node.parent.arguments.length === 1 &&
+              node.parent.arguments[0].type === "Literal" &&
+              node.parent.arguments[0].value === "show transaction_isolation"
+            ) {
+              return;
+            }
+
             context.report({ node, messageId: "sql" });
           },
         };
