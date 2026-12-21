@@ -18,9 +18,11 @@ export function getCourse(db: Db, userId: bigint, courseId: bigint) {
     const common = { id: courseId, name, emoji };
 
     if (role === "student") {
-      return status === "draft"
-        ? ({ ...common, role, status } as const)
-        : ({ ...common, role, status, description } as const);
+      if (status === "draft") {
+        return { ...common, role, status } as const;
+      }
+
+      return { ...common, role, status, description } as const;
     }
 
     return {
