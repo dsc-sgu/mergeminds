@@ -8,11 +8,15 @@ import { RPCHandler } from "@orpc/server/fetch";
 import type { RequestContext } from "../../app/request-context.server.ts";
 import { expect, it } from "vitest";
 import { clock } from "../../../tests/helpers/clock";
-import { isolatedDatabase, rollbackTest } from "../../../tests/helpers/database";
+import { isolatedDatabase, rollbackTest as runWithRollback } from "../../../tests/helpers/database";
 import { api } from "../../app/api.server.ts";
 import { createContext } from "../../app/create-context.server.ts";
 import { seedUsers } from "../../use-cases/auth/seed-users.server.ts";
 import type { Db } from "../../modules/postgres/public.server.ts";
+
+// Вложенные юзкейсы читают курс и состав в снимке внешней транзакции.
+const rollbackTest = (run: Parameters<typeof runWithRollback>[0]) =>
+  runWithRollback(run, "repeatable read");
 
 const now = () => new Date("2026-10-10");
 const handler = new RPCHandler<RequestContext>(api);
@@ -857,9 +861,9 @@ it("создание курса откатывает транзакцию при
   }
 });
 
-async function whileCourseLocked<T>(
+async function whileLocked<T>(
   database: Awaited<ReturnType<typeof isolatedDatabase>>,
-  courseId: bigint,
+  lock: bigint | "student_groups",
   startBlocked: () => Promise<T>,
   mutateBeforeCommit: (
     query: (text: string, values?: unknown[]) => Promise<unknown>,
@@ -874,7 +878,11 @@ async function whileCourseLocked<T>(
       rows: [{ pid }],
     } = await client.query<{ pid: number }>("select pg_backend_pid() as pid");
 
-    await client.query("select id from courses where id = $1 for update", [courseId]);
+    if (lock === "student_groups") {
+      await client.query("lock table student_groups in access exclusive mode");
+    } else {
+      await client.query("select id from courses where id = $1 for update", [lock]);
+    }
 
     const blocked = startBlocked();
 
@@ -965,7 +973,7 @@ it("независимые подключения сериализуют гон�
     }
 
     await expect(
-      whileCourseLocked(
+      whileLocked(
         database,
         courseId,
         () => otherSecond.addGroup({ courseId }),
@@ -984,7 +992,7 @@ it("независимые подключения сериализуют гон�
     });
 
     await expect(
-      whileCourseLocked(
+      whileLocked(
         database,
         courseId,
         () => ownerSecond.addGroup({ courseId }),
@@ -996,6 +1004,49 @@ it("независимые подключения сериализуют гон�
         },
       ),
     ).rejects.toMatchObject({ code: "NOT_FOUND", status: 404 });
+  } finally {
+    await database.close();
+  }
+});
+
+it("состав и подгруппы читаются из одного снимка при переводе студента", async () => {
+  const database = await isolatedDatabase("roster");
+
+  try {
+    const { owner, users } = await setup(database.db);
+    const courseId = await owner.create(settings);
+
+    await owner.addGroup({ courseId });
+
+    const [first, second] = (await owner.roster(courseId)).groups;
+
+    await joinCourse(
+      database.db,
+      courseId,
+      users[1].id,
+      { role: "student", groupId: first.id },
+      now,
+    );
+
+    // Чтение участников завершится, пока запрос подгрупп ждёт блокировку.
+    const roster = await whileLocked(
+      database,
+      "student_groups",
+      () => owner.roster(courseId),
+      async (query) => {
+        await query("update memberships set group_id = $1 where group_id = $2", [
+          second.id,
+          first.id,
+        ]);
+        await query("delete from student_groups where id = $1", [first.id]);
+      },
+    );
+
+    expect(roster).toMatchObject({ groups: [first, second], students: [{ groupId: first.id }] });
+    expect(await owner.roster(courseId)).toMatchObject({
+      groups: [second],
+      students: [{ groupId: second.id }],
+    });
   } finally {
     await database.close();
   }

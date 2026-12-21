@@ -44,18 +44,24 @@ afterAll(async () => {
   }
 });
 
-export async function rollbackTest(run: (context: DatabaseTestContext) => Promise<void>) {
+export async function rollbackTest(
+  run: (context: DatabaseTestContext) => Promise<void>,
+  isolationLevel: "read committed" | "repeatable read" = "read committed",
+) {
   const database = await (workerDatabase ??= isolatedDatabase(
     `worker${process.env.VITEST_POOL_ID ?? "0"}`,
   ));
   const rollback = new Error("rollback");
 
   try {
-    await database.db.transaction(async (db) => {
-      await run({ db, now: clock().now });
+    await database.db.transaction(
+      async (db) => {
+        await run({ db, now: clock().now });
 
-      throw rollback;
-    });
+        throw rollback;
+      },
+      { isolationLevel },
+    );
   } catch (error) {
     if (error !== rollback) {
       throw error;
