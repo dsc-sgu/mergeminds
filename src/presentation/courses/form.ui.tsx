@@ -174,7 +174,7 @@ export function CourseForm({ course }: { course?: StaffCourse }) {
   }
 
   return (
-    <Stack gap="md" maw={760}>
+    <Stack gap="md">
       {conflict && (
         <Alert color="orange" title="Другой преподаватель изменил курс">
           {dirty

@@ -52,7 +52,7 @@ function Page() {
   const icons = [GearSixIcon];
 
   return (
-    <Stack gap="xl" key={courseId}>
+    <Stack className="course-page" gap="lg" key={courseId}>
       <Group justify="space-between">
         <Group wrap="nowrap" miw={0}>
           <Text size="30px">{course.emoji}</Text>
