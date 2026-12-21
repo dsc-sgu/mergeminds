@@ -4,7 +4,7 @@ import { CourseForm } from "../presentation/courses/form.ui.tsx";
 
 export const Route = createFileRoute("/_authenticated/courses/new")({
   component: () => (
-    <Stack gap="lg" maw={760} mx="auto">
+    <Stack gap="lg" className="course-page">
       <Title order={2}>Создание курса</Title>
       <CourseForm />
     </Stack>

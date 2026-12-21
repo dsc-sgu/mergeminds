@@ -1,3 +1,7 @@
+.course-page {
+  max-width: 760px;
+  margin-inline: auto;
+}
 .course-row {
   padding: 16px 8px;
   border-bottom: 1px solid var(--mantine-color-default-border);
@@ -7,7 +11,6 @@
   background: var(--mantine-color-default-hover);
 }
 .course-markdown {
-  max-width: 75ch;
   overflow: auto;
   overflow-wrap: anywhere;
 }
