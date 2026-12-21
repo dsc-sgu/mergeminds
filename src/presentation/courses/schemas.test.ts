@@ -6,37 +6,30 @@ import {
   setStatusInput,
 } from "./schemas.shared.ts";
 
-describe("валидация версии в операциях изменения курса", () => {
-  it("требует положительную целую версию в пределах int4 для saveSettings, setStatus и deleteCourse", () => {
-    const validSettings = { name: "Курс", description: "Описание", emoji: "📚" } as const;
+const settings = { name: "Курс", description: "Описание", emoji: "📚" };
 
-    expect(
-      saveSettingsInput.safeParse({ courseId: 1n, settings: validSettings, expectedVersion: 1 })
-        .success,
-    ).toBe(true);
-    expect(
-      setStatusInput.safeParse({ courseId: 1n, status: "open", expectedVersion: 1 }).success,
-    ).toBe(true);
-    expect(
-      deleteCourseInput.safeParse({ courseId: 1n, name: "Курс", expectedVersion: 2147483647 })
-        .success,
-    ).toBe(true);
-    expect(addGroupInput.safeParse({ courseId: 1n }).success).toBe(true);
-
-    expect(setStatusInput.safeParse({ courseId: 1n, status: "open", version: 1 }).success).toBe(
-      false,
-    );
-    expect(setStatusInput.safeParse({ courseId: 1n, status: "open" }).success).toBe(false);
-    expect(
-      setStatusInput.safeParse({ courseId: 1n, status: "open", expectedVersion: 0 }).success,
-    ).toBe(false);
-    expect(
-      setStatusInput.safeParse({ courseId: 1n, status: "open", expectedVersion: 2147483648 })
-        .success,
-    ).toBe(false);
-    expect(deleteCourseInput.safeParse({ courseId: 1n, name: "Курс" }).success).toBe(false);
-    expect(
-      deleteCourseInput.safeParse({ courseId: 1n, name: "Курс", expectedVersion: 1.5 }).success,
-    ).toBe(false);
+describe.each([
+  { operation: "saveSettings", schema: saveSettingsInput, input: { courseId: 1n, settings } },
+  { operation: "setStatus", schema: setStatusInput, input: { courseId: 1n, status: "open" } },
+  { operation: "deleteCourse", schema: deleteCourseInput, input: { courseId: 1n, name: "Курс" } },
+])("$operation проверяет версию курса", ({ schema, input }) => {
+  it.each([1, 2_147_483_647])("принимает expectedVersion = %i", (expectedVersion) => {
+    expect(schema.safeParse({ ...input, expectedVersion }).success).toBe(true);
   });
+
+  it.each([-1, 0, 1.5, 2_147_483_648])("отклоняет expectedVersion = %s", (expectedVersion) => {
+    expect(schema.safeParse({ ...input, expectedVersion }).success).toBe(false);
+  });
+
+  it("требует expectedVersion", () => {
+    expect(schema.safeParse(input).success).toBe(false);
+  });
+
+  it("не принимает version вместо expectedVersion", () => {
+    expect(schema.safeParse({ ...input, version: 1 }).success).toBe(false);
+  });
+});
+
+it("addGroup не требует версии курса", () => {
+  expect(addGroupInput.safeParse({ courseId: 1n }).success).toBe(true);
 });
