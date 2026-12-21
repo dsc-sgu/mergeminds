@@ -6,11 +6,9 @@ import {
   Group,
   Popover,
   SimpleGrid,
-  Stack,
   Tabs,
   Text,
   Textarea,
-  TextInput,
   Tooltip,
 } from "@mantine/core";
 import {
@@ -26,25 +24,6 @@ import { settings, type Settings } from "../../domain/courses/course.shared.ts";
 import { lengthOf } from "../../domain/text.shared.ts";
 import { Markdown } from "./markdown.ui.tsx";
 
-const emojiKeywords = {
-  "📚": "книга книги book books",
-  "💻": "компьютер laptop computer",
-  "🧪": "пробирка химия test chemistry",
-  "🧮": "счёты математика math abacus",
-  "🎓": "выпуск graduation",
-  "📝": "заметка memo write",
-  "💡": "идея лампа idea bulb",
-  "🎯": "цель target",
-  "🚀": "ракета rocket",
-  "🛠️": "инструменты tools",
-  "✅": "галочка check",
-  "🔥": "огонь fire",
-  "🐍": "змея python snake",
-  "🌍": "земля earth",
-  "🔬": "микроскоп microscope",
-  "🎨": "искусство art",
-} satisfies Record<Settings["emoji"], string>;
-
 export function EmojiPicker({
   value,
   select,
@@ -53,11 +32,7 @@ export function EmojiPicker({
   select: (symbol: Settings["emoji"]) => void;
 }) {
   const [opened, set] = useState(false);
-  const [query, search] = useState("");
-  const toggle = () => {
-    search("");
-    set(!opened);
-  };
+  const toggle = () => set(!opened);
 
   return (
     <Popover
@@ -91,34 +66,21 @@ export function EmojiPicker({
         )}
       </Popover.Target>
       <Popover.Dropdown>
-        <Stack gap="xs">
-          <TextInput
-            data-autofocus
-            aria-label="Поиск эмодзи"
-            placeholder="Поиск эмодзи"
-            value={query}
-            onChange={(e) => search(e.currentTarget.value)}
-          />
-          <SimpleGrid cols={6} spacing={4}>
-            {settings.shape.emoji.options
-              .filter((icon) =>
-                (icon + " " + emojiKeywords[icon]).includes(query.toLowerCase().trim()),
-              )
-              .map((icon) => (
-                <ActionIcon
-                  variant="subtle"
-                  key={icon}
-                  aria-label={"Эмодзи " + icon}
-                  onClick={() => {
-                    set(false);
-                    select(icon);
-                  }}
-                >
-                  {icon}
-                </ActionIcon>
-              ))}
-          </SimpleGrid>
-        </Stack>
+        <SimpleGrid cols={6} spacing={4}>
+          {settings.shape.emoji.options.map((icon) => (
+            <ActionIcon
+              variant="subtle"
+              key={icon}
+              aria-label={"Эмодзи " + icon}
+              onClick={() => {
+                set(false);
+                select(icon);
+              }}
+            >
+              {icon}
+            </ActionIcon>
+          ))}
+        </SimpleGrid>
       </Popover.Dropdown>
     </Popover>
   );

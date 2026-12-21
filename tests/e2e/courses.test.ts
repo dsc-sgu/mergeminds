@@ -176,7 +176,7 @@ test("конфликт настроек сохраняет Markdown до явн�
     await expect(source).toHaveValue("Скрытый текст");
 
     await page.getByLabel("Выбрать эмодзи").click();
-    await page.getByLabel("Поиск эмодзи").fill("computer");
+    await expect(page.getByRole("button", { name: /^Эмодзи / })).toHaveCount(16);
     await page.getByLabel("Эмодзи 💻").click();
     await page.getByText("Сохранить изменения", { exact: true }).click();
     await expect(page.getByText("Изменения сохранены")).toBeVisible();
@@ -335,8 +335,9 @@ test("валидация редактора, выбор эмодзи и безо
 
   await text.fill("x".repeat(4000));
   await button("Вставить эмодзи").click();
-  await page.getByLabel("Поиск эмодзи").fill("книга");
-  await button("Эмодзи 📚").click();
+  await expect(page.getByLabel("Поиск эмодзи")).toHaveCount(0);
+  await expect(button("Эмодзи 📚")).toBeFocused();
+  await page.keyboard.press("Enter");
   await expect(page.getByText("Не более 4000 символов")).toBeVisible();
 
   await text.press("Control+z");
