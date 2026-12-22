@@ -1,12 +1,14 @@
 import { useId, useRef, useState } from "react";
 import { useBlocker, useNavigate } from "@tanstack/react-router";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { Alert, Button, Divider, Group, Input, Stack, Text, TextInput, Title } from "@mantine/core";
 import { ORPCError } from "@orpc/client";
 import { settings, type Settings } from "../../domain/courses/course.shared.ts";
 import { lengthOf } from "../../domain/text.shared.ts";
-import { rpc, details, type StaffCourse } from "./client.ui.ts";
-import { Confirmation, useCourseMutation, type CourseMutation } from "./common.ui.tsx";
+import { details, type StaffCourse } from "./client.ui.ts";
+import { invalidateCourseList } from "./cache.ui.ts";
+import { CourseConfirmation } from "./confirmation.ui.tsx";
+import { useSaveSettings, useSetStatus, useDeleteCourse, useCreateCourse } from "./mutations.ui.ts";
 import { MarkdownEditor } from "../../modules/markdown/public.ui.ts";
 import { EmojiPicker } from "../../modules/emoji-picker/public.ui.ts";
 import { notifyError, notifySuccess } from "./notices.ui.ts";
@@ -59,13 +61,12 @@ export function CourseForm({ course }: { course?: StaffCourse }) {
   const navigate = useNavigate();
   const cache = useQueryClient();
 
-  const saveSettings = useCourseMutation(rpc.saveSettings.call);
-  const setStatus = useCourseMutation(rpc.setStatus.call);
-  const deleteCourse = useCourseMutation(rpc.deleteCourse.call, { invalidate: false });
-  const create = useMutation({
-    mutationFn: (input: Settings) => rpc.create.call(input),
-    onError: () => notifyError("Не удалось создать курс"),
+  const saveSettings = useSaveSettings();
+  const setStatus = useSetStatus();
+  const deleteCourse = useDeleteCourse(() => {
+    leaving.current = true;
   });
+  const create = useCreateCourse();
 
   const validation = settings.safeParse(draft);
   const busy =
@@ -103,7 +104,7 @@ export function CourseForm({ course }: { course?: StaffCourse }) {
       }
 
       replace(values(latest));
-      void cache.invalidateQueries({ queryKey: rpc.list.key() });
+      void invalidateCourseList(cache);
     } catch (error) {
       if (error instanceof ORPCError && error.code === "NOT_FOUND") {
         notifyError("Курс не найден");
@@ -136,7 +137,6 @@ export function CourseForm({ course }: { course?: StaffCourse }) {
       create.mutate(validation.data, {
         onSuccess: async (id) => {
           leaving.current = true;
-          await cache.invalidateQueries({ queryKey: rpc.list.key() });
           await navigate({ to: "/courses/" + id });
           notifySuccess("Курс создан");
         },
@@ -274,9 +274,6 @@ export function CourseForm({ course }: { course?: StaffCourse }) {
           setDialog={setDialog}
           onStateSaved={handleStateSaved}
           onConflict={() => setConflict(true)}
-          leave={() => {
-            leaving.current = true;
-          }}
         />
       )}
     </Stack>
@@ -294,23 +291,19 @@ function CourseState({
   setDialog,
   onStateSaved,
   onConflict,
-  leave,
 }: {
   course: StaffCourse;
   snapshot: Snapshot;
   dirty: boolean;
   busy: boolean;
-  setStatus: CourseMutation<"setStatus">;
-  deleteCourse: CourseMutation<"deleteCourse">;
+  setStatus: ReturnType<typeof useSetStatus>;
+  deleteCourse: ReturnType<typeof useDeleteCourse>;
   dialog: "open" | "delete" | undefined;
   setDialog: (next: "open" | "delete" | undefined) => void;
   onStateSaved: (status: "draft" | "open", version: number) => void;
   onConflict: () => void;
-  leave: () => void;
 }) {
   const [name, set] = useState("");
-  const cache = useQueryClient();
-  const navigate = useNavigate();
 
   function state(status: "draft" | "open") {
     if (busy) {
@@ -343,13 +336,6 @@ function CourseState({
     deleteCourse.mutate(
       { courseId: course.id, name, expectedVersion: snapshot.version },
       {
-        onSuccess: async () => {
-          leave();
-          await cache.invalidateQueries({ queryKey: rpc.list.key() });
-          await navigate({ to: "/" });
-          cache.removeQueries({ queryKey: details(course.id).queryKey });
-          notifySuccess("Курс удалён");
-        },
         onError: (error) => {
           setDialog(undefined);
           if (
@@ -412,7 +398,7 @@ function CourseState({
         </>
       )}
       {dialog === "open" && (
-        <Confirmation
+        <CourseConfirmation
           title="Открыть курс"
           opening
           delay
@@ -421,10 +407,10 @@ function CourseState({
           confirm={() => state("open")}
         >
           Студенты получат доступ к содержимому курса
-        </Confirmation>
+        </CourseConfirmation>
       )}
       {dialog === "delete" && (
-        <Confirmation
+        <CourseConfirmation
           title="Удалить курс"
           delay
           disabled={name.toLowerCase() !== snapshot.name.toLowerCase()}
@@ -440,7 +426,7 @@ function CourseState({
             value={name}
             onChange={(e) => set(e.currentTarget.value)}
           />
-        </Confirmation>
+        </CourseConfirmation>
       )}
     </>
   );
