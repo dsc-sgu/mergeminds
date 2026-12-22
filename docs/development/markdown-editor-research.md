@@ -1,0 +1,24 @@
+# Редактор Markdown для описания курса
+
+Для [PR #59](https://github.com/dsc-sgu/mergeminds/pull/59) я бы выбрал **CodeMirror 6** и оставил проекту [панель Mantine, вкладки, счётчик и ошибки](../../src/modules/markdown/editor.ui.tsx). Тогда можно убрать [собственную историю ввода](../../src/modules/markdown/use-text-editing.ui.ts), сохранив строковый API и [выбор эмодзи через `renderToolbarActions({ insertText })`](../../src/presentation/courses/form.ui.tsx). Для всех вариантов предлагаю показывать исходную строку через [общий Markdown](../../src/modules/markdown/markdown.ui.tsx). Он подключает GFM, игнорирует HTML-разметку и исключает изображения.
+
+## Как подключить CodeMirror 6
+
+- Создать один [EditorView](https://codemirror.net/docs/ref/#view.EditorView) на время жизни поля. В React 19 при размонтировании вызывать `destroy()` в [функции очистки эффекта](https://react.dev/reference/react/useEffect). При изменении документа передавать строку в форму через [updateListener](https://codemirror.net/docs/ref/#view.EditorView.updateListener).
+- Для эмодзи вызвать [replaceSelection](https://codemirror.net/docs/ref/#state.EditorState.replaceSelection), отправить транзакцию через `view.dispatch` и вернуть фокус. Для обрамления текста маркерами задать [изменения и новое выделение](https://codemirror.net/docs/ref/#state.TransactionSpec) в одной транзакции. Подключить [history и historyKeymap](https://codemirror.net/docs/ref/#h_undo_history). Пометить команды панели [isolateHistory.of("full")](https://github.com/codemirror/commands/blob/main/src/history.ts), чтобы отменять их отдельно от соседнего ввода.
+- [Форма сбрасывает значения](../../src/presentation/courses/form.ui.tsx) и после сохранения, и при загрузке чужих изменений. Если `value` совпадает с документом, оставить состояние и историю. Если строка извне отличается, передать в [setState](https://codemirror.net/docs/ref/#view.EditorView.setState) новый `EditorState` с теми же расширениями. При смене курса сбрасывать состояние по идентификатору, даже если строки одинаковы.
+- CodeMirror использует [contenteditable](https://codemirror.net/docs/ref/#view.EditorView.contentDOM). Передать название поля и атрибуты доступности через [contentAttributes](https://codemirror.net/docs/ref/#view.EditorView.contentAttributes), проверять обязательность в форме. Для лимита в 4000 символов оставить [lengthOf](../../src/domain/text.shared.ts). [Позиции CodeMirror](https://github.com/codemirror/website/blob/main/site/docs/guide/index.md#document-offsets) измеряются в единицах UTF-16, поэтому для «😀» смещение равно двум, а счётчик прибавляет один.
+
+## Готовые React-компоненты
+
+**[@uiw/react-md-editor](https://github.com/uiwjs/react-md-editor/blob/master/core/package.json)** допускает React 19. Есть [textarea, required и замена предпросмотра](https://github.com/uiwjs/react-md-editor/blob/master/core/src/Types.ts), [React-команды, выделение и replaceSelection](https://github.com/uiwjs/react-md-editor/blob/master/core/src/commands/index.ts). Это ближайший вариант с готовыми кнопками. Главная неопределённость — история. [Вставка](https://github.com/uiwjs/react-md-editor/blob/master/core/src/utils/InsertTextAtPosition.ts) вызывает `execCommand`, при неудаче пробует `setRangeText`. В этих API компонента я не нашёл способа явно отделить вставку от набора и очистить историю при внешней замене.
+
+**[MDXEditor](https://github.com/mdx-editor/editor/blob/main/package.json)** тоже допускает React 19. В визуальном режиме [API](https://github.com/mdx-editor/editor/blob/main/src/MDXEditor.tsx) предоставляет `insertMarkdown`, `getSelectionMarkdown` и `setMarkdown`, но редактор может нормализовать пробелы и маркеры списков уже при загрузке. [Режим исходника](https://github.com/mdx-editor/editor/blob/main/src/plugins/diff-source/SourceEditor.tsx) использует CodeMirror 6. Для нашей панели проще работать с ним напрямую. Поведение `insertMarkdown` и истории в режиме исходника я не проверял.
+
+## Проверка в Chromium
+
+Проверил два изолированных прототипа через Playwright на Linux. Для CodeMirror использовал `@codemirror/state` 6.7.6, `view` 6.44.4 и `commands` 6.11.2 со стандартной раскладкой истории. Для `@uiw/react-md-editor` 4.2.7 использовал сборку `nohighlight`, режим `edit` и React 19.3.1.
+
+В обоих прототипах набрал `abc`, выделил всё, применил жирное начертание и нажал Ctrl+Z. Вернулись исходный текст и выделение. Ctrl+Y восстановил разметку. В конце строки вставил 📚 кнопкой панели, отменил через Ctrl+Z и вернул через Ctrl+Shift+Z. После внешней замены текста Ctrl+Z не вернул старое описание. В CodeMirror замену выполнил через новый `EditorState`, в React-компоненте изменил `value`.
+
+Для проверки в приложении остаются переключение вкладок, сохранение без потери истории, валидация с эмодзи на границе лимита, доступность, русская раскладка и сочетания клавиш в других браузерах и на macOS. MDXEditor оценивал только по исходникам.
