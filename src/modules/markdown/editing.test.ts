@@ -1,34 +1,43 @@
 import { expect, it } from "vitest";
-import { createHistory, format, insertText } from "./editing.shared.ts";
+import { EditorState } from "@codemirror/state";
+import { format, insertText } from "./editing.shared.ts";
 
-const selection = { value: "aBCd", start: 1, end: 3 };
+function select(doc: string, anchor: number, head: number) {
+  return EditorState.create({ doc, selection: { anchor, head } });
+}
 
 it.each(["**", "🎨", "x\ny", ""])("заменяет выделение буквальным текстом %j", (text) => {
-  const caret = 1 + text.length;
+  const state = select("aBCd", 1, 3);
+  const next = state.update(insertText(state, text)).state;
 
-  expect(insertText(selection, text)).toEqual({
-    value: "a" + text + "d",
-    start: caret,
-    end: caret,
-  });
+  expect(next.doc.toString()).toBe("a" + text + "d");
+  expect(next.selection.main.empty).toBe(true);
+  expect(next.selection.main.head).toBe(1 + text.length);
+});
+
+it("снимает выделение без правки при вставке того же текста", () => {
+  const state = select("aBCd", 1, 3);
+  const transaction = state.update(insertText(state, "BC"));
+
+  expect(transaction.docChanged).toBe(false);
+  expect(transaction.state.selection.main.empty).toBe(true);
+  expect(transaction.state.selection.main.head).toBe(3);
 });
 
 it.each(["*", "**"])("оборачивает выделение в %s и оставляет курсор внутри", (marker) => {
-  const caret = 3 + marker.length;
+  const state = select("aBCd", 1, 3);
+  const next = state.update(format(state, marker)).state;
 
-  expect(format(selection, marker)).toEqual({
-    value: `a${marker}BC${marker}d`,
-    start: caret,
-    end: caret,
-  });
+  expect(next.doc.toString()).toBe(`a${marker}BC${marker}d`);
+  expect(next.selection.main.head).toBe(3 + marker.length);
 });
 
 it("ставит курсор между маркерами при пустом выделении", () => {
-  expect(format({ value: "ab", start: 1, end: 1 }, "**")).toEqual({
-    value: "a****b",
-    start: 3,
-    end: 3,
-  });
+  const state = select("ab", 1, 1);
+  const next = state.update(format(state, "**")).state;
+
+  expect(next.doc.toString()).toBe("a****b");
+  expect(next.selection.main.head).toBe(3);
 });
 
 it.each([
@@ -36,44 +45,9 @@ it.each([
   ["- ", "A\n- BC\n- DEF"],
   ["## ", "A\n## BC\n## DEF"],
 ])("применяет %j от начала первой затронутой строки", (marker, expected) => {
-  const caret = expected.length - 1;
+  const state = select("A\nBC\nDEF", 3, 7);
+  const next = state.update(format(state, marker)).state;
 
-  expect(format({ value: "A\nBC\nDEF", start: 3, end: 7 }, marker)).toEqual({
-    value: expected,
-    start: caret,
-    end: caret,
-  });
-});
-
-it("возвращает текст и выделение в обе стороны и сбрасывает повтор после правки", () => {
-  const history = createHistory();
-  const second = insertText(selection, "2");
-  const third = insertText(second, "3");
-
-  expect(history.undo(selection)).toBeUndefined();
-  expect(history.redo(selection)).toBeUndefined();
-
-  history.record(selection);
-  history.record(second);
-  expect(history.undo(third)).toEqual(second);
-  expect(history.undo(second)).toEqual(selection);
-  expect(history.redo(selection)).toEqual(second);
-  expect(history.redo(second)).toEqual(third);
-
-  history.undo(third);
-  history.record(second);
-  expect(history.redo(selection)).toBeUndefined();
-});
-
-it("очищает обе стороны истории при замене текста", () => {
-  const history = createHistory();
-  const second = insertText(selection, "2");
-
-  history.record(selection);
-  history.record(second);
-  history.undo(insertText(second, "3"));
-  history.clear();
-
-  expect(history.undo(second)).toBeUndefined();
-  expect(history.redo(second)).toBeUndefined();
+  expect(next.doc.toString()).toBe(expected);
+  expect(next.selection.main.head).toBe(expected.length - 1);
 });

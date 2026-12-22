@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useDisclosure } from "@mantine/hooks";
 import { ActionIcon, Button, Popover, SimpleGrid } from "@mantine/core";
 import { CaretDownIcon, SmileyIcon } from "@phosphor-icons/react";
 
@@ -15,8 +15,7 @@ export function EmojiPicker<const T extends string>({
   label,
   onSelect,
 }: EmojiPickerProps<T>) {
-  const [opened, set] = useState(false);
-  const toggle = () => set(!opened);
+  const [opened, { toggle, set, close }] = useDisclosure();
 
   return (
     <Popover
@@ -57,7 +56,7 @@ export function EmojiPicker<const T extends string>({
               key={icon}
               aria-label={"Эмодзи " + icon}
               onClick={() => {
-                set(false);
+                close();
                 onSelect(icon);
               }}
             >

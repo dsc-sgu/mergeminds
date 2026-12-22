@@ -1,3 +1,4 @@
+import { expectMarkdown, expectSelection } from "../helpers/markdown";
 import { expect, test } from "../helpers/network";
 
 test("редактор без расширений не требует счётчика и поддерживает предпросмотр", async ({
@@ -7,7 +8,7 @@ test("редактор без расширений не требует счёт�
   const field = page.getByRole("textbox", { name: "Текст" });
 
   await expect(field).toBeVisible();
-  await expect(field).not.toHaveAttribute("required", "");
+  await expect(field).toHaveAttribute("aria-required", "false");
   await expect(page.getByText(/\d+ \/ \d+/)).toHaveCount(0);
   await field.fill("**Привет** <script>bad()</script> ![alt](image.png)");
   await page.getByRole("tab", { name: "Предпросмотр" }).click();
@@ -25,24 +26,23 @@ test("кнопка расширения вставляет буквальный 
   const field = page.getByRole("textbox", { name: "Комментарий" });
   const insert = page.getByRole("button", { name: "Вставить звёздочки" });
 
-  await field.selectText();
+  await field.press("Control+a");
   await insert.click();
-  await expect(field).toHaveValue("**");
+  await expectMarkdown(field, "**");
   await expect(field).toBeFocused();
 
   await field.press("Control+z");
-  await expect(field).toHaveValue("ab");
-  await expect(field).toHaveJSProperty("selectionStart", 0);
-  await expect(field).toHaveJSProperty("selectionEnd", 2);
+  await expectMarkdown(field, "ab");
+  await expectSelection(field, "ab");
 
   await field.press("Control+Shift+z");
-  await expect(field).toHaveValue("**");
-  await field.selectText();
+  await expectMarkdown(field, "**");
+  await field.press("Control+a");
   await insert.click();
-  await expect(field).toHaveJSProperty("selectionStart", 2);
+  await expect.poll(() => field.evaluate(() => window.getSelection()?.anchorOffset)).toBe(2);
 
   await field.press("Control+z");
-  await expect(field).toHaveValue("ab");
+  await expectMarkdown(field, "ab");
 });
 
 test("пикер использует переданный набор и вставляет эмодзи в позицию курсора", async ({ page }) => {
@@ -57,20 +57,36 @@ test("пикер использует переданный набор и вст�
   await expect(button("Значок")).toHaveText("☀️");
   await expect(button("Эмодзи ☀️")).toBeHidden();
 
-  await expect(field).toHaveAttribute("required", "");
+  await expect(field).toHaveAttribute("aria-required", "true");
   await field.press("Home");
   await field.press("ArrowRight");
   await button("Вставить символ").click();
   await button("Эмодзи 🌙").click();
 
   await expect(field).toBeFocused();
-  await expect(field).toHaveValue("a🌙b");
-  await expect(field).toHaveJSProperty("selectionStart", 3);
+  await expectMarkdown(field, "a🌙b");
+  await expect.poll(() => field.evaluate(() => window.getSelection()?.anchorOffset)).toBe(3);
   await expect(page.getByText("3 / 10")).toBeVisible();
 
   await field.press("Control+z");
-  await expect(field).toHaveValue("ab");
+  await expectMarkdown(field, "ab");
   await field.fill("!");
   await expect(field).toHaveAccessibleDescription("Ошибка");
   await expect(field).toHaveAttribute("aria-invalid", "true");
+});
+
+test("горячие клавиши редактора используют физические клавиши в русской раскладке", async ({
+  page,
+}) => {
+  await page.goto("/markdown/?plain");
+  const field = page.getByRole("textbox", { name: "Текст" });
+
+  await field.press("End");
+  await page.keyboard.insertText("текст");
+  await expectMarkdown(field, "abтекст");
+
+  await field.dispatchEvent("keydown", { code: "KeyZ", key: "я", ctrlKey: true });
+  await expectMarkdown(field, "ab");
+  await field.dispatchEvent("keydown", { code: "KeyY", key: "н", ctrlKey: true });
+  await expectMarkdown(field, "abтекст");
 });
