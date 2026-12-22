@@ -5,9 +5,10 @@ import { Alert, Group, Stack, Tabs, Title, Text } from "@mantine/core";
 import { BookOpenIcon, GearSixIcon } from "@phosphor-icons/react";
 import { id } from "../domain/id.shared.ts";
 import { details, sections, courseBreadcrumb } from "../presentation/courses/client.ui.ts";
-import { Draft } from "../presentation/courses/common.ui.tsx";
+import { Draft } from "../presentation/courses/status.ui.tsx";
 import { Markdown } from "../modules/markdown/public.ui.ts";
 import { CourseForm } from "../presentation/courses/form.ui.tsx";
+import "../presentation/courses/courses.css";
 
 export const Route = createFileRoute("/_authenticated/courses/$courseId/{-$section}")({
   loader: async ({ params: { courseId, section }, context: { queryClient } }) => {

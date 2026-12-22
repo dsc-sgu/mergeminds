@@ -1,0 +1,85 @@
+import { ORPCError } from "@orpc/client";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useNavigate } from "@tanstack/react-router";
+import { invalidateCourse, invalidateCourseList, removeCourse } from "./cache.ui.ts";
+import { rpc } from "./client.ui.ts";
+import { notifyError, notifySuccess } from "./notices.ui.ts";
+
+function reportError(error: unknown) {
+  const code = error instanceof ORPCError ? error.code : undefined;
+
+  switch (code) {
+    case "STALE_COURSE":
+      // Форма предлагает сохранить черновик перед загрузкой актуальной версии.
+      return;
+    case "FORBIDDEN":
+      return notifyError("Нет доступа");
+    case "NOT_FOUND":
+      return notifyError("Курс не найден");
+    default:
+      return notifyError("Не удалось сохранить изменения");
+  }
+}
+
+export function useCreateCourse() {
+  const cache = useQueryClient();
+
+  return useMutation({
+    ...rpc.create.mutationOptions(),
+    onSuccess: () => invalidateCourseList(cache),
+    onError: () => notifyError("Не удалось создать курс"),
+  });
+}
+
+export function useSaveSettings() {
+  const cache = useQueryClient();
+
+  return useMutation({
+    ...rpc.saveSettings.mutationOptions(),
+    onSuccess: (_, { courseId }) => invalidateCourse(cache, courseId),
+    onError: reportError,
+  });
+}
+
+export function useSetStatus() {
+  const cache = useQueryClient();
+
+  return useMutation({
+    ...rpc.setStatus.mutationOptions(),
+    onSuccess: (_, { courseId }) => invalidateCourse(cache, courseId),
+    onError: (error, { courseId }) => {
+      if (error instanceof ORPCError && error.code === "HAS_STUDENTS") {
+        notifyError("Сначала переведите или исключите студентов.");
+
+        return invalidateCourse(cache, courseId);
+      }
+
+      reportError(error);
+    },
+  });
+}
+
+export function useDeleteCourse(beforeLeave: () => void) {
+  const cache = useQueryClient();
+  const navigate = useNavigate();
+
+  return useMutation({
+    ...rpc.deleteCourse.mutationOptions(),
+    onSuccess: async (_, { courseId }) => {
+      beforeLeave();
+      await invalidateCourseList(cache);
+      await navigate({ to: "/" });
+      removeCourse(cache, courseId);
+      notifySuccess("Курс удалён");
+    },
+    onError: (error, { courseId }) => {
+      if (error instanceof ORPCError && error.code === "NAME_CHANGED") {
+        notifyError("Название курса изменилось. Проверьте новое название.");
+
+        return invalidateCourse(cache, courseId);
+      }
+
+      reportError(error);
+    },
+  });
+}

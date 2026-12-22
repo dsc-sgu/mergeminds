@@ -4,7 +4,8 @@ import { useState } from "react";
 import { Box, Button, Group, Stack, Text, TextInput, Title, UnstyledButton } from "@mantine/core";
 import { MagnifyingGlassIcon, ArrowRightIcon, PlusIcon } from "@phosphor-icons/react";
 import { rpc, courseBreadcrumb } from "../presentation/courses/client.ui.ts";
-import { Draft } from "../presentation/courses/common.ui.tsx";
+import { Draft } from "../presentation/courses/status.ui.tsx";
+import "../presentation/courses/courses.css";
 
 export const Route = createFileRoute("/_authenticated/")({ component: Home });
 const labels = { owner: "Владелец", teacher: "Преподаватель", student: "Студент" };
