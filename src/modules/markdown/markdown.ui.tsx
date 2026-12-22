@@ -1,9 +1,13 @@
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 
-export function Markdown({ source }: { source: string }) {
+import "./markdown.css";
+
+export type MarkdownProps = { source: string };
+
+export function Markdown({ source }: MarkdownProps) {
   return (
-    <div className="course-markdown">
+    <div className="mm-markdown">
       <ReactMarkdown remarkPlugins={[remarkGfm]} skipHtml disallowedElements={["img"]}>
         {source}
       </ReactMarkdown>

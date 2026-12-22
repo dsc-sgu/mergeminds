@@ -23,8 +23,14 @@ export default {
     suite,
   ),
   mutate: browser
-    ? ["src/modules/navigation/*.ui.tsx"]
+    ? [
+        "src/modules/navigation/*.ui.tsx",
+        "src/modules/markdown/*.ui.tsx",
+        "src/modules/emoji-picker/*.ui.tsx",
+      ]
     : [
+        "src/modules/markdown/*.ui.tsx",
+        "src/modules/emoji-picker/*.ui.tsx",
         "src/presentation/courses/*.ui.ts",
         "src/presentation/courses/*.ui.tsx",
         "src/routes/_authenticated*.tsx",

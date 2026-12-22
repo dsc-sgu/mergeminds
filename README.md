@@ -182,9 +182,9 @@ API-тесты работают с мигрированной БД-шаблон�
 Чистые часы импортируются из `tests/helpers/clock`, DB-помощники — из
 `tests/helpers/database`. Генератор модулей создаёт `api.integration.test.ts`.
 
-`pnpm test:browser` запускает браузерные интеграционные проверки UI и сборки
-навигации в отдельном тестовом приложении без Postgres. Сценарии лежат в
-`tests/browser`, стенд — в `tests/fixtures/navigation`, конфигурация запуска —
+`pnpm test:browser` проверяет навигацию, Markdown-редактор и выбор эмодзи
+в отдельном приложении без Postgres. Сценарии лежат в `tests/browser`,
+стенды — в `tests/fixtures/navigation` и `tests/fixtures/markdown`, конфигурация запуска —
 `playwright.browser.config.ts`.
 
 `pnpm test:e2e` проверяет вход, сессию, перезагрузку и выход через настоящее
