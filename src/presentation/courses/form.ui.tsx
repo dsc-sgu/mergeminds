@@ -6,9 +6,10 @@ import { ORPCError } from "@orpc/client";
 import { settings, type Settings } from "../../domain/courses/course.shared.ts";
 import { lengthOf } from "../../domain/text.shared.ts";
 import { rpc, details, type StaffCourse } from "./client.ui.ts";
-import { Confirmation, useNotice, useCourseMutation, type CourseMutation } from "./common.ui.tsx";
+import { Confirmation, useCourseMutation, type CourseMutation } from "./common.ui.tsx";
 import { MarkdownEditor } from "../../modules/markdown/public.ui.ts";
 import { EmojiPicker } from "../../modules/emoji-picker/public.ui.ts";
+import { notifyError, notifySuccess } from "./notices.ui.ts";
 
 type Snapshot = {
   name: string;
@@ -55,7 +56,6 @@ export function CourseForm({ course }: { course?: StaffCourse }) {
     draft.description !== base.description ||
     draft.emoji !== base.emoji;
 
-  const notify = useNotice();
   const navigate = useNavigate();
   const cache = useQueryClient();
 
@@ -64,7 +64,7 @@ export function CourseForm({ course }: { course?: StaffCourse }) {
   const deleteCourse = useCourseMutation(rpc.deleteCourse.call, { invalidate: false });
   const create = useMutation({
     mutationFn: (input: Settings) => rpc.create.call(input),
-    onError: () => notify("Не удалось создать курс", true),
+    onError: () => notifyError("Не удалось создать курс"),
   });
 
   const validation = settings.safeParse(draft);
@@ -106,12 +106,12 @@ export function CourseForm({ course }: { course?: StaffCourse }) {
       void cache.invalidateQueries({ queryKey: rpc.list.key() });
     } catch (error) {
       if (error instanceof ORPCError && error.code === "NOT_FOUND") {
-        notify("Курс не найден", true);
+        notifyError("Курс не найден");
 
         return;
       }
 
-      notify("Не удалось загрузить актуальную версию курса", true);
+      notifyError("Не удалось загрузить актуальную версию курса");
     }
   }
 
@@ -120,9 +120,9 @@ export function CourseForm({ course }: { course?: StaffCourse }) {
       await navigator.clipboard.writeText(
         `Название курса: ${draft.name}\nЭмодзи: ${draft.emoji}\nОписание курса:\n${draft.description}`,
       );
-      notify("Изменения скопированы");
+      notifySuccess("Изменения скопированы");
     } catch {
-      notify("Не удалось скопировать изменения", true);
+      notifyError("Не удалось скопировать изменения");
     }
   }
 
@@ -138,7 +138,7 @@ export function CourseForm({ course }: { course?: StaffCourse }) {
           leaving.current = true;
           await cache.invalidateQueries({ queryKey: rpc.list.key() });
           await navigate({ to: "/courses/" + id });
-          notify("Курс создан");
+          notifySuccess("Курс создан");
         },
       });
 
@@ -150,7 +150,7 @@ export function CourseForm({ course }: { course?: StaffCourse }) {
       {
         onSuccess: ({ version }) => {
           replace({ ...base, ...validation.data, version });
-          notify("Изменения сохранены");
+          notifySuccess("Изменения сохранены");
         },
         onError: (error) => {
           if (error instanceof ORPCError && error.code === "STALE_COURSE") {
@@ -309,7 +309,6 @@ function CourseState({
   leave: () => void;
 }) {
   const [name, set] = useState("");
-  const notify = useNotice();
   const cache = useQueryClient();
   const navigate = useNavigate();
 
@@ -324,7 +323,7 @@ function CourseState({
         onSuccess: ({ version }) => {
           setDialog(undefined);
           onStateSaved(status, version);
-          notify(status === "draft" ? "Курс возвращён в подготовку" : "Курс открыт");
+          notifySuccess(status === "draft" ? "Курс возвращён в подготовку" : "Курс открыт");
         },
         onError: (error) => {
           setDialog(undefined);
@@ -349,7 +348,7 @@ function CourseState({
           await cache.invalidateQueries({ queryKey: rpc.list.key() });
           await navigate({ to: "/" });
           cache.removeQueries({ queryKey: details(course.id).queryKey });
-          notify("Курс удалён");
+          notifySuccess("Курс удалён");
         },
         onError: (error) => {
           setDialog(undefined);

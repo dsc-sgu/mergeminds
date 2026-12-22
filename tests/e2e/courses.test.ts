@@ -66,6 +66,11 @@ test("создание, поиск, разметка и открытие", async
   await expect(page.locator("main strong", { hasText: "Книга" })).toBeVisible();
   created.add(new URL(page.url()).pathname.split("/")[2]);
 
+  const notice = page.getByRole("status").filter({ hasText: "Курс создан" });
+
+  await notice.getByRole("button", { name: "Закрыть уведомление" }).click();
+  await expect(notice).toHaveCount(0);
+
   await page.getByRole("tab", { name: "Настройки" }).click();
   await button("Открыть курс").click();
   const modal = page.getByRole("dialog");
@@ -176,7 +181,7 @@ test("отзыв прав при сохранении не вызывает ко
   }
 
   await page.getByRole("button", { name: "Сохранить изменения" }).click();
-  await expect(page.getByText("Нет доступа")).toBeVisible();
+  await expect(page.getByRole("alert").filter({ hasText: "Нет доступа" })).toBeVisible();
   await expect(page.getByText("Загрузить актуальную версию")).toHaveCount(0);
   await expect(description).toHaveValue("Мои правки");
 });
