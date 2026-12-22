@@ -44,6 +44,10 @@ export function createHistory() {
   }
 
   return {
+    clear() {
+      undo.length = 0;
+      redo.length = 0;
+    },
     record(previous: Snapshot) {
       undo.push(previous);
       redo.length = 0;

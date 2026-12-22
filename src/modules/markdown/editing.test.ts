@@ -64,3 +64,16 @@ it("возвращает текст и выделение в обе сторон
   history.record(second);
   expect(history.redo(selection)).toBeUndefined();
 });
+
+it("очищает обе стороны истории при замене текста", () => {
+  const history = createHistory();
+  const second = insertText(selection, "2");
+
+  history.record(selection);
+  history.record(second);
+  history.undo(insertText(second, "3"));
+  history.clear();
+
+  expect(history.undo(second)).toBeUndefined();
+  expect(history.redo(second)).toBeUndefined();
+});

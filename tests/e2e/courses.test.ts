@@ -428,3 +428,34 @@ test("прокрутка длинной страницы оставляет ак
   // При прокрутке браузер может округлить вертикальную позицию до долей пикселя.
   expect(Math.abs(afterY - beforeY)).toBeLessThanOrEqual(0.5);
 });
+
+test("после сохранения остаются вкладка и история редактора, отмена заменяет текст и очищает историю", async ({
+  page,
+}) => {
+  const id = await fixture();
+
+  await login(page);
+  await page.goto("/courses/" + id + "/settings");
+  const field = page.getByRole("textbox", { name: "Описание курса" });
+  const preview = page.getByRole("tab", { name: "Предпросмотр" });
+
+  await field.selectText();
+  await page.getByRole("button", { name: "Жирный" }).click();
+  await preview.click();
+  await page.getByRole("button", { name: "Сохранить изменения" }).click();
+  await expect(page.getByText("Изменения сохранены")).toBeVisible();
+  await expect(preview).toHaveAttribute("aria-selected", "true");
+
+  await page.getByRole("tab", { name: "Редактирование" }).click();
+  await field.press("Control+z");
+  await expect(field).toHaveValue("Скрытый текст");
+  await expect(field).toHaveJSProperty("selectionEnd", "Скрытый текст".length);
+  await field.press("Control+y");
+  await expect(field).toHaveValue("**Скрытый текст**");
+
+  await field.fill("Первый вариант");
+  await field.fill("Второй вариант");
+  await page.getByRole("button", { name: "Отмена" }).click();
+  await field.press("Control+z");
+  await expect(field).toHaveValue("**Скрытый текст**");
+});

@@ -1,4 +1,4 @@
-import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
+import { type ReactNode, useState } from "react";
 import { ActionIcon, Box, Group, Tabs, Text, Textarea, Tooltip } from "@mantine/core";
 import {
   TextBIcon,
@@ -7,7 +7,7 @@ import {
   ListBulletsIcon,
   ListNumbersIcon,
 } from "@phosphor-icons/react";
-import { createHistory, format, insertText, type Snapshot } from "./editing.shared.ts";
+import { useTextEditing } from "./use-text-editing.ui.ts";
 import { lengthOf } from "../../domain/text.shared.ts";
 import { Markdown } from "./markdown.ui.tsx";
 
@@ -18,10 +18,6 @@ const formats = [
   ["Маркированный список", ListBulletsIcon, "- "],
   ["Нумерованный список", ListNumbersIcon, "1. "],
 ] as const;
-
-function snapshot(field: HTMLTextAreaElement): Snapshot {
-  return { value: field.value, start: field.selectionStart, end: field.selectionEnd };
-}
 
 export type MarkdownEditorApi = {
   insertText: (text: string) => void;
@@ -46,53 +42,8 @@ export function MarkdownEditor({
   maxLength,
   renderToolbarActions,
 }: MarkdownEditorProps) {
-  const field = useRef<HTMLTextAreaElement>(null);
-  const [history] = useState(createHistory);
-  const before = useRef<Snapshot | null>(null);
   const [tab, setTab] = useState<string | null>("edit");
-  const cursor = useRef<Snapshot | null>(null);
-
-  function focus(next: Snapshot) {
-    field.current?.focus();
-    field.current?.setSelectionRange(next.start, next.end);
-  }
-
-  useLayoutEffect(() => {
-    if (cursor.current) {
-      focus(cursor.current);
-      cursor.current = null;
-    }
-  });
-
-  function restore(next: Snapshot) {
-    if (next.value === field.current?.value) {
-      focus(next);
-
-      return;
-    }
-
-    cursor.current = next;
-    onChange(next.value);
-  }
-
-  function edit(transform: (selection: Snapshot) => Snapshot) {
-    if (!field.current) {
-      return;
-    }
-
-    const previous = snapshot(field.current);
-    const next = transform(previous);
-
-    if (next.value !== previous.value) {
-      history.record(previous);
-    }
-
-    restore(next);
-  }
-
-  const api: MarkdownEditorApi = {
-    insertText: (text) => edit((selection) => insertText(selection, text)),
-  };
+  const { field, inputProps, insertText, format } = useTextEditing(value, onChange);
 
   return (
     <Box>
@@ -122,43 +73,14 @@ export function MarkdownEditor({
               minRows={8}
               maxRows={22}
               ref={field}
-              value={value}
-              onBeforeInput={(e) => {
-                before.current = snapshot(e.currentTarget);
-              }}
-              onChange={(e) => {
-                const next = e.currentTarget;
-                const previous = before.current;
-
-                before.current = null;
-                history.record(
-                  previous?.value === value
-                    ? previous
-                    : { value, start: value.length, end: value.length },
-                );
-                onChange(next.value);
-              }}
-              onKeyDown={(e) => {
-                if (!(e.ctrlKey || e.metaKey) || !["KeyZ", "KeyY"].includes(e.code)) {
-                  return;
-                }
-
-                e.preventDefault();
-                const backwards = e.code === "KeyZ" && !e.shiftKey;
-                const current = snapshot(e.currentTarget);
-                const next = backwards ? history.undo(current) : history.redo(current);
-
-                if (next) {
-                  restore(next);
-                }
-              }}
+              {...inputProps}
             />
             <Toolbar
               value={value}
               maxLength={maxLength}
-              api={api}
+              api={{ insertText }}
               renderToolbarActions={renderToolbarActions}
-              onFormat={(marker) => edit((selection) => format(selection, marker))}
+              onFormat={format}
             />
           </Box>
         </Tabs.Panel>

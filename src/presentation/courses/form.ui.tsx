@@ -1,4 +1,5 @@
 import { useId, useRef, useState } from "react";
+import { schemaResolver, useForm } from "@mantine/form";
 import { useBlocker, useNavigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { Alert, Button, Divider, Group, Input, Stack, Text, TextInput, Title } from "@mantine/core";
@@ -13,7 +14,7 @@ import { MarkdownEditor } from "../../modules/markdown/public.ui.ts";
 import { EmojiPicker } from "../../modules/emoji-picker/public.ui.ts";
 import { notifyError, notifySuccess } from "./notices.ui.ts";
 
-type Snapshot = {
+type CourseSettingsSnapshot = {
   name: string;
   emoji: Settings["emoji"];
   description: string;
@@ -21,7 +22,7 @@ type Snapshot = {
   version: number;
 };
 
-const empty: Snapshot = {
+const empty: CourseSettingsSnapshot = {
   name: "",
   emoji: "📚",
   description: "",
@@ -29,7 +30,7 @@ const empty: Snapshot = {
   version: 0,
 };
 
-function values(course: StaffCourse): Snapshot {
+function toSettingsSnapshot(course: StaffCourse): CourseSettingsSnapshot {
   return {
     name: course.name,
     emoji: settings.shape.emoji.parse(course.emoji),
@@ -41,22 +42,22 @@ function values(course: StaffCourse): Snapshot {
 
 export function CourseForm({ course }: { course?: StaffCourse }) {
   const nameId = useId();
-  const [base, setBase] = useState<Snapshot>(() => (course ? values(course) : empty));
-  const [draft, setDraft] = useState<Settings>(() => ({
-    name: base.name,
-    emoji: base.emoji,
-    description: base.description,
-  }));
-  const [revision, resetEditor] = useState(0);
+  const [base, setBase] = useState<CourseSettingsSnapshot>(() =>
+    course ? toSettingsSnapshot(course) : empty,
+  );
+  const form = useForm<Settings>({
+    mode: "controlled",
+    initialValues: { name: base.name, description: base.description, emoji: base.emoji },
+    validate: schemaResolver(settings, { sync: true }),
+    validateInputOnChange: true,
+    transformValues: (values) => settings.parse(values),
+  });
 
-  const [submitted, submit] = useState(false);
+  const [hasAttemptedSubmit, setHasAttemptedSubmit] = useState(false);
   const [conflict, setConflict] = useState(false);
   const [dialog, setDialog] = useState<"open" | "delete">();
-  const leaving = useRef(false);
-  const dirty =
-    draft.name !== base.name ||
-    draft.description !== base.description ||
-    draft.emoji !== base.emoji;
+  const skipUnsavedChangesCheck = useRef(false);
+  const dirty = form.isDirty();
 
   const navigate = useNavigate();
   const cache = useQueryClient();
@@ -64,31 +65,31 @@ export function CourseForm({ course }: { course?: StaffCourse }) {
   const saveSettings = useSaveSettings();
   const setStatus = useSetStatus();
   const deleteCourse = useDeleteCourse(() => {
-    leaving.current = true;
+    skipUnsavedChangesCheck.current = true;
   });
   const create = useCreateCourse();
 
-  const validation = settings.safeParse(draft);
   const busy =
     create.isPending || saveSettings.isPending || setStatus.isPending || deleteCourse.isPending;
 
   useBlocker({
     shouldBlockFn: () =>
       dirty &&
-      !leaving.current &&
+      !skipUnsavedChangesCheck.current &&
       !window.confirm("Уйти со страницы? Несохранённые изменения будут потеряны."),
-    enableBeforeUnload: () => dirty && !leaving.current,
+    enableBeforeUnload: () => dirty && !skipUnsavedChangesCheck.current,
   });
-  function replace(next: Snapshot) {
+
+  function resetForm(next: CourseSettingsSnapshot) {
     setBase(next);
-    setDraft({ name: next.name, emoji: next.emoji, description: next.description });
+    form.setInitialValues({ name: next.name, emoji: next.emoji, description: next.description });
+    form.reset();
     setConflict(false);
-    submit(false);
-    resetEditor((n) => n + 1);
+    setHasAttemptedSubmit(false);
   }
 
   if (course && !dirty && !conflict && !dialog && course.version > base.version) {
-    replace(values(course));
+    resetForm(toSettingsSnapshot(course));
   }
 
   async function reload() {
@@ -103,7 +104,7 @@ export function CourseForm({ course }: { course?: StaffCourse }) {
         throw new Error();
       }
 
-      replace(values(latest));
+      resetForm(toSettingsSnapshot(latest));
       void invalidateCourseList(cache);
     } catch (error) {
       if (error instanceof ORPCError && error.code === "NOT_FOUND") {
@@ -119,7 +120,7 @@ export function CourseForm({ course }: { course?: StaffCourse }) {
   async function copy() {
     try {
       await navigator.clipboard.writeText(
-        `Название курса: ${draft.name}\nЭмодзи: ${draft.emoji}\nОписание курса:\n${draft.description}`,
+        `Название курса: ${form.values.name}\nЭмодзи: ${form.values.emoji}\nОписание курса:\n${form.values.description}`,
       );
       notifySuccess("Изменения скопированы");
     } catch {
@@ -127,16 +128,15 @@ export function CourseForm({ course }: { course?: StaffCourse }) {
     }
   }
 
-  function save() {
-    submit(true);
-    if (!validation.success || busy) {
+  function handleSubmit(input: Settings) {
+    if (busy) {
       return;
     }
 
     if (!course) {
-      create.mutate(validation.data, {
+      create.mutate(input, {
         onSuccess: async (id) => {
-          leaving.current = true;
+          skipUnsavedChangesCheck.current = true;
           await navigate({ to: "/courses/" + id });
           notifySuccess("Курс создан");
         },
@@ -146,10 +146,10 @@ export function CourseForm({ course }: { course?: StaffCourse }) {
     }
 
     saveSettings.mutate(
-      { courseId: course.id, settings: validation.data, expectedVersion: base.version },
+      { courseId: course.id, settings: input, expectedVersion: base.version },
       {
         onSuccess: ({ version }) => {
-          replace({ ...base, ...validation.data, version });
+          resetForm({ ...base, ...input, version });
           notifySuccess("Изменения сохранены");
         },
         onError: (error) => {
@@ -161,17 +161,19 @@ export function CourseForm({ course }: { course?: StaffCourse }) {
     );
   }
 
-  function handleStateSaved(status: "draft" | "open", version: number) {
+  function handleStatusSaved(status: "draft" | "open", version: number) {
     setBase((current) => ({ ...current, status, version }));
     setConflict(false);
   }
 
-  function error(field: "name" | "description", limit: number) {
-    if (!submitted && lengthOf(draft[field]) <= limit) {
+  function getFieldError(field: "name" | "description", limit: number) {
+    if (!hasAttemptedSubmit && lengthOf(form.values[field]) <= limit) {
       return;
     }
 
-    return validation.error?.issues.find((i) => i.path[0] === field)?.message;
+    const message = form.errors[field];
+
+    return typeof message === "string" ? message : undefined;
   }
 
   return (
@@ -192,9 +194,9 @@ export function CourseForm({ course }: { course?: StaffCourse }) {
       <form
         inert={busy}
         noValidate
-        onSubmit={(e) => {
-          e.preventDefault();
-          save();
+        onSubmit={(event) => {
+          setHasAttemptedSubmit(true);
+          form.onSubmit(handleSubmit)(event);
         }}
       >
         <Stack gap="lg">
@@ -204,24 +206,23 @@ export function CourseForm({ course }: { course?: StaffCourse }) {
                 Название курса
               </Input.Label>
               <Text size="xs" c="dimmed">
-                {lengthOf(draft.name.trim())} / 120
+                {lengthOf(form.values.name.trim())} / 120
               </Text>
             </Group>
             <Group align="start" wrap="nowrap" gap="xs">
               <EmojiPicker
                 label="Выбрать эмодзи"
                 emojis={settings.shape.emoji.options}
-                value={draft.emoji}
-                onSelect={(emoji) => setDraft({ ...draft, emoji })}
+                value={form.values.emoji}
+                onSelect={(emoji) => form.setFieldValue("emoji", emoji)}
               />
               <TextInput
                 id={nameId}
                 miw={0}
                 flex={1}
                 required
-                value={draft.name}
-                onChange={(e) => setDraft({ ...draft, name: e.currentTarget.value })}
-                error={error("name", 120)}
+                {...form.getInputProps("name")}
+                error={getFieldError("name", 120)}
               />
             </Group>
           </Stack>
@@ -236,10 +237,9 @@ export function CourseForm({ course }: { course?: StaffCourse }) {
                 onSelect={insertText}
               />
             )}
-            key={revision}
-            value={draft.description}
-            onChange={(description) => setDraft({ ...draft, description })}
-            error={error("description", 4000)}
+            value={form.values.description}
+            onChange={(description) => form.setFieldValue("description", description)}
+            error={getFieldError("description", 4000)}
           />
           <Group>
             <Button type="submit" loading={busy}>
@@ -249,9 +249,8 @@ export function CourseForm({ course }: { course?: StaffCourse }) {
               variant="default"
               onClick={() => {
                 if (course) {
-                  setDraft({ name: base.name, emoji: base.emoji, description: base.description });
-                  submit(false);
-                  resetEditor((n) => n + 1);
+                  form.reset();
+                  setHasAttemptedSubmit(false);
                 } else {
                   void navigate({ to: "/" });
                 }
@@ -263,7 +262,7 @@ export function CourseForm({ course }: { course?: StaffCourse }) {
         </Stack>
       </form>
       {course && (
-        <CourseState
+        <CourseActions
           course={course}
           snapshot={base}
           dirty={dirty}
@@ -272,7 +271,7 @@ export function CourseForm({ course }: { course?: StaffCourse }) {
           deleteCourse={deleteCourse}
           dialog={dialog}
           setDialog={setDialog}
-          onStateSaved={handleStateSaved}
+          onStatusSaved={handleStatusSaved}
           onConflict={() => setConflict(true)}
         />
       )}
@@ -280,7 +279,7 @@ export function CourseForm({ course }: { course?: StaffCourse }) {
   );
 }
 
-function CourseState({
+function CourseActions({
   course,
   snapshot,
   dirty,
@@ -289,23 +288,23 @@ function CourseState({
   deleteCourse,
   dialog,
   setDialog,
-  onStateSaved,
+  onStatusSaved,
   onConflict,
 }: {
   course: StaffCourse;
-  snapshot: Snapshot;
+  snapshot: CourseSettingsSnapshot;
   dirty: boolean;
   busy: boolean;
   setStatus: ReturnType<typeof useSetStatus>;
   deleteCourse: ReturnType<typeof useDeleteCourse>;
   dialog: "open" | "delete" | undefined;
   setDialog: (next: "open" | "delete" | undefined) => void;
-  onStateSaved: (status: "draft" | "open", version: number) => void;
+  onStatusSaved: (status: "draft" | "open", version: number) => void;
   onConflict: () => void;
 }) {
-  const [name, set] = useState("");
+  const [confirmationName, setConfirmationName] = useState("");
 
-  function state(status: "draft" | "open") {
+  function changeStatus(status: "draft" | "open") {
     if (busy) {
       return;
     }
@@ -315,7 +314,7 @@ function CourseState({
       {
         onSuccess: ({ version }) => {
           setDialog(undefined);
-          onStateSaved(status, version);
+          onStatusSaved(status, version);
           notifySuccess(status === "draft" ? "Курс возвращён в подготовку" : "Курс открыт");
         },
         onError: (error) => {
@@ -334,7 +333,7 @@ function CourseState({
     }
 
     deleteCourse.mutate(
-      { courseId: course.id, name, expectedVersion: snapshot.version },
+      { courseId: course.id, name: confirmationName, expectedVersion: snapshot.version },
       {
         onError: (error) => {
           setDialog(undefined);
@@ -369,7 +368,7 @@ function CourseState({
               variant="default"
               disabled={course.hasStudents || busy}
               loading={busy}
-              onClick={() => state("draft")}
+              onClick={() => changeStatus("draft")}
             >
               Вернуть в подготовку
             </Button>
@@ -388,7 +387,7 @@ function CourseState({
               color="red"
               disabled={busy}
               onClick={() => {
-                set("");
+                setConfirmationName("");
                 setDialog("delete");
               }}
             >
@@ -404,7 +403,7 @@ function CourseState({
           delay
           busy={busy}
           cancel={() => setDialog(undefined)}
-          confirm={() => state("open")}
+          confirm={() => changeStatus("open")}
         >
           Студенты получат доступ к содержимому курса
         </CourseConfirmation>
@@ -413,7 +412,7 @@ function CourseState({
         <CourseConfirmation
           title="Удалить курс"
           delay
-          disabled={name.toLowerCase() !== snapshot.name.toLowerCase()}
+          disabled={confirmationName.toLowerCase() !== snapshot.name.toLowerCase()}
           busy={busy}
           cancel={() => setDialog(undefined)}
           confirm={remove}
@@ -423,8 +422,8 @@ function CourseState({
           <TextInput
             mt="md"
             label="Название курса для подтверждения"
-            value={name}
-            onChange={(e) => set(e.currentTarget.value)}
+            value={confirmationName}
+            onChange={(e) => setConfirmationName(e.currentTarget.value)}
           />
         </CourseConfirmation>
       )}
