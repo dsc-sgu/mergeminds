@@ -1,7 +1,6 @@
 import { Route as CourseRoute } from "./_authenticated.courses.$courseId.{-$section}.tsx";
 import { Route as NewRoute } from "./_authenticated.courses.new.tsx";
 import { rpc, courseBreadcrumb, sections, details } from "../presentation/courses/client.ui.ts";
-import { NoticesProvider } from "../presentation/courses/common.ui.tsx";
 import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
 import { ORPCError } from "@orpc/client";
 import { useSuspenseQuery, useMutation } from "@tanstack/react-query";
@@ -88,9 +87,7 @@ function AuthenticatedLayout() {
         />
       )}
     >
-      <NoticesProvider>
-        <Outlet />
-      </NoticesProvider>
+      <Outlet />
     </NavigationComposition>
   );
 }
