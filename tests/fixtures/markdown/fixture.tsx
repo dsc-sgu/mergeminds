@@ -29,7 +29,11 @@ function Fixture() {
         renderToolbarActions={({ insertText }) => (
           <>
             <Button onClick={() => insertText("**")}>Вставить звёздочки</Button>
-            <EmojiPicker label="Вставить символ" emojis={icons} onSelect={insertText} />
+            <EmojiPicker
+              label="Вставить символ"
+              emojis={[...icons, "📚", "💻", "🧪", "🧮", "🎓", "📝", "💡"]}
+              onSelect={insertText}
+            />
           </>
         )}
       />

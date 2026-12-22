@@ -90,3 +90,25 @@ test("горячие клавиши редактора используют фи
   await field.dispatchEvent("keydown", { code: "KeyY", key: "н", ctrlKey: true });
   await expectMarkdown(field, "abтекст");
 });
+
+test("пикер подстраивается под набор и переносит девятый эмодзи на новую строку", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto("/markdown/");
+  const picker = page.getByRole("dialog", { name: "Вставить символ" });
+  const first = picker.getByRole("button", { name: "Эмодзи 🌙" });
+
+  await page.getByRole("button", { name: "Значок" }).click();
+  await expect(page.getByRole("dialog", { name: "Значок" })).toHaveCSS("width", "86px");
+  await page.keyboard.press("Escape");
+
+  await page.getByRole("button", { name: "Вставить символ" }).click();
+  await expect(picker).toHaveCSS("width", "302px");
+  await expect(picker).toHaveCSS("height", "86px");
+  await expect(picker).toBeInViewport({ ratio: 1 });
+
+  await expect(first).toHaveCSS("width", "32px");
+  await expect(first).toHaveCSS("height", "32px");
+  await expect(first).toHaveCSS("font-size", "22px");
+});
