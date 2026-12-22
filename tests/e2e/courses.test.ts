@@ -389,7 +389,7 @@ test("прокрутка длинной страницы оставляет ак
   const account = page.getByRole("button", { name: /Меню аккаунта/ });
 
   await expect(page.getByText("Заданий пока нет")).toBeAttached();
-  const before = await account.boundingBox();
+  const { y: beforeY, ...before } = (await account.boundingBox())!;
 
   const remove = page.getByRole("button", { name: "Удалить курс" });
 
@@ -397,5 +397,10 @@ test("прокрутка длинной страницы оставляет ак
   await remove.scrollIntoViewIfNeeded();
   await expect(remove).toBeInViewport();
   await expect(account).toBeInViewport();
-  expect(await account.boundingBox()).toEqual(before);
+
+  const { y: afterY, ...after } = (await account.boundingBox())!;
+
+  expect(after).toEqual(before);
+  // При прокрутке браузер может округлить вертикальную позицию до долей пикселя.
+  expect(Math.abs(afterY - beforeY)).toBeLessThanOrEqual(0.5);
 });
