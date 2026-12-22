@@ -1,58 +1,31 @@
-export type Snapshot = { value: string; start: number; end: number };
+import { type EditorState, type TransactionSpec } from "@codemirror/state";
 
-export function insertText({ value, start, end }: Snapshot, text: string): Snapshot {
-  const caret = start + text.length;
+export function insertText(state: EditorState, text: string): TransactionSpec {
+  const { from, to } = state.selection.main;
 
-  return { value: value.slice(0, start) + text + value.slice(end), start: caret, end: caret };
+  if (state.sliceDoc(from, to) === text) {
+    return { selection: { anchor: to } };
+  }
+
+  return state.replaceSelection(text);
 }
 
-export function format(selection: Snapshot, marker: string): Snapshot {
-  const { value, start, end } = selection;
+export function format(state: EditorState, marker: string): TransactionSpec {
+  const { from, to } = state.selection.main;
 
   if (marker === "*" || marker === "**") {
-    const caret = end + marker.length;
-
     return {
-      ...insertText(selection, marker + value.slice(start, end) + marker),
-      start: caret,
-      end: caret,
+      changes: { from, to, insert: marker + state.sliceDoc(from, to) + marker },
+      selection: { anchor: to + marker.length },
     };
   }
 
-  const lineStart = value.slice(0, start).lastIndexOf("\n") + 1;
-  const replacement = value
-    .slice(lineStart, end)
+  const start = state.doc.lineAt(from).from;
+  const insert = state
+    .sliceDoc(start, to)
     .split("\n")
     .map((line, i) => (marker === "1. " ? `${i + 1}. ` : marker) + line)
     .join("\n");
 
-  return insertText({ ...selection, start: lineStart }, replacement);
-}
-
-export function createHistory() {
-  const undo: Snapshot[] = [];
-  const redo: Snapshot[] = [];
-
-  function step(from: Snapshot[], to: Snapshot[], current: Snapshot) {
-    const next = from.pop();
-
-    if (next) {
-      to.push(current);
-    }
-
-    return next;
-  }
-
-  return {
-    clear() {
-      undo.length = 0;
-      redo.length = 0;
-    },
-    record(previous: Snapshot) {
-      undo.push(previous);
-      redo.length = 0;
-    },
-    undo: (current: Snapshot) => step(undo, redo, current),
-    redo: (current: Snapshot) => step(redo, undo, current),
-  };
+  return { changes: { from: start, to, insert }, selection: { anchor: start + insert.length } };
 }

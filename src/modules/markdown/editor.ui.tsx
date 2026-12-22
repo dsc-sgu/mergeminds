@@ -1,5 +1,5 @@
-import { type ReactNode, useState } from "react";
-import { ActionIcon, Box, Group, Tabs, Text, Textarea, Tooltip } from "@mantine/core";
+import { type ReactNode, useState, useId } from "react";
+import { ActionIcon, Box, Group, Tabs, Text, Tooltip } from "@mantine/core";
 import {
   TextBIcon,
   TextItalicIcon,
@@ -43,7 +43,12 @@ export function MarkdownEditor({
   renderToolbarActions,
 }: MarkdownEditorProps) {
   const [tab, setTab] = useState<string | null>("edit");
-  const { field, inputProps, insertText, format } = useTextEditing(value, onChange);
+  const errorId = useId();
+  const { container, insertText, format } = useTextEditing(value, onChange, {
+    label,
+    required: Boolean(required),
+    errorId: error ? errorId : undefined,
+  });
 
   return (
     <Box>
@@ -63,18 +68,7 @@ export function MarkdownEditor({
         </Tabs.List>
         <Tabs.Panel value="edit">
           <Box bd="1px solid var(--mantine-color-default-border)">
-            <Textarea
-              aria-label={label}
-              required={required}
-              error={tab === "edit" ? error : undefined}
-              variant="unstyled"
-              px="sm"
-              autosize
-              minRows={8}
-              maxRows={22}
-              ref={field}
-              {...inputProps}
-            />
+            <div ref={container} className="mm-markdown-input" />
             <Toolbar
               value={value}
               maxLength={maxLength}
@@ -88,8 +82,8 @@ export function MarkdownEditor({
           <Markdown source={value} />
         </Tabs.Panel>
       </Tabs>
-      {tab === "preview" && error && (
-        <Text c="red" size="xs">
+      {error && (
+        <Text id={errorId} c="red" size="xs">
           {error}
         </Text>
       )}

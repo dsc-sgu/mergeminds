@@ -1,3 +1,4 @@
+import { expectMarkdown, expectSelection } from "../helpers/markdown";
 import { connect } from "../../src/modules/postgres/public.server.ts";
 import type { Page } from "@playwright/test";
 import { activateMutation, test, expect } from "../helpers/network";
@@ -49,14 +50,14 @@ test("создание, поиск, разметка и открытие", async
 
   await name.fill(title);
   await source.fill("Книга");
-  await source.selectText();
+  await source.press("Control+a");
   await button("Жирный").click();
-  await expect(source).toHaveValue("**Книга**");
+  await expectMarkdown(source, "**Книга**");
 
   await source.press("Control+z");
-  await expect(source).toHaveValue("Книга");
+  await expectMarkdown(source, "Книга");
   await source.press("Control+Shift+z");
-  await expect(source).toHaveValue("**Книга**");
+  await expectMarkdown(source, "**Книга**");
 
   await page.getByRole("tab", { name: "Предпросмотр" }).click();
   await expect(page.locator("strong", { hasText: "Книга" })).toBeVisible();
@@ -183,7 +184,7 @@ test("отзыв прав при сохранении не вызывает ко
   await page.getByRole("button", { name: "Сохранить изменения" }).click();
   await expect(page.getByRole("alert").filter({ hasText: "Нет доступа" })).toBeVisible();
   await expect(page.getByText("Загрузить актуальную версию")).toHaveCount(0);
-  await expect(description).toHaveValue("Мои правки");
+  await expectMarkdown(description, "Мои правки");
 });
 
 test("конфликт настроек сохраняет Markdown до явной перезагрузки", async ({ page, browser }) => {
@@ -200,7 +201,7 @@ test("конфликт настроек сохраняет Markdown до явн�
     await other.goto(path);
     const source = other.getByRole("textbox", { name: "Описание курса" });
 
-    await expect(source).toHaveValue("Скрытый текст");
+    await expectMarkdown(source, "Скрытый текст");
 
     await page.getByLabel("Выбрать эмодзи").click();
     await expect(page.getByRole("button", { name: /^Эмодзи / })).toHaveCount(16);
@@ -218,9 +219,9 @@ test("конфликт настроек сохраняет Markdown до явн�
     await other.getByText("Скопировать мои изменения").click();
     await expect(other.getByText("Изменения скопированы")).toBeVisible();
     expect(await other.evaluate(() => navigator.clipboard.readText())).toContain(markdown);
-    await expect(source).toHaveValue(markdown);
+    await expectMarkdown(source, markdown);
     await other.getByText("Загрузить актуальную версию").click();
-    await expect(source).toHaveValue("Скрытый текст");
+    await expectMarkdown(source, "Скрытый текст");
 
     await expect(other.getByLabel("Выбрать эмодзи")).toContainText("💻");
     await source.fill(markdown);
@@ -260,10 +261,10 @@ test("смена статуса и удаление конфликтуют с п
     // Сохранение настроек у коллеги отклоняется, черновик сохраняется до явной загрузки.
     await other.getByRole("button", { name: "Сохранить изменения", exact: true }).click();
     await expect(other.getByText("Другой преподаватель изменил курс")).toBeVisible();
-    await expect(otherDescription).toHaveValue("Черновик коллеги");
+    await expectMarkdown(otherDescription, "Черновик коллеги");
 
     await other.getByRole("button", { name: "Загрузить актуальную версию" }).click();
-    await expect(otherDescription).toHaveValue("Скрытый текст");
+    await expectMarkdown(otherDescription, "Скрытый текст");
     await expect(other.getByRole("button", { name: "Вернуть в подготовку" })).toBeVisible();
 
     // Владелец открывает модалку удаления, в этот момент коллега обновляет описание.
@@ -282,7 +283,8 @@ test("смена статуса и удаление конфликтуют с п
     await expect(page).toHaveURL(path);
 
     await page.getByRole("button", { name: "Загрузить актуальную версию" }).click();
-    await expect(page.getByRole("textbox", { name: "Описание курса" })).toHaveValue(
+    await expectMarkdown(
+      page.getByRole("textbox", { name: "Описание курса" }),
       "Обновлённое описание",
     );
   } finally {
@@ -361,14 +363,17 @@ test("валидация редактора, выбор эмодзи и безо
   await button("Вставить эмодзи").click();
   await expect(page.getByLabel("Поиск эмодзи")).toHaveCount(0);
   await expect(button("Эмодзи 📚")).toBeFocused();
+
   await page.keyboard.press("Enter");
   await expect(page.getByText("Не более 4000 символов")).toBeVisible();
+  await expect(text).toHaveAccessibleDescription("Не более 4000 символов");
 
   await text.press("Control+z");
   await expect(page.getByText("4000 / 4000")).toBeVisible();
   await expect(page.getByText("Не более 4000 символов")).toHaveCount(0);
+  await expect(text).toHaveAttribute("aria-invalid", "false");
   await text.press("Control+y");
-  await expect(text).toHaveValue("x".repeat(4000) + "📚");
+  await expectMarkdown(text, "x".repeat(4000) + "📚");
 
   for (const [label, expected] of [
     ["Курсив", "*Раз*"],
@@ -377,15 +382,15 @@ test("валидация редактора, выбор эмодзи и безо
     ["Нумерованный список", "1. Раз"],
   ]) {
     await text.fill("Раз");
-    await text.selectText();
+    await text.press("Control+a");
     await button(label).click();
-    await expect(text).toHaveValue(expected);
+    await expectMarkdown(text, expected);
   }
 
   await text.fill("Строка");
   await text.press("ArrowLeft");
   await button("Заголовок").click();
-  await expect(text).toHaveValue("## Строка");
+  await expectMarkdown(text, "## Строка");
 
   const source = "| A | B |\n|---|---|\n| 1 | 2 |\n\n<img src=x onerror=alert(1)>\n\n![фото](x)";
 
@@ -395,13 +400,13 @@ test("валидация редактора, выбор эмодзи и безо
   await expect(page.locator("main img")).toHaveCount(0);
 
   await page.getByRole("tab", { name: "Редактирование" }).click();
-  await expect(text).toHaveValue(source);
+  await expectMarkdown(text, source);
   const warning = page.waitForEvent("dialog");
   const click = button("Отмена").click();
 
   await (await warning).dismiss();
   await click;
-  await expect(text).toHaveValue(source);
+  await expectMarkdown(text, source);
 });
 
 test("прокрутка длинной страницы оставляет аккаунт на месте", async ({ page }) => {
@@ -439,7 +444,7 @@ test("после сохранения остаются вкладка и ист�
   const field = page.getByRole("textbox", { name: "Описание курса" });
   const preview = page.getByRole("tab", { name: "Предпросмотр" });
 
-  await field.selectText();
+  await field.press("Control+a");
   await page.getByRole("button", { name: "Жирный" }).click();
   await preview.click();
   await page.getByRole("button", { name: "Сохранить изменения" }).click();
@@ -448,14 +453,65 @@ test("после сохранения остаются вкладка и ист�
 
   await page.getByRole("tab", { name: "Редактирование" }).click();
   await field.press("Control+z");
-  await expect(field).toHaveValue("Скрытый текст");
-  await expect(field).toHaveJSProperty("selectionEnd", "Скрытый текст".length);
+  await expectMarkdown(field, "Скрытый текст");
+  await expectSelection(field, "Скрытый текст");
   await field.press("Control+y");
-  await expect(field).toHaveValue("**Скрытый текст**");
+  await expectMarkdown(field, "**Скрытый текст**");
 
   await field.fill("Первый вариант");
   await field.fill("Второй вариант");
   await page.getByRole("button", { name: "Отмена" }).click();
   await field.press("Control+z");
-  await expect(field).toHaveValue("**Скрытый текст**");
+  await expectMarkdown(field, "**Скрытый текст**");
+});
+
+test("редактор следует теме сайта без сброса текста, выделения и истории", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "light" });
+  await login(page);
+  await page.goto("/courses/new");
+  const field = page.getByRole("textbox", { name: "Описание курса" });
+
+  await field.fill("История редактирования");
+  await field.press("Control+a");
+  await page.getByRole("button", { name: "Жирный" }).click();
+  await field.press("Control+a");
+
+  async function chooseTheme(name: string) {
+    await page.getByRole("button", { name: "Тема оформления" }).click();
+    await page.getByRole("menuitem", { name }).click();
+  }
+
+  async function checkTheme(scheme: string) {
+    await expect(page.locator("html")).toHaveAttribute("data-mantine-color-scheme", scheme);
+    const color = await page.locator("main").evaluate((main) => getComputedStyle(main).color);
+
+    await expect(field).toHaveCSS("color-scheme", scheme);
+    await expect(field).toHaveCSS("color", color);
+    await expect(field).toHaveCSS("caret-color", color);
+    await expect(field).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    await field.focus();
+    await expectSelection(field, "**История редактирования**");
+
+    const selection = await field.evaluate(
+      (node) => getComputedStyle(node.firstElementChild!, "::selection").backgroundColor,
+    );
+
+    return { color, selection };
+  }
+
+  await chooseTheme("Тёмная");
+  const dark = await checkTheme("dark");
+
+  await chooseTheme("Светлая");
+  const light = await checkTheme("light");
+
+  expect(light.color).not.toEqual(dark.color);
+  expect(light.selection).not.toEqual(dark.selection);
+  await chooseTheme("Системная");
+  await page.emulateMedia({ colorScheme: "dark" });
+  expect(await checkTheme("dark")).toEqual(dark);
+
+  await field.press("Control+z");
+  await expectMarkdown(field, "История редактирования");
+  await expectSelection(field, "История редактирования");
 });

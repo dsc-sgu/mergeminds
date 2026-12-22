@@ -14,3 +14,25 @@
   background: var(--mantine-color-default-hover);
   padding: 12px;
 }
+
+.mm-markdown-input .cm-scroller {
+  font-family: inherit;
+  font-size: var(--mantine-font-size-sm);
+  line-height: 1.55;
+  max-height: 35em;
+}
+.mm-markdown-input .cm-editor .cm-content {
+  min-height: 13em;
+  padding: var(--mantine-spacing-xs) var(--mantine-spacing-sm);
+  caret-color: currentColor;
+}
+.mm-markdown-input .cm-line {
+  padding: 0;
+}
+.mm-markdown-input .cm-editor.cm-focused {
+  outline: 1px solid var(--mantine-primary-color-filled);
+}
+.mm-markdown-input .cm-content ::selection {
+  background-color: var(--mantine-primary-color-filled);
+  color: var(--mantine-color-white);
+}

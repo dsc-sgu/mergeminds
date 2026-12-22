@@ -1,4 +1,5 @@
-import { useState, useEffect, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
+import { useTimeout } from "@mantine/hooks";
 import { Alert, Button, Group, Modal } from "@mantine/core";
 
 type CourseConfirmationProps = {
@@ -14,7 +15,7 @@ type CourseConfirmationProps = {
 export function CourseConfirmation({
   title,
   children,
-  delay,
+  delay = false,
   disabled,
   busy,
   cancel,
@@ -23,15 +24,7 @@ export function CourseConfirmation({
 }: CourseConfirmationProps) {
   const [ready, setReady] = useState(!delay);
 
-  useEffect(() => {
-    if (!delay) {
-      return;
-    }
-
-    const timer = setTimeout(() => setReady(true), 2000);
-
-    return () => clearTimeout(timer);
-  }, [delay]);
+  useTimeout(() => setReady(true), 2000, { autoInvoke: delay });
 
   return (
     <Modal
