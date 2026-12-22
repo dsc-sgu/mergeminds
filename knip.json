@@ -9,6 +9,8 @@
     "src/app/server-entry.server.ts",
     "tests/fixtures/navigation/*.config.ts",
     "tests/fixtures/navigation/fixture.tsx",
+    "tests/fixtures/markdown/fixture.tsx",
+    "tests/fixtures/markdown/*.typecheck.tsx",
     "tests/fixtures/navigation/*.typecheck.ts"
   ],
   "project": ["src/**/*.{ts,tsx}", "tests/**/*.{ts,js}", "scripts/**/*.ts", "tests/**/*.tsx"],

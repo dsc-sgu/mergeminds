@@ -1,0 +1,16 @@
+.mm-markdown {
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.mm-markdown :is(th, td) {
+  padding: 6px 12px;
+  border: 1px solid var(--mantine-color-default-border);
+}
+.mm-markdown table {
+  border-collapse: collapse;
+}
+.mm-markdown pre {
+  overflow: auto;
+  background: var(--mantine-color-default-hover);
+  padding: 12px;
+}

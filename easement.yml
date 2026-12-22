@@ -14,6 +14,10 @@ components:
   loading_screen:
     { in: src/modules/loading-screen, public: ["src/modules/loading-screen/**/public.*"] }
   navigation: { in: src/modules/navigation, public: ["src/modules/navigation/**/public.*"] }
+  emoji_picker: { in: src/modules/emoji-picker, public: ["src/modules/emoji-picker/public.ui.ts"] }
+  markdown:
+    { in: src/modules/markdown, public: ["src/modules/markdown/public.ui.ts"], priority: 11 }
+  editor_fixture: { in: tests/fixtures/markdown, priority: 20 }
   presentation: { in: src/presentation }
   routes: { in: [src/routes, src/router.tsx, src/routeTree.gen.ts] }
   use_cases: { in: "src/use-cases/*/*", isolated: true }
@@ -50,9 +54,22 @@ rules:
   brand: { may_depend_on: [] }
   loading_screen: { may_depend_on: [brand] }
   navigation: { may_depend_on: [brand] }
+  emoji_picker: { may_depend_on: [] }
+  markdown: { may_depend_on: [domain_shared] }
+  editor_fixture: { may_depend_on: [markdown, emoji_picker] }
   presentation:
     may_depend_on:
-      [bindings, use_cases, rpc_client, brand, loading_screen, navigation, domain_shared]
+      [
+        bindings,
+        use_cases,
+        rpc_client,
+        brand,
+        loading_screen,
+        navigation,
+        domain_shared,
+        markdown,
+        emoji_picker,
+      ]
     forbid_external: &database_packages [drizzle-orm, "drizzle-orm/*", pg, pg-pool, postgres]
     # По разрешённому символу, даже если подключение пришло из контекста без импорта БД.
     forbid_symbol: &database_operations
@@ -76,7 +93,7 @@ rules:
       - "@types/pg.Pool.query"
       - "@types/pg.ClientBase.query"
   routes:
-    may_depend_on: [presentation, domain_shared, app, brand, loading_screen, navigation]
+    may_depend_on: [presentation, domain_shared, app, brand, loading_screen, navigation, markdown]
     forbid_external: *database_packages
     forbid_symbol: *database_operations
   bindings: { may_depend_on: [use_cases, use_case_support, postgres] }

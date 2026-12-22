@@ -7,7 +7,8 @@ import { settings, type Settings } from "../../domain/courses/course.shared.ts";
 import { lengthOf } from "../../domain/text.shared.ts";
 import { rpc, details, type StaffCourse } from "./client.ui.ts";
 import { Confirmation, useNotice, useCourseMutation, type CourseMutation } from "./common.ui.tsx";
-import { Editor, EmojiPicker } from "./editor.ui.tsx";
+import { MarkdownEditor } from "../../modules/markdown/public.ui.ts";
+import { EmojiPicker } from "../../modules/emoji-picker/public.ui.ts";
 
 type Snapshot = {
   name: string;
@@ -207,7 +208,12 @@ export function CourseForm({ course }: { course?: StaffCourse }) {
               </Text>
             </Group>
             <Group align="start" wrap="nowrap" gap="xs">
-              <EmojiPicker value={draft.emoji} select={(emoji) => setDraft({ ...draft, emoji })} />
+              <EmojiPicker
+                label="Выбрать эмодзи"
+                emojis={settings.shape.emoji.options}
+                value={draft.emoji}
+                onSelect={(emoji) => setDraft({ ...draft, emoji })}
+              />
               <TextInput
                 id={nameId}
                 miw={0}
@@ -219,10 +225,20 @@ export function CourseForm({ course }: { course?: StaffCourse }) {
               />
             </Group>
           </Stack>
-          <Editor
+          <MarkdownEditor
+            label="Описание курса"
+            required
+            maxLength={4000}
+            renderToolbarActions={({ insertText }) => (
+              <EmojiPicker
+                label="Вставить эмодзи"
+                emojis={settings.shape.emoji.options}
+                onSelect={insertText}
+              />
+            )}
             key={revision}
             value={draft.description}
-            change={(description) => setDraft({ ...draft, description })}
+            onChange={(description) => setDraft({ ...draft, description })}
             error={error("description", 4000)}
           />
           <Group>

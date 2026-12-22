@@ -10,22 +10,6 @@
 .course-row:hover {
   background: var(--mantine-color-default-hover);
 }
-.course-markdown {
-  overflow: auto;
-  overflow-wrap: anywhere;
-}
-.course-markdown :is(th, td) {
-  padding: 6px 12px;
-  border: 1px solid var(--mantine-color-default-border);
-}
-.course-markdown table {
-  border-collapse: collapse;
-}
-.course-markdown pre {
-  overflow: auto;
-  background: var(--mantine-color-default-hover);
-  padding: 12px;
-}
 .course-notice {
   position: fixed;
   bottom: 24px;

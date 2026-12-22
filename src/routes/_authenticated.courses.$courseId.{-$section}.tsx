@@ -6,7 +6,7 @@ import { BookOpenIcon, GearSixIcon } from "@phosphor-icons/react";
 import { id } from "../domain/id.shared.ts";
 import { details, sections, courseBreadcrumb } from "../presentation/courses/client.ui.ts";
 import { Draft } from "../presentation/courses/common.ui.tsx";
-import { Markdown } from "../presentation/courses/markdown.ui.tsx";
+import { Markdown } from "../modules/markdown/public.ui.ts";
 import { CourseForm } from "../presentation/courses/form.ui.tsx";
 
 export const Route = createFileRoute("/_authenticated/courses/$courseId/{-$section}")({
