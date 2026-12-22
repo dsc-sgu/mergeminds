@@ -18,14 +18,7 @@ export function EmojiPicker<const T extends string>({
   const [opened, { toggle, set, close }] = useDisclosure();
 
   return (
-    <Popover
-      opened={opened}
-      onChange={set}
-      position="bottom-start"
-      shadow="md"
-      trapFocus
-      width={260}
-    >
+    <Popover opened={opened} onChange={set} position="bottom-start" shadow="md" trapFocus>
       <Popover.Target>
         {value !== undefined ? (
           <Button
@@ -48,12 +41,14 @@ export function EmojiPicker<const T extends string>({
           </ActionIcon>
         )}
       </Popover.Target>
-      <Popover.Dropdown>
-        <SimpleGrid cols={6} spacing={4}>
+      <Popover.Dropdown p={8}>
+        <SimpleGrid cols={Math.min(8, emojis.length)} spacing={4}>
           {emojis.map((icon) => (
             <ActionIcon
               variant="subtle"
               key={icon}
+              size={32}
+              fz={22}
               aria-label={"Эмодзи " + icon}
               onClick={() => {
                 close();
