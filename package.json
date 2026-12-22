@@ -25,6 +25,8 @@
     "test:browser": "playwright test -c playwright.browser.config.ts --workers=1",
     "test:unit": "vitest run --project unit",
     "test:mutation": "stryker run",
+    "test:mutation:browser": "node scripts/mutate-playwright.ts browser",
+    "test:mutation:e2e": "node scripts/mutate-playwright.ts e2e",
     "test:integration": "vitest run --project integration"
   },
   "dependencies": {

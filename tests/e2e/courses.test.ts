@@ -1,5 +1,6 @@
 import { connect } from "../../src/modules/postgres/public.server.ts";
-import { test, expect, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { activateMutation, test, expect } from "../helpers/network";
 
 function database() {
   if (!process.env.DATABASE_URL) {
@@ -31,9 +32,9 @@ test.afterEach(async () => {
   }
 });
 
-async function login(page: Page) {
+async function login(page: Page, name = "Анна Иванова") {
   await page.goto("/login");
-  await page.getByRole("button", { name: "Анна Иванова" }).click();
+  await page.getByRole("button", { name }).click();
   await expect(page.getByRole("heading", { name: "Мои курсы" })).toBeVisible();
 }
 
@@ -158,6 +159,28 @@ test("список курсов центрируется в доступной �
   }
 });
 
+test("отзыв прав при сохранении не вызывает конфликт настроек", async ({ page }) => {
+  const id = await fixture("teacher");
+
+  await login(page, "Иван Петров");
+  await page.goto("/courses/" + id + "/settings");
+  const description = page.getByRole("textbox", { name: "Описание курса" });
+
+  await description.fill("Мои правки");
+  const { pool } = database();
+
+  try {
+    await pool.query("delete from memberships where course_id=$1 and role='teacher'", [id]);
+  } finally {
+    await pool.end();
+  }
+
+  await page.getByRole("button", { name: "Сохранить изменения" }).click();
+  await expect(page.getByText("Нет доступа")).toBeVisible();
+  await expect(page.getByText("Загрузить актуальную версию")).toHaveCount(0);
+  await expect(description).toHaveValue("Мои правки");
+});
+
 test("конфликт настроек сохраняет Markdown до явной перезагрузки", async ({ page, browser }) => {
   const id = await fixture("teacher");
   const path = "/courses/" + id + "/settings";
@@ -167,9 +190,8 @@ test("конфликт настроек сохраняет Markdown до явн�
   const other = await browser.newPage({ permissions: ["clipboard-read", "clipboard-write"] });
 
   try {
-    await other.goto("/login");
-    await other.getByRole("button", { name: "Иван Петров" }).click();
-    await expect(other.getByRole("heading", { name: "Мои курсы" })).toBeVisible();
+    await activateMutation(other.context());
+    await login(other, "Иван Петров");
     await other.goto(path);
     const source = other.getByRole("textbox", { name: "Описание курса" });
 
@@ -218,9 +240,8 @@ test("смена статуса и удаление конфликтуют с п
   const other = await browser.newPage();
 
   try {
-    await other.goto("/login");
-    await other.getByRole("button", { name: "Иван Петров" }).click();
-    await expect(other.getByRole("heading", { name: "Мои курсы" })).toBeVisible();
+    await activateMutation(other.context());
+    await login(other, "Иван Петров");
     await other.goto(path);
 
     // Другой преподаватель начинает править описание, пока владелец открывает курс.
@@ -267,9 +288,7 @@ test("смена статуса и удаление конфликтуют с п
 test("студент не видит черновик и разделы управления по прямому URL", async ({ page }) => {
   const id = await fixture();
 
-  await page.goto("/login");
-  await page.getByRole("button", { name: "Иван Петров" }).click();
-  await expect(page.getByRole("heading", { name: "Мои курсы" })).toBeVisible();
+  await login(page, "Иван Петров");
   await page.goto("/courses/" + id);
   await expect(page.getByText("Курс готовится")).toBeVisible();
 
