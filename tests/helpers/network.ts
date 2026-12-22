@@ -1,4 +1,4 @@
-import { test as base, expect, type Route } from "@playwright/test";
+import { test as base, expect, type BrowserContext, type Route } from "@playwright/test";
 
 type HoldRequest = (
   url: string,
@@ -57,6 +57,21 @@ export const test = base.extend<{ holdRequest: HoldRequest }>({
       await Promise.all(active);
     }
   },
+});
+
+// Stryker передаёт номер мутации процессу Node. Приложение читает его в браузере.
+export async function activateMutation(context: BrowserContext) {
+  const id = process.env.__STRYKER_ACTIVE_MUTANT__;
+
+  if (id) {
+    await context.addInitScript((activeMutant) => {
+      Object.assign(globalThis, { __stryker__: { activeMutant } });
+    }, id);
+  }
+}
+
+test.beforeEach(async ({ context }) => {
+  await activateMutation(context);
 });
 
 export { expect };
