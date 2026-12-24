@@ -402,7 +402,6 @@ function CourseActions({
           title="Открыть курс"
           opening
           delayMs={3000}
-          showCountdown
           busy={busy}
           cancel={() => setDialog(undefined)}
           confirm={() => changeStatus("open")}
@@ -413,7 +412,7 @@ function CourseActions({
       {dialog === "delete" && (
         <CourseConfirmation
           title="Удалить курс"
-          delayMs={2000}
+          showCountdown={false}
           disabled={trimmedName.toLowerCase() !== snapshot.name.toLowerCase()}
           busy={busy}
           cancel={() => setDialog(undefined)}

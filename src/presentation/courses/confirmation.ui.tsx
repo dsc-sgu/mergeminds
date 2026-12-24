@@ -16,8 +16,8 @@ type CourseConfirmationProps = {
 export function CourseConfirmation({
   title,
   children,
-  delayMs = 0,
-  showCountdown,
+  delayMs = 2000,
+  showCountdown = true,
   disabled,
   busy,
   cancel,
