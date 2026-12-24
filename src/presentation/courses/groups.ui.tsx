@@ -85,7 +85,7 @@ export function Groups({ id, roster, filter, choose }: Props) {
                             choose(null);
                           }
 
-                          notifySuccess("Подгруппа удалена", "top-right");
+                          notifySuccess("Подгруппа удалена");
                         },
                       },
                     );
@@ -110,7 +110,7 @@ export function Groups({ id, roster, filter, choose }: Props) {
 
           addGroup.mutate(
             { courseId: id },
-            { onSuccess: () => notifySuccess("Подгруппа создана", "top-right") },
+            { onSuccess: () => notifySuccess("Подгруппа создана") },
           );
         }}
       >
@@ -153,7 +153,7 @@ function Rename({
       {
         onSuccess: () => {
           show(false);
-          notifySuccess("Подгруппа переименована", "top-right");
+          notifySuccess("Подгруппа переименована");
         },
         onError: (e) => {
           if (e instanceof ORPCError && e.code === "GROUP_EXISTS") {

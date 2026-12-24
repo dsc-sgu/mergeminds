@@ -69,6 +69,7 @@ test("создание, поиск, разметка и открытие", async
 
   const notice = page.getByRole("status").filter({ hasText: "Курс создан" });
 
+  await expect(page.locator('[data-position="top-right"]').getByText("Курс создан")).toBeVisible();
   await notice.getByRole("button", { name: "Закрыть уведомление" }).click();
   await expect(notice).toHaveCount(0);
 
@@ -491,7 +492,7 @@ test("панель действий и уведомление доступны �
   await row.getByRole("checkbox").check();
 
   await page.getByRole("button", { name: "Добавить подгруппу" }).click();
-  const notice = page.getByText("Подгруппа создана");
+  const notice = page.locator('[data-position="top-right"]').getByText("Подгруппа создана");
 
   await expect(notice).toBeVisible();
   const bounds = await notice.boundingBox();

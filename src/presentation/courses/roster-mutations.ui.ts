@@ -19,16 +19,13 @@ function useRosterCallbacks() {
           // Форму переименования оставляем открытой с ошибкой у поля.
           return;
         case "ROSTER_CHANGED":
-          notifyError(
-            "Состав курса изменился. Проверьте список и повторите действие.",
-            "top-right",
-          );
+          notifyError("Состав курса изменился. Проверьте список и повторите действие.");
           break;
         case "HAS_STUDENTS":
-          notifyError("Сначала переведите или исключите студентов.", "top-right");
+          notifyError("Сначала переведите или исключите студентов.");
           break;
         case "LAST_GROUP":
-          notifyError("Нельзя удалить последнюю подгруппу", "top-right");
+          notifyError("Нельзя удалить последнюю подгруппу");
           break;
         default:
           return reportError(error);
