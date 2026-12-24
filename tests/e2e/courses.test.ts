@@ -189,6 +189,68 @@ test("подгруппы и выбор студентов", async ({ page }) => 
   await expect(row).toHaveCount(0);
 });
 
+async function openRosterInTwoTabs(page: Page, id: string) {
+  const path = "/courses/" + id + "/students";
+
+  await login(page);
+  await page.goto(path);
+  await page.getByRole("button", { name: "Добавить подгруппу" }).click();
+  const deleteSecond = page.getByRole("button", { name: "Удалить Подгруппа 2" });
+
+  await expect(deleteSecond).toBeEnabled();
+  const other = await page.context().newPage();
+
+  await other.goto(path);
+
+  return { other, deleteSecond };
+}
+
+test("конфликт удаления подгруппы обновляет состав после изменений в другой вкладке", async ({
+  page,
+}) => {
+  const id = await fixture();
+  const { other, deleteSecond } = await openRosterInTwoTabs(page, id);
+
+  await other.getByRole("button", { name: /Действия:/ }).click();
+  await other.getByRole("menuitem", { name: "Перевести в «Подгруппа 2»" }).click();
+  await expect(other.getByText("Перевод выполнен")).toBeVisible();
+
+  await deleteSecond.click();
+  await expect(page.getByText("Сначала переведите или исключите студентов.")).toBeVisible();
+  await expect(deleteSecond).toBeDisabled();
+  await expect(page.getByRole("row").filter({ hasText: "ivan@example.test" })).toContainText(
+    "Подгруппа 2",
+  );
+
+  await other.getByRole("button", { name: "Удалить Подгруппа 1" }).click();
+  await expect(other.getByText("Подгруппа удалена")).toBeVisible();
+
+  const deleteFirst = page.getByRole("button", { name: "Удалить Подгруппа 1" });
+
+  await deleteFirst.click();
+  await expect(
+    page.getByText("Состав курса изменился. Проверьте список и повторите действие."),
+  ).toBeVisible();
+  await expect(deleteFirst).toHaveCount(0);
+});
+
+test("нельзя удалить подгруппу, ставшую последней после изменений в другой вкладке", async ({
+  page,
+}) => {
+  const id = await fixture("teacher");
+  const { other, deleteSecond } = await openRosterInTwoTabs(page, id);
+
+  await other.getByRole("button", { name: "Удалить Подгруппа 1" }).click();
+  await expect(other.getByText("Подгруппа удалена")).toBeVisible();
+
+  await deleteSecond.click();
+  await expect(
+    page.getByRole("alert").filter({ hasText: "Нельзя удалить последнюю подгруппу" }),
+  ).toBeVisible();
+  await expect(deleteSecond).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Подгруппа 1", exact: true })).toHaveCount(0);
+});
+
 test("фильтр подгрупп сохраняется в URL и сбрасывает выбор при навигации", async ({ page }) => {
   const id = await fixture();
   const path = "/courses/" + id + "/students";
