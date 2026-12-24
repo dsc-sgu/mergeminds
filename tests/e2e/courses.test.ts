@@ -1,6 +1,6 @@
 import { expectMarkdown, expectSelection } from "../helpers/markdown";
 import { connect } from "../../src/modules/postgres/public.server.ts";
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { activateMutation, test, expect } from "../helpers/network";
 
 function database() {
@@ -101,6 +101,16 @@ test("создание, поиск, разметка и открытие", async
   await expect(page.locator("main").getByText(title)).toBeVisible();
 });
 
+async function expectRemovalCountdown(button: Locator, label: string) {
+  for (const seconds of [2, 1]) {
+    await expect(button).toHaveText(`${label} (${seconds} с.)`);
+    await expect(button).toBeDisabled();
+  }
+
+  await expect(button).toHaveText(label);
+  await expect(button).toBeEnabled();
+}
+
 test("подгруппы и выбор студентов", async ({ page }) => {
   await login(page);
   const id = await fixture();
@@ -149,23 +159,23 @@ test("подгруппы и выбор студентов", async ({ page }) => 
   await expect(page.getByRole("button", { name: "Удалить Практика" })).toBeDisabled();
   await expect(row).toBeVisible();
 
-  await page.getByRole("checkbox", { name: "Выбрать всех в списке" }).check();
   const exclude = page.getByRole("button", { name: "Исключить из курса", exact: true });
   const dialog = page.getByRole("dialog");
   const confirm = dialog.getByRole("button", { name: "Исключить из курса" });
 
+  await row.getByRole("button", { name: /Действия:/ }).click();
+  await page.getByRole("menuitem", { name: "Исключить из курса" }).click();
+  await expectRemovalCountdown(confirm, "Исключить из курса");
+  await dialog.getByRole("button", { name: "Отмена" }).click();
+
+  await page.getByRole("checkbox", { name: "Выбрать всех в списке" }).check();
   await exclude.click();
   await expect(dialog).toContainText("ivan@example.test");
   await expect(confirm).toHaveText("Исключить из курса (1 с.)");
   await dialog.getByRole("button", { name: "Отмена" }).click();
 
   await exclude.click();
-  for (const seconds of [2, 1]) {
-    await expect(confirm).toHaveText(`Исключить из курса (${seconds} с.)`);
-    await expect(confirm).toBeDisabled();
-  }
-
-  await expect(confirm).toHaveText("Исключить из курса");
+  await expectRemovalCountdown(confirm, "Исключить из курса");
   await confirm.click();
   await expect(row).toHaveCount(0);
 });
@@ -407,7 +417,10 @@ test("удаление преподавателя и курса с повтор�
   await expect(dialog).toContainText("ivan@example.test");
   await expect(dialog.getByRole("button", { name: "Отмена" })).toBeFocused();
 
-  await dialog.getByRole("button", { name: "Удалить преподавателя" }).click();
+  const removeTeacher = dialog.getByRole("button", { name: "Удалить преподавателя" });
+
+  await expectRemovalCountdown(removeTeacher, "Удалить преподавателя");
+  await removeTeacher.click();
   await expect(page.getByText("ivan@example.test")).toHaveCount(0);
   await page.getByRole("tab", { name: "Настройки" }).click();
   const open = page.locator("main").getByRole("button", { name: "Удалить курс" });

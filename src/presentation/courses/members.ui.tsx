@@ -125,7 +125,7 @@ function StudentTable({ id, roster }: { id: bigint; roster: CourseRoster }) {
   const [filter, setFilter] = useState<bigint | null>(null);
   const [selection, setSelection] = useState<Students>([]);
   const [target, setTarget] = useState<string | null>(null);
-  const [removal, ask] = useState<{ students: Students; bulk: boolean }>();
+  const [studentsToRemove, setStudentsToRemove] = useState<Students>();
 
   const { moveStudents, removeStudents } = useStudentMutations();
   const busy = moveStudents.isPending || removeStudents.isPending;
@@ -148,7 +148,7 @@ function StudentTable({ id, roster }: { id: bigint; roster: CourseRoster }) {
   function clear() {
     setSelection([]);
     setTarget(null);
-    ask(undefined);
+    setStudentsToRemove(undefined);
   }
 
   function toggle(student: Students[number]) {
@@ -263,7 +263,7 @@ function StudentTable({ id, roster }: { id: bigint; roster: CourseRoster }) {
                         <Menu.Item
                           color="red"
                           disabled={busy}
-                          onClick={() => ask({ students: [student], bulk: false })}
+                          onClick={() => setStudentsToRemove([student])}
                         >
                           Исключить из курса
                         </Menu.Item>
@@ -306,7 +306,7 @@ function StudentTable({ id, roster }: { id: bigint; roster: CourseRoster }) {
                 variant="light"
                 color="red"
                 disabled={busy}
-                onClick={() => ask({ students: selection, bulk: true })}
+                onClick={() => setStudentsToRemove(selection)}
               >
                 Исключить из курса
               </Button>
@@ -317,17 +317,15 @@ function StudentTable({ id, roster }: { id: bigint; roster: CourseRoster }) {
           </Group>
         </Paper>
       )}
-      {removal && (
+      {studentsToRemove && (
         <CourseConfirmation
           title="Исключить из курса"
-          delayMs={removal.bulk ? 2000 : 0}
-          showCountdown
           busy={busy}
-          cancel={() => ask(undefined)}
-          confirm={() => remove(removal.students)}
+          cancel={() => setStudentsToRemove(undefined)}
+          confirm={() => remove(studentsToRemove)}
         >
           <Stack mah="40dvh" style={{ overflow: "auto" }}>
-            {removal.students.map((s) => (
+            {studentsToRemove.map((s) => (
               <Person person={s} key={s.id} />
             ))}
           </Stack>
