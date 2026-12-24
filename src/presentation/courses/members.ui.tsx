@@ -108,7 +108,7 @@ function Teachers({ course, teachers }: { course: StaffCourse; teachers: Teacher
               { courseId: course.id, membershipId: remove.id },
               {
                 onSettled: () => set(undefined),
-                onSuccess: () => notifySuccess("Преподаватель удалён", "top-right"),
+                onSuccess: () => notifySuccess("Преподаватель удалён"),
               },
             );
           }}
@@ -168,7 +168,7 @@ function StudentTable({ id, roster }: { id: bigint; roster: CourseRoster }) {
 
     moveStudents.mutate(
       { courseId: id, students: items, targetGroupId: to },
-      { onSettled: clear, onSuccess: () => notifySuccess("Перевод выполнен", "top-right") },
+      { onSettled: clear, onSuccess: () => notifySuccess("Перевод выполнен") },
     );
   }
 
@@ -181,7 +181,7 @@ function StudentTable({ id, roster }: { id: bigint; roster: CourseRoster }) {
 
     removeStudents.mutate(
       { courseId: id, students: items },
-      { onSettled: clear, onSuccess: () => notifySuccess("Участие прекращено", "top-right") },
+      { onSettled: clear, onSuccess: () => notifySuccess("Участие прекращено") },
     );
   }
 

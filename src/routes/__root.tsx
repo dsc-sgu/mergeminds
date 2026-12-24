@@ -35,7 +35,7 @@ function Shell({ children }: { children: React.ReactNode }) {
       </head>
       <body>
         <MantineProvider defaultColorScheme="auto">
-          <Notifications autoClose={4000} />
+          <Notifications position="top-right" autoClose={4000} />
           {children}
         </MantineProvider>
         <Scripts />
