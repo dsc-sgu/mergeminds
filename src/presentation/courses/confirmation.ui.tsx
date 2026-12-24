@@ -1,11 +1,11 @@
-import { useState, type ReactNode } from "react";
-import { useTimeout } from "@mantine/hooks";
+import type { ReactNode } from "react";
+import { useCountdown } from "@mantine/hooks";
 import { Alert, Button, Group, Modal } from "@mantine/core";
 
 type CourseConfirmationProps = {
   title: string;
   children: ReactNode;
-  delay?: boolean;
+  delayMs?: number;
   disabled?: boolean;
   busy: boolean;
   cancel: () => void;
@@ -15,16 +15,14 @@ type CourseConfirmationProps = {
 export function CourseConfirmation({
   title,
   children,
-  delay = false,
+  delayMs = 0,
   disabled,
   busy,
   cancel,
   confirm,
   opening,
 }: CourseConfirmationProps) {
-  const [ready, setReady] = useState(!delay);
-
-  useTimeout(() => setReady(true), 2000, { autoInvoke: delay });
+  const { count, formatted } = useCountdown({ countStart: delayMs, autoStart: true });
 
   return (
     <Modal
@@ -50,11 +48,12 @@ export function CourseConfirmation({
         </Button>
         <Button
           color={opening ? "blue" : "red"}
-          disabled={!ready || disabled}
+          disabled={count > 0 || disabled}
           loading={busy}
           onClick={confirm}
         >
           {title}
+          {opening && count > 0 && ` (${formatted.seconds} с.)`}
         </Button>
       </Group>
     </Modal>

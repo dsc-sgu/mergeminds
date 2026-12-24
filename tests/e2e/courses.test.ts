@@ -80,8 +80,21 @@ test("создание, поиск, разметка и открытие", async
   await expect(modal.getByRole("button", { name: "Отмена" })).toBeFocused();
   const open = modal.getByRole("button", { name: "Открыть курс" });
 
+  await expect(open).toHaveText("Открыть курс (3 с.)");
   await expect(open).toBeDisabled();
+  await expect(open).toHaveText("Открыть курс (2 с.)");
+  await modal.getByRole("button", { name: "Отмена" }).click();
+  await button("Открыть курс").click();
+
+  for (const seconds of [3, 2, 1]) {
+    await expect(open).toHaveText(`Открыть курс (${seconds} с.)`);
+    await expect(open).toBeDisabled();
+  }
+
+  await expect(open).toHaveText("Открыть курс");
+  await expect(open).toBeEnabled();
   await open.click();
+
   await expect(button("Вернуть в подготовку")).toBeEnabled();
   await page.goto("/");
   await page.getByPlaceholder("Поиск по названию").fill(title);
@@ -393,11 +406,13 @@ test("удаление преподавателя и курса с повтор�
   const field = dialog.getByRole("textbox");
   const confirm = dialog.getByRole("button", { name: "Удалить курс" });
 
+  await expect(field).toBeFocused();
   await field.fill(name);
   await expect(confirm).toBeDisabled();
   await dialog.getByRole("button", { name: "Отмена" }).click();
 
   await open.click();
+  await expect(field).toBeFocused();
   await expect(field).toHaveValue("");
   await field.fill(name.toUpperCase());
   await expect(confirm).toBeDisabled();

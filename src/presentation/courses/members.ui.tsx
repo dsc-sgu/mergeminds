@@ -320,7 +320,7 @@ function StudentTable({ id, roster }: { id: bigint; roster: CourseRoster }) {
       {removal && (
         <CourseConfirmation
           title="Исключить из курса"
-          delay={removal.bulk}
+          delayMs={removal.bulk ? 2000 : 0}
           busy={busy}
           cancel={() => ask(undefined)}
           confirm={() => remove(removal.students)}
