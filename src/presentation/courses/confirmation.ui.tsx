@@ -6,6 +6,7 @@ type CourseConfirmationProps = {
   title: string;
   children: ReactNode;
   delayMs?: number;
+  showCountdown?: boolean;
   disabled?: boolean;
   busy: boolean;
   cancel: () => void;
@@ -16,6 +17,7 @@ export function CourseConfirmation({
   title,
   children,
   delayMs = 0,
+  showCountdown,
   disabled,
   busy,
   cancel,
@@ -53,7 +55,7 @@ export function CourseConfirmation({
           onClick={confirm}
         >
           {title}
-          {opening && count > 0 && ` (${formatted.seconds} с.)`}
+          {showCountdown && count > 0 && ` (${formatted.seconds} с.)`}
         </Button>
       </Group>
     </Modal>

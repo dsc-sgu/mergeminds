@@ -150,12 +150,23 @@ test("подгруппы и выбор студентов", async ({ page }) => 
   await expect(row).toBeVisible();
 
   await page.getByRole("checkbox", { name: "Выбрать всех в списке" }).check();
-  await page.getByRole("button", { name: "Исключить из курса" }).click();
+  const exclude = page.getByRole("button", { name: "Исключить из курса", exact: true });
   const dialog = page.getByRole("dialog");
+  const confirm = dialog.getByRole("button", { name: "Исключить из курса" });
 
+  await exclude.click();
   await expect(dialog).toContainText("ivan@example.test");
-  await expect(dialog.getByRole("button", { name: "Исключить из курса" })).toBeDisabled();
-  await dialog.getByRole("button", { name: "Исключить из курса" }).click();
+  await expect(confirm).toHaveText("Исключить из курса (1 с.)");
+  await dialog.getByRole("button", { name: "Отмена" }).click();
+
+  await exclude.click();
+  for (const seconds of [2, 1]) {
+    await expect(confirm).toHaveText(`Исключить из курса (${seconds} с.)`);
+    await expect(confirm).toBeDisabled();
+  }
+
+  await expect(confirm).toHaveText("Исключить из курса");
+  await confirm.click();
   await expect(row).toHaveCount(0);
 });
 async function fixture(role = "student") {

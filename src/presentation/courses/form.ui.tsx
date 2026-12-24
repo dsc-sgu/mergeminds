@@ -402,6 +402,7 @@ function CourseActions({
           title="Открыть курс"
           opening
           delayMs={3000}
+          showCountdown
           busy={busy}
           cancel={() => setDialog(undefined)}
           confirm={() => changeStatus("open")}
