@@ -199,6 +199,7 @@ test("фильтр подгрупп сохраняется в URL и сбрас�
   const all = page.getByRole("button", { name: "Все подгруппы" });
   const checkbox = page.getByRole("checkbox", { name: /Выбрать:/ });
 
+  await expect(all).toHaveAttribute("aria-pressed", "true");
   await first.click();
   await expect(page).toHaveURL(/students\?groupId=\d+$/);
   await page.reload();
@@ -247,7 +248,9 @@ test("массовый перевод исключает все исходные
     await page.getByRole("row").filter({ hasText: "ivan@example.test" }).click();
     const target = page.getByPlaceholder("Подгруппа");
 
+    await expect(target).toBeEnabled();
     await target.click();
+    await expect(page.getByRole("option")).toHaveText(["Практика", "Подгруппа 3"]);
     await page.getByRole("option", { name: "Практика" }).click();
     await expect(page.getByRole("button", { name: "Перевести", exact: true })).toBeEnabled();
 
@@ -255,8 +258,7 @@ test("массовый перевод исключает все исходные
     await expect(target).toHaveValue("");
     await expect(page.getByRole("button", { name: "Перевести", exact: true })).toBeDisabled();
     await target.click();
-    await expect(page.getByRole("option")).toHaveCount(1);
-    await expect(page.getByRole("option")).not.toHaveText(/Практика|Подгруппа 1$/);
+    await expect(page.getByRole("option")).toHaveText(["Подгруппа 3"]);
   } finally {
     await pool.query("delete from memberships where course_id=$1", [id]);
     await pool.query("delete from users where email=$1", [email]);
