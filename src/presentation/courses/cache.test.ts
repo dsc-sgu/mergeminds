@@ -1,6 +1,12 @@
 import { QueryClient } from "@tanstack/react-query";
 import { expect, it } from "vitest";
-import { invalidateCourse, invalidateCourseList, removeCourse } from "./cache.ui.ts";
+import {
+  invalidateAfterStudentRemoval,
+  invalidateRoster,
+  invalidateCourse,
+  invalidateCourseList,
+  removeCourse,
+} from "./cache.ui.ts";
 import { details, rosterKey, rpc } from "./client.ui.ts";
 
 const list = rpc.list.queryOptions().queryKey;
@@ -39,6 +45,29 @@ it("после изменения устаревают только список
   expect(cache.getQueryState(list)?.isInvalidated).toBe(true);
   expect(cache.getQueryState(course)?.isInvalidated).toBe(true);
   for (const key of [roster, ...untouched]) {
+    expect(cache.getQueryState(key)?.isInvalidated).toBe(false);
+  }
+});
+
+it("изменение состава затрагивает только состав текущего курса", async () => {
+  const cache = populatedCache();
+
+  await invalidateRoster(cache, 1n);
+
+  expect(cache.getQueryState(roster)?.isInvalidated).toBe(true);
+  for (const key of [list, course, ...untouched]) {
+    expect(cache.getQueryState(key)?.isInvalidated).toBe(false);
+  }
+});
+
+it("после исключения студентов устаревают состав и данные курса, но не список курсов", async () => {
+  const cache = populatedCache();
+
+  await invalidateAfterStudentRemoval(cache, 1n);
+
+  expect(cache.getQueryState(roster)?.isInvalidated).toBe(true);
+  expect(cache.getQueryState(course)?.isInvalidated).toBe(true);
+  for (const key of [list, ...untouched]) {
     expect(cache.getQueryState(key)?.isInvalidated).toBe(false);
   }
 });

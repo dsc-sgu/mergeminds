@@ -1,67 +1,88 @@
 import { ORPCError } from "@orpc/client";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { details, rosterKey, rpc } from "./client.ui.ts";
+import { type QueryClient, useMutation, useQueryClient } from "@tanstack/react-query";
+import { invalidateAfterStudentRemoval, invalidateRoster } from "./cache.ui.ts";
+import { rpc } from "./client.ui.ts";
 import { reportError } from "./mutations.ui.ts";
 import { notifyError } from "./notices.ui.ts";
 
-function useRosterCallbacks() {
-  const cache = useQueryClient();
+function handleRosterError(cache: QueryClient, courseId: bigint, error: unknown) {
+  if (error instanceof ORPCError && error.code === "ROSTER_CHANGED") {
+    notifyError("Состав курса изменился. Проверьте список и повторите действие.");
 
-  function refresh(courseId: bigint) {
-    return cache.invalidateQueries({ queryKey: rosterKey(courseId), exact: true });
+    return invalidateRoster(cache, courseId);
   }
 
-  return {
-    onSuccess: (_: unknown, { courseId }: { courseId: bigint }) => refresh(courseId),
-    onError: (error: unknown, { courseId }: { courseId: bigint }) => {
-      switch (error instanceof ORPCError && error.code) {
-        case "GROUP_EXISTS":
-          // Форму переименования оставляем открытой с ошибкой у поля.
-          return;
-        case "ROSTER_CHANGED":
-          notifyError("Состав курса изменился. Проверьте список и повторите действие.");
-          break;
-        case "HAS_STUDENTS":
-          notifyError("Сначала переведите или исключите студентов.");
-          break;
-        case "LAST_GROUP":
-          notifyError("Нельзя удалить последнюю подгруппу");
-          break;
-        default:
-          return reportError(error);
-      }
-
-      return refresh(courseId);
-    },
-  };
+  reportError(error);
 }
 
 export function useGroupMutations() {
-  const callbacks = useRosterCallbacks();
-  const addGroup = useMutation({ ...rpc.addGroup.mutationOptions(), ...callbacks });
-  const renameGroup = useMutation({ ...rpc.renameGroup.mutationOptions(), ...callbacks });
-  const deleteGroup = useMutation({ ...rpc.deleteGroup.mutationOptions(), ...callbacks });
+  const cache = useQueryClient();
+
+  const addGroup = useMutation({
+    ...rpc.addGroup.mutationOptions(),
+    onSuccess: (_, { courseId }) => invalidateRoster(cache, courseId),
+    onError: reportError,
+  });
+
+  const renameGroup = useMutation({
+    ...rpc.renameGroup.mutationOptions(),
+    onSuccess: (_, { courseId }) => invalidateRoster(cache, courseId),
+    onError: (error, { courseId }) => {
+      if (error instanceof ORPCError && error.code === "GROUP_EXISTS") {
+        // Форма показывает ошибку у поля названия.
+        return;
+      }
+
+      return handleRosterError(cache, courseId, error);
+    },
+  });
+
+  const deleteGroup = useMutation({
+    ...rpc.deleteGroup.mutationOptions(),
+    onSuccess: (_, { courseId }) => invalidateRoster(cache, courseId),
+    onError: (error, { courseId }) => {
+      if (error instanceof ORPCError && error.code === "HAS_STUDENTS") {
+        notifyError("Сначала переведите или исключите студентов.");
+
+        return invalidateRoster(cache, courseId);
+      }
+
+      if (error instanceof ORPCError && error.code === "LAST_GROUP") {
+        notifyError("Нельзя удалить последнюю подгруппу");
+
+        return invalidateRoster(cache, courseId);
+      }
+
+      return handleRosterError(cache, courseId, error);
+    },
+  });
 
   return { addGroup, renameGroup, deleteGroup };
 }
 
 export function useRemoveTeacher() {
-  return useMutation({ ...rpc.removeTeacher.mutationOptions(), ...useRosterCallbacks() });
+  const cache = useQueryClient();
+
+  return useMutation({
+    ...rpc.removeTeacher.mutationOptions(),
+    onSuccess: (_, { courseId }) => invalidateRoster(cache, courseId),
+    onError: (error, { courseId }) => handleRosterError(cache, courseId, error),
+  });
 }
 
 export function useStudentMutations() {
-  const callbacks = useRosterCallbacks();
   const cache = useQueryClient();
-  const moveStudents = useMutation({ ...rpc.moveStudents.mutationOptions(), ...callbacks });
+
+  const moveStudents = useMutation({
+    ...rpc.moveStudents.mutationOptions(),
+    onSuccess: (_, { courseId }) => invalidateRoster(cache, courseId),
+    onError: (error, { courseId }) => handleRosterError(cache, courseId, error),
+  });
+
   const removeStudents = useMutation({
     ...rpc.removeStudents.mutationOptions(),
-    ...callbacks,
-    onSuccess: async (result, input) => {
-      await Promise.all([
-        callbacks.onSuccess(result, input),
-        cache.invalidateQueries({ queryKey: details(input.courseId).queryKey, exact: true }),
-      ]);
-    },
+    onSuccess: (_, { courseId }) => invalidateAfterStudentRemoval(cache, courseId),
+    onError: (error, { courseId }) => handleRosterError(cache, courseId, error),
   });
 
   return { moveStudents, removeStudents };
