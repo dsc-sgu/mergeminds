@@ -8,7 +8,7 @@ type CourseConfirmationProps = {
   delayMs?: number;
   showCountdown?: boolean;
   disabled?: boolean;
-  busy: boolean;
+  isPending: boolean;
   cancel: () => void;
   confirm: () => void;
   opening?: boolean;
@@ -19,7 +19,7 @@ export function CourseConfirmation({
   delayMs = 2000,
   showCountdown = true,
   disabled,
-  busy,
+  isPending,
   cancel,
   confirm,
   opening,
@@ -30,7 +30,7 @@ export function CourseConfirmation({
     <Modal
       opened
       onClose={() => {
-        if (!busy) {
+        if (!isPending) {
           cancel();
         }
       }}
@@ -45,13 +45,13 @@ export function CourseConfirmation({
         </Alert>
       )}
       <Group mt="lg" justify="end">
-        <Button data-autofocus variant="default" disabled={busy} onClick={cancel}>
+        <Button data-autofocus variant="default" disabled={isPending} onClick={cancel}>
           Отмена
         </Button>
         <Button
           color={opening ? "blue" : "red"}
           disabled={count > 0 || disabled}
-          loading={busy}
+          loading={isPending}
           onClick={confirm}
         >
           {title}

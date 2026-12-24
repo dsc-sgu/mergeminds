@@ -3,6 +3,7 @@ import { useSuspenseQuery } from "@tanstack/react-query";
 import { ORPCError } from "@orpc/client";
 import { Alert, Group, Stack, Tabs, Title, Text } from "@mantine/core";
 import { BookOpenIcon, ChalkboardTeacherIcon, GearSixIcon, UsersIcon } from "@phosphor-icons/react";
+import { z } from "zod";
 import { id } from "../domain/id.shared.ts";
 import {
   details,
@@ -17,6 +18,12 @@ import { Members } from "../presentation/courses/members.ui.tsx";
 import "../presentation/courses/courses.css";
 
 export const Route = createFileRoute("/_authenticated/courses/$courseId/{-$section}")({
+  validateSearch: z.object({
+    groupId: z
+      .union([z.int().positive(), z.string().regex(/^[1-9]\d{0,18}$/)])
+      .optional()
+      .catch(undefined),
+  }),
   loader: async ({ params: { courseId, section }, context: { queryClient } }) => {
     if (
       !/^[1-9]\d{0,18}$/.test(courseId) ||
@@ -58,9 +65,24 @@ export const Route = createFileRoute("/_authenticated/courses/$courseId/{-$secti
 function Page() {
   const { courseId, section } = Route.useParams();
   const navigate = Route.useNavigate();
+  const { groupId } = Route.useSearch();
+
   const { data: course } = useSuspenseQuery(details(BigInt(courseId)));
   const base = courseBreadcrumb(course).href;
   const icons = [UsersIcon, ChalkboardTeacherIcon, GearSixIcon];
+
+  function selectGroup(value: bigint | null) {
+    if (value === null) {
+      void navigate({ search: {}, resetScroll: false });
+
+      return;
+    }
+
+    // Числа в query-параметрах TanStack Router читает как JSON. Сохраняем точность больших ID.
+    const groupId = value > BigInt(Number.MAX_SAFE_INTEGER) ? String(value) : Number(value);
+
+    void navigate({ search: { groupId }, resetScroll: false });
+  }
 
   return (
     <Stack className="course-page" gap="lg" key={courseId}>
@@ -104,7 +126,12 @@ function Page() {
       {!section && "description" in course && <Markdown source={course.description} />}
       {course.role !== "student" && section === "settings" && <CourseForm course={course} />}
       {course.role !== "student" && (section === "students" || section === "teachers") && (
-        <Members course={course} section={section} />
+        <Members
+          course={course}
+          section={section}
+          groupId={groupId === undefined ? null : BigInt(groupId)}
+          onGroupSelect={selectGroup}
+        />
       )}
     </Stack>
   );

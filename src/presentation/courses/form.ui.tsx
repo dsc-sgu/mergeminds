@@ -69,7 +69,7 @@ export function CourseForm({ course }: { course?: StaffCourse }) {
   });
   const create = useCreateCourse();
 
-  const busy =
+  const isPending =
     create.isPending || saveSettings.isPending || setStatus.isPending || deleteCourse.isPending;
 
   useBlocker({
@@ -129,7 +129,7 @@ export function CourseForm({ course }: { course?: StaffCourse }) {
   }
 
   function handleSubmit(input: Settings) {
-    if (busy) {
+    if (isPending) {
       return;
     }
 
@@ -192,7 +192,7 @@ export function CourseForm({ course }: { course?: StaffCourse }) {
         </Alert>
       )}
       <form
-        inert={busy}
+        inert={isPending}
         noValidate
         onSubmit={(event) => {
           setHasAttemptedSubmit(true);
@@ -242,7 +242,7 @@ export function CourseForm({ course }: { course?: StaffCourse }) {
             error={getFieldError("description", 4000)}
           />
           <Group>
-            <Button type="submit" loading={busy}>
+            <Button type="submit" loading={isPending}>
               {course ? "Сохранить изменения" : "Создать курс"}
             </Button>
             <Button
@@ -266,7 +266,7 @@ export function CourseForm({ course }: { course?: StaffCourse }) {
           course={course}
           snapshot={base}
           dirty={dirty}
-          busy={busy}
+          isPending={isPending}
           setStatus={setStatus}
           deleteCourse={deleteCourse}
           dialog={dialog}
@@ -283,7 +283,7 @@ function CourseActions({
   course,
   snapshot,
   dirty,
-  busy,
+  isPending,
   setStatus,
   deleteCourse,
   dialog,
@@ -294,7 +294,7 @@ function CourseActions({
   course: StaffCourse;
   snapshot: CourseSettingsSnapshot;
   dirty: boolean;
-  busy: boolean;
+  isPending: boolean;
   setStatus: ReturnType<typeof useSetStatus>;
   deleteCourse: ReturnType<typeof useDeleteCourse>;
   dialog: "open" | "delete" | undefined;
@@ -306,7 +306,7 @@ function CourseActions({
   const trimmedName = confirmationName.trim();
 
   function changeStatus(status: "draft" | "open") {
-    if (busy) {
+    if (isPending) {
       return;
     }
 
@@ -329,7 +329,7 @@ function CourseActions({
   }
 
   function remove() {
-    if (busy) {
+    if (isPending) {
       return;
     }
 
@@ -356,7 +356,7 @@ function CourseActions({
         <Title order={3}>Состояние курса</Title>
         {snapshot.status === "draft" ? (
           <>
-            <Button disabled={dirty || busy} onClick={() => setDialog("open")}>
+            <Button disabled={dirty || isPending} onClick={() => setDialog("open")}>
               Открыть курс
             </Button>
             {dirty && (
@@ -367,8 +367,8 @@ function CourseActions({
           <>
             <Button
               variant="default"
-              disabled={course.hasStudents || busy}
-              loading={busy}
+              disabled={course.hasStudents || isPending}
+              loading={isPending}
               onClick={() => changeStatus("draft")}
             >
               Вернуть в подготовку
@@ -386,7 +386,7 @@ function CourseActions({
             <Title order={3}>Удаление курса</Title>
             <Button
               color="red"
-              disabled={busy}
+              disabled={isPending}
               onClick={() => {
                 setConfirmationName("");
                 setDialog("delete");
@@ -402,7 +402,7 @@ function CourseActions({
           title="Открыть курс"
           opening
           delayMs={3000}
-          busy={busy}
+          isPending={isPending}
           cancel={() => setDialog(undefined)}
           confirm={() => changeStatus("open")}
         >
@@ -414,7 +414,7 @@ function CourseActions({
           title="Удалить курс"
           showCountdown={false}
           disabled={trimmedName.toLowerCase() !== snapshot.name.toLowerCase()}
-          busy={busy}
+          isPending={isPending}
           cancel={() => setDialog(undefined)}
           confirm={remove}
         >
