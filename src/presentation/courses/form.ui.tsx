@@ -400,7 +400,7 @@ function CourseActions({
         <CourseConfirmation
           title="Открыть курс"
           opening
-          delay
+          delayMs={3000}
           busy={busy}
           cancel={() => setDialog(undefined)}
           confirm={() => changeStatus("open")}
@@ -411,7 +411,7 @@ function CourseActions({
       {dialog === "delete" && (
         <CourseConfirmation
           title="Удалить курс"
-          delay
+          delayMs={2000}
           disabled={confirmationName.toLowerCase() !== snapshot.name.toLowerCase()}
           busy={busy}
           cancel={() => setDialog(undefined)}
@@ -421,6 +421,7 @@ function CourseActions({
           <strong>{snapshot.name}</strong>.
           <TextInput
             mt="md"
+            data-autofocus
             label="Название курса для подтверждения"
             value={confirmationName}
             onChange={(e) => setConfirmationName(e.currentTarget.value)}
