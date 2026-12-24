@@ -1,6 +1,6 @@
 {
   "type": "diff",
-  "version": "9",
+  "version": "10",
   "dialect": "postgres",
   "id": "ac29c65a-b0c7-4b5c-88ab-07bdd3a5bc56",
   "prevIds": ["dffb0dc3-8b3b-48f4-acf6-7d60b5142981"],
@@ -832,7 +832,6 @@
         "where": null,
         "with": "",
         "method": "btree",
-        "concurrently": false,
         "entityType": "indexes"
       }
     },
@@ -856,7 +855,6 @@
         "where": "\"role\" = 'owner'",
         "with": "",
         "method": "btree",
-        "concurrently": false,
         "entityType": "indexes"
       }
     },
