@@ -303,6 +303,7 @@ function CourseActions({
   onConflict: () => void;
 }) {
   const [confirmationName, setConfirmationName] = useState("");
+  const trimmedName = confirmationName.trim();
 
   function changeStatus(status: "draft" | "open") {
     if (busy) {
@@ -333,7 +334,7 @@ function CourseActions({
     }
 
     deleteCourse.mutate(
-      { courseId: course.id, name: confirmationName, expectedVersion: snapshot.version },
+      { courseId: course.id, name: trimmedName, expectedVersion: snapshot.version },
       {
         onError: (error) => {
           setDialog(undefined);
@@ -412,7 +413,7 @@ function CourseActions({
         <CourseConfirmation
           title="Удалить курс"
           delayMs={2000}
-          disabled={confirmationName.toLowerCase() !== snapshot.name.toLowerCase()}
+          disabled={trimmedName.toLowerCase() !== snapshot.name.toLowerCase()}
           busy={busy}
           cancel={() => setDialog(undefined)}
           confirm={remove}

@@ -418,9 +418,14 @@ test("удаление преподавателя и курса с повтор�
   await expect(confirm).toBeDisabled();
 
   await expect(confirm).toBeEnabled();
-  await field.fill(name + " ");
+  await field.fill(name.replace(" ", "  "));
   await expect(confirm).toBeDisabled();
-  await field.fill(name.toUpperCase());
+
+  const paddedName = `  ${name.toUpperCase()}  `;
+
+  await field.fill(paddedName);
+  await expect(field).toHaveValue(paddedName);
+  await expect(confirm).toBeEnabled();
   await confirm.click();
   await expect(page).toHaveURL("/");
 
