@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { useDisclosure } from "@mantine/hooks";
+import { schemaResolver, useForm } from "@mantine/form";
 import { ORPCError } from "@orpc/client";
 import { ActionIcon, Button, Group, Popover, TextInput, Tooltip } from "@mantine/core";
 import { PencilIcon, PlusIcon, TrashIcon } from "@phosphor-icons/react";
-import { groupName } from "../../domain/courses/course.shared.ts";
+import { renameGroupInput } from "./schemas.shared.ts";
 import type { CourseOutputs } from "./client.ui.ts";
 import { useGroupMutations } from "./roster-mutations.ui.ts";
 import { notifySuccess } from "./notices.ui.ts";
@@ -13,23 +14,23 @@ type RenameMutation = ReturnType<typeof useGroupMutations>["renameGroup"];
 type Props = {
   id: bigint;
   roster: CourseRoster;
-  filter: bigint | null;
-  choose: (value: bigint | null) => void;
+  activeGroupId: bigint | null;
+  onGroupSelect: (value: bigint | null) => void;
 };
-export function Groups({ id, roster, filter, choose }: Props) {
+export function Groups({ id, roster, activeGroupId, onGroupSelect }: Props) {
   const { addGroup, renameGroup, deleteGroup } = useGroupMutations();
-  const busy = addGroup.isPending || renameGroup.isPending || deleteGroup.isPending;
+  const isPending = addGroup.isPending || renameGroup.isPending || deleteGroup.isPending;
 
   return (
     <Group gap="xs">
-      <Group gap={0} className="course-group" data-active={!filter}>
+      <Group gap={0} className="course-group" data-active={!activeGroupId}>
         <Button
           variant="transparent"
           color="gray"
           size="compact-sm"
           h={34}
-          aria-pressed={!filter}
-          onClick={() => choose(null)}
+          aria-pressed={!activeGroupId}
+          onClick={() => onGroupSelect(null)}
         >
           Все подгруппы
         </Button>
@@ -51,29 +52,29 @@ export function Groups({ id, roster, filter, choose }: Props) {
             gap={0}
             key={group.id}
             className="course-group"
-            data-active={filter === group.id}
+            data-active={activeGroupId === group.id}
           >
             <Button
               variant="transparent"
               color="gray"
               size="compact-sm"
               h={34}
-              aria-pressed={filter === group.id}
-              onClick={() => choose(group.id)}
+              aria-pressed={activeGroupId === group.id}
+              onClick={() => onGroupSelect(group.id)}
             >
               {group.name}
             </Button>
-            <Rename id={id} group={group} busy={busy} renameGroup={renameGroup} />
+            <Rename id={id} group={group} isPending={isPending} renameGroup={renameGroup} />
             <Tooltip label={reason || "Удалить подгруппу"}>
               <span style={{ display: "flex" }}>
                 <ActionIcon
                   color="gray"
                   variant="subtle"
                   aria-label={"Удалить " + group.name}
-                  disabled={!!reason || busy}
+                  disabled={!!reason || isPending}
                   style={{ pointerEvents: reason ? "none" : undefined }}
                   onClick={() => {
-                    if (busy) {
+                    if (isPending) {
                       return;
                     }
 
@@ -81,8 +82,8 @@ export function Groups({ id, roster, filter, choose }: Props) {
                       { courseId: id, groupId: group.id },
                       {
                         onSuccess: () => {
-                          if (filter === group.id) {
-                            choose(null);
+                          if (activeGroupId === group.id) {
+                            onGroupSelect(null);
                           }
 
                           notifySuccess("Подгруппа удалена");
@@ -101,10 +102,10 @@ export function Groups({ id, roster, filter, choose }: Props) {
       <Button
         variant="default"
         leftSection={<PlusIcon size={16} />}
-        disabled={busy}
+        disabled={isPending}
         loading={addGroup.isPending}
         onClick={() => {
-          if (busy) {
+          if (isPending) {
             return;
           }
 
@@ -120,85 +121,81 @@ export function Groups({ id, roster, filter, choose }: Props) {
   );
 }
 
+const renameFields = renameGroupInput.pick({ name: true });
+
 function Rename({
   id,
   group,
-  busy,
+  isPending,
   renameGroup,
 }: {
   id: bigint;
   group: GroupData;
-  busy: boolean;
+  isPending: boolean;
   renameGroup: RenameMutation;
 }) {
-  const [opened, show] = useState(false);
-  const [name, set] = useState(group.name);
-  const [error, fail] = useState<string>();
+  const form = useForm({
+    mode: "uncontrolled",
+    initialValues: { name: group.name },
+    validate: schemaResolver(renameFields, { sync: true }),
+    transformValues: (values) => renameFields.parse(values),
+  });
+  const [opened, { toggle, close, set: setOpened }] = useDisclosure(false, {
+    onOpen: () => {
+      form.setInitialValues({ name: group.name });
+      form.reset();
+    },
+  });
 
-  function save() {
-    if (busy) {
-      return;
-    }
-
-    const parsed = groupName.safeParse(name);
-
-    if (!parsed.success) {
-      fail(parsed.error.issues[0].message);
-
+  const save = form.onSubmit(({ name }) => {
+    if (isPending) {
       return;
     }
 
     renameGroup.mutate(
-      { courseId: id, groupId: group.id, name: parsed.data },
+      { courseId: id, groupId: group.id, name },
       {
         onSuccess: () => {
-          show(false);
+          close();
           notifySuccess("Подгруппа переименована");
         },
         onError: (e) => {
           if (e instanceof ORPCError && e.code === "GROUP_EXISTS") {
-            fail("Подгруппа с таким названием уже есть");
+            form.setFieldError("name", "Подгруппа с таким названием уже есть");
           }
         },
       },
     );
-  }
+  });
 
   return (
-    <Popover opened={opened} onChange={show} trapFocus shadow="md" position="bottom">
+    <Popover opened={opened} onChange={setOpened} trapFocus shadow="md" position="bottom">
       <Popover.Target>
         <ActionIcon
           variant="subtle"
           color="gray"
           aria-label={"Переименовать " + group.name}
-          disabled={busy}
-          onClick={() => {
-            set(group.name);
-            fail(undefined);
-            show(!opened);
-          }}
+          disabled={isPending}
+          onClick={toggle}
         >
           <PencilIcon size={15} />
         </ActionIcon>
       </Popover.Target>
       <Popover.Dropdown>
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            save();
-          }}
-        >
+        <form onSubmit={save}>
           <TextInput
             data-autofocus
             label="Название подгруппы"
-            value={name}
-            onChange={(e) => {
-              set(e.currentTarget.value);
-              fail(undefined);
-            }}
-            error={error}
+            key={form.key("name")}
+            {...form.getInputProps("name")}
           />
-          <Button mt="sm" size="xs" type="submit" disabled={busy} loading={renameGroup.isPending}>
+          <Button
+            mt="sm"
+            size="xs"
+            type="submit"
+            disabled={isPending}
+            loading={renameGroup.isPending}
+          >
             Сохранить
           </Button>
         </form>

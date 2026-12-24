@@ -129,9 +129,15 @@ test("подгруппы и выбор студентов", async ({ page }) => 
   await field.press("Enter");
   await expect(page.getByText("Подгруппа с таким названием уже есть")).toBeVisible();
 
-  await field.fill("Практика");
+  await field.fill("  Практика  ");
+  await expect(page.getByText("Подгруппа с таким названием уже есть")).toHaveCount(0);
   await field.press("Enter");
   await expect(page.getByRole("button", { name: "Практика", exact: true })).toBeVisible();
+
+  await page.getByRole("button", { name: "Переименовать Практика" }).click();
+  await expect(field).toHaveValue("Практика");
+  await field.press("Escape");
+
   const row = page.getByRole("row").filter({ hasText: "ivan@example.test" });
   const position = await row.boundingBox();
 
@@ -146,15 +152,18 @@ test("подгруппы и выбор студентов", async ({ page }) => 
   expect((await row.boundingBox())?.y).toEqual(position?.y);
 
   await page.getByPlaceholder("Подгруппа").click();
+  await expect(page.getByRole("option", { name: "Подгруппа 1" })).toHaveCount(0);
   await page.getByRole("option", { name: "Практика" }).click();
   await page.getByRole("button", { name: "Перевести", exact: true }).click();
   await expect(row).toContainText("Практика");
 
   await page.getByRole("button", { name: "Подгруппа 1", exact: true }).click();
+  await expect(page).toHaveURL(/students\?groupId=\d+$/);
   await expect(trash).toBeEnabled();
   await trash.click();
 
   await expect(page.getByText("Подгруппа удалена")).toBeVisible();
+  await expect(page).toHaveURL(/\/students$/);
   await expect(page.getByRole("button", { name: "Подгруппа 1", exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Удалить Практика" })).toBeDisabled();
   await expect(row).toBeVisible();
@@ -179,6 +188,82 @@ test("подгруппы и выбор студентов", async ({ page }) => 
   await confirm.click();
   await expect(row).toHaveCount(0);
 });
+
+test("фильтр подгрупп сохраняется в URL и сбрасывает выбор при навигации", async ({ page }) => {
+  const id = await fixture();
+  const path = "/courses/" + id + "/students";
+
+  await login(page);
+  await page.goto(path);
+  const first = page.getByRole("button", { name: "Подгруппа 1", exact: true });
+  const all = page.getByRole("button", { name: "Все подгруппы" });
+  const checkbox = page.getByRole("checkbox", { name: /Выбрать:/ });
+
+  await first.click();
+  await expect(page).toHaveURL(/students\?groupId=\d+$/);
+  await page.reload();
+  await expect(first).toHaveAttribute("aria-pressed", "true");
+
+  await all.click();
+  await expect(page).toHaveURL(/\/students$/);
+  await checkbox.check();
+  await page.goBack();
+  await expect(first).toHaveAttribute("aria-pressed", "true");
+  await expect(checkbox).not.toBeChecked();
+
+  await page.goto(path + "?groupId=invalid");
+  await expect(all).toHaveAttribute("aria-pressed", "true");
+  await expect(checkbox).toBeVisible();
+  await checkbox.check();
+  await expect(page.getByPlaceholder("Подгруппа")).toBeDisabled();
+});
+
+test("массовый перевод исключает все исходные подгруппы и сбрасывает недоступную цель", async ({
+  page,
+}) => {
+  const id = await fixture();
+  const { pool } = database();
+  const email = crypto.randomUUID() + "@example.test";
+
+  try {
+    await pool.query(
+      `with student as (
+        insert into users(full_name,email,created_at,updated_at)
+        values ('Ольга Орлова',$2,now(),now()) returning id
+      ), second_group as (
+        insert into student_groups(course_id,name,name_key)
+        values ($1,'Практика','практика') returning id
+      )
+      insert into memberships(course_id,user_id,role,group_id)
+      select $1,student.id,'student',second_group.id from student,second_group`,
+      [id, email],
+    );
+
+    await login(page);
+    await page.goto("/courses/" + id + "/students");
+    await page.getByRole("button", { name: "Добавить подгруппу" }).click();
+    await expect(page.getByText("Подгруппа создана")).toBeVisible();
+
+    await page.getByRole("row").filter({ hasText: "ivan@example.test" }).click();
+    const target = page.getByPlaceholder("Подгруппа");
+
+    await target.click();
+    await page.getByRole("option", { name: "Практика" }).click();
+    await expect(page.getByRole("button", { name: "Перевести", exact: true })).toBeEnabled();
+
+    await page.getByRole("row").filter({ hasText: email }).click();
+    await expect(target).toHaveValue("");
+    await expect(page.getByRole("button", { name: "Перевести", exact: true })).toBeDisabled();
+    await target.click();
+    await expect(page.getByRole("option")).toHaveCount(1);
+    await expect(page.getByRole("option")).not.toHaveText(/Практика|Подгруппа 1$/);
+  } finally {
+    await pool.query("delete from memberships where course_id=$1", [id]);
+    await pool.query("delete from users where email=$1", [email]);
+    await pool.end();
+  }
+});
+
 async function fixture(role = "student") {
   const { pool } = database();
 

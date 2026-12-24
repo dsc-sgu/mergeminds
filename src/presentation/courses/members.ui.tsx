@@ -37,7 +37,7 @@ function studentRefs(rows: Students): StudentRefs | null {
   return first ? [first, ...rest] : null;
 }
 
-function Person({ person }: { person: Teacher | Students[number] }) {
+function MemberIdentity({ person }: { person: Teacher | Students[number] }) {
   return (
     <Box miw={0} style={{ overflowWrap: "anywhere" }}>
       <Text size="sm">{person.fullName}</Text>
@@ -48,10 +48,17 @@ function Person({ person }: { person: Teacher | Students[number] }) {
   );
 }
 
+type GroupFilter = {
+  groupId: bigint | null;
+  onGroupSelect: (groupId: bigint | null) => void;
+};
+
 export function Members({
   course,
   section,
-}: {
+  groupId,
+  onGroupSelect,
+}: GroupFilter & {
   course: StaffCourse;
   section: "students" | "teachers";
 }) {
@@ -61,11 +68,19 @@ export function Members({
     return <Teachers course={course} teachers={data.teachers} />;
   }
 
-  return <StudentTable id={course.id} roster={data} />;
+  return (
+    <StudentTable
+      key={groupId ?? "all"}
+      id={course.id}
+      roster={data}
+      groupId={groupId}
+      onGroupSelect={onGroupSelect}
+    />
+  );
 }
 
 function Teachers({ course, teachers }: { course: StaffCourse; teachers: Teacher[] }) {
-  const [remove, set] = useState<Teacher>();
+  const [teacherToRemove, setTeacherToRemove] = useState<Teacher>();
   const removeTeacher = useRemoveTeacher();
 
   return (
@@ -77,7 +92,7 @@ function Teachers({ course, teachers }: { course: StaffCourse; teachers: Teacher
           style={{ borderBottom: "1px solid var(--mantine-color-default-border)" }}
           pb="sm"
         >
-          <Person person={t} />
+          <MemberIdentity person={t} />
           <Text size="xs" c="dimmed">
             {t.role === "owner" ? "Владелец" : "Преподаватель"}
           </Text>
@@ -87,33 +102,33 @@ function Teachers({ course, teachers }: { course: StaffCourse; teachers: Teacher
               color="red"
               variant="subtle"
               disabled={removeTeacher.isPending}
-              onClick={() => set(t)}
+              onClick={() => setTeacherToRemove(t)}
             >
               <TrashIcon size={17} />
             </ActionIcon>
           )}
         </Group>
       ))}
-      {remove && (
+      {teacherToRemove && (
         <CourseConfirmation
           title="Удалить преподавателя"
-          busy={removeTeacher.isPending}
-          cancel={() => set(undefined)}
+          isPending={removeTeacher.isPending}
+          cancel={() => setTeacherToRemove(undefined)}
           confirm={() => {
             if (removeTeacher.isPending) {
               return;
             }
 
             removeTeacher.mutate(
-              { courseId: course.id, membershipId: remove.id },
+              { courseId: course.id, membershipId: teacherToRemove.id },
               {
-                onSettled: () => set(undefined),
+                onSettled: () => setTeacherToRemove(undefined),
                 onSuccess: () => notifySuccess("Преподаватель удалён"),
               },
             );
           }}
         >
-          <Person person={remove} />
+          <MemberIdentity person={teacherToRemove} />
           <Text mt="md">Преподаватель потеряет доступ к курсу.</Text>
         </CourseConfirmation>
       )}
@@ -121,33 +136,44 @@ function Teachers({ course, teachers }: { course: StaffCourse; teachers: Teacher
   );
 }
 
-function StudentTable({ id, roster }: { id: bigint; roster: CourseRoster }) {
-  const [filter, setFilter] = useState<bigint | null>(null);
+function StudentTable({
+  id,
+  roster,
+  groupId,
+  onGroupSelect,
+}: GroupFilter & { id: bigint; roster: CourseRoster }) {
   const [selection, setSelection] = useState<Students>([]);
-  const [target, setTarget] = useState<string | null>(null);
+  const [targetGroupId, setTargetGroupId] = useState<string | null>(null);
   const [studentsToRemove, setStudentsToRemove] = useState<Students>();
 
   const { moveStudents, removeStudents } = useStudentMutations();
-  const busy = moveStudents.isPending || removeStudents.isPending;
+  const isPending = moveStudents.isPending || removeStudents.isPending;
 
   const { groups, students } = roster;
-  const active = groups.some((g) => g.id === filter) ? filter : null;
-  const visible = students.filter((s) => !active || s.groupId === active);
+  const activeGroupId = groups.some((group) => group.id === groupId) ? groupId : null;
+  const visible = students.filter((s) => !activeGroupId || s.groupId === activeGroupId);
 
-  const current = new Map(visible.map((s) => [s.id, s.groupId]));
+  const visibleStudentGroupIds = new Map(visible.map((s) => [s.id, s.groupId]));
 
   // Не уменьшаем выбор молча: при изменении хотя бы одного участия отменяем всё действие.
-  if (selection.some((s) => current.get(s.id) !== s.groupId)) {
-    clear();
+  if (selection.some((s) => visibleStudentGroupIds.get(s.id) !== s.groupId)) {
+    clearSelection();
   }
 
   const selected = new Set(selection.map((s) => s.id));
-  const options = groups.map((g) => ({ value: String(g.id), label: g.name }));
+  const sourceGroupIds = new Set(selection.map((student) => student.groupId));
+  const options = groups
+    .filter((group) => !sourceGroupIds.has(group.id))
+    .map((g) => ({ value: String(g.id), label: g.name }));
   const names = new Map(groups.map((g) => [g.id, g.name]));
 
-  function clear() {
+  if (targetGroupId && !options.some((option) => option.value === targetGroupId)) {
+    setTargetGroupId(null);
+  }
+
+  function clearSelection() {
     setSelection([]);
-    setTarget(null);
+    setTargetGroupId(null);
     setStudentsToRemove(undefined);
   }
 
@@ -162,40 +188,32 @@ function StudentTable({ id, roster }: { id: bigint; roster: CourseRoster }) {
   function move(rows: Students, to: bigint) {
     const items = studentRefs(rows);
 
-    if (!items || busy) {
+    if (!items || isPending) {
       return;
     }
 
     moveStudents.mutate(
       { courseId: id, students: items, targetGroupId: to },
-      { onSettled: clear, onSuccess: () => notifySuccess("Перевод выполнен") },
+      { onSettled: clearSelection, onSuccess: () => notifySuccess("Перевод выполнен") },
     );
   }
 
   function remove(rows: Students) {
     const items = studentRefs(rows);
 
-    if (!items || busy) {
+    if (!items || isPending) {
       return;
     }
 
     removeStudents.mutate(
       { courseId: id, students: items },
-      { onSettled: clear, onSuccess: () => notifySuccess("Участие прекращено") },
+      { onSettled: clearSelection, onSuccess: () => notifySuccess("Участие прекращено") },
     );
   }
 
   return (
     <Stack className="course-surface" gap="lg" pb={selection.length ? "45dvh" : 0}>
-      <Groups
-        id={id}
-        roster={roster}
-        filter={active}
-        choose={(value) => {
-          setFilter(value);
-          clear();
-        }}
-      />
+      <Groups id={id} roster={roster} activeGroupId={activeGroupId} onGroupSelect={onGroupSelect} />
       {visible.length === 0 ? (
         <Text c="dimmed">Студентов пока нет</Text>
       ) : (
@@ -231,7 +249,7 @@ function StudentTable({ id, roster }: { id: bigint; roster: CourseRoster }) {
                     />
                   </Table.Td>
                   <Table.Td>
-                    <Person person={student} />
+                    <MemberIdentity person={student} />
                   </Table.Td>
                   <Table.Td style={{ overflowWrap: "anywhere" }}>
                     {names.get(student.groupId)}
@@ -243,7 +261,7 @@ function StudentTable({ id, roster }: { id: bigint; roster: CourseRoster }) {
                           aria-label={"Действия: " + student.fullName + " " + student.email}
                           variant="subtle"
                           color="gray"
-                          disabled={busy}
+                          disabled={isPending}
                         >
                           <DotsThreeIcon size={20} />
                         </ActionIcon>
@@ -254,7 +272,7 @@ function StudentTable({ id, roster }: { id: bigint; roster: CourseRoster }) {
                           .map((g) => (
                             <Menu.Item
                               key={g.id}
-                              disabled={busy}
+                              disabled={isPending}
                               onClick={() => move([student], g.id)}
                             >
                               Перевести в «{g.name}»
@@ -262,7 +280,7 @@ function StudentTable({ id, roster }: { id: bigint; roster: CourseRoster }) {
                           ))}
                         <Menu.Item
                           color="red"
-                          disabled={busy}
+                          disabled={isPending}
                           onClick={() => setStudentsToRemove([student])}
                         >
                           Исключить из курса
@@ -285,16 +303,17 @@ function StudentTable({ id, roster }: { id: bigint; roster: CourseRoster }) {
                 w={180}
                 aria-label="Целевая подгруппа"
                 placeholder="Подгруппа"
-                value={target}
-                onChange={setTarget}
+                value={targetGroupId}
+                onChange={setTargetGroupId}
                 data={options}
+                disabled={options.length === 0 || isPending}
               />
               <Button
-                disabled={!target || busy}
+                disabled={!targetGroupId || isPending}
                 loading={moveStudents.isPending}
                 onClick={() => {
-                  if (target) {
-                    move(selection, BigInt(target));
+                  if (targetGroupId) {
+                    move(selection, BigInt(targetGroupId));
                   }
                 }}
               >
@@ -305,12 +324,12 @@ function StudentTable({ id, roster }: { id: bigint; roster: CourseRoster }) {
               <Button
                 variant="light"
                 color="red"
-                disabled={busy}
+                disabled={isPending}
                 onClick={() => setStudentsToRemove(selection)}
               >
                 Исключить из курса
               </Button>
-              <Button variant="default" disabled={busy} onClick={clear}>
+              <Button variant="default" disabled={isPending} onClick={clearSelection}>
                 Сбросить
               </Button>
             </Group>
@@ -320,13 +339,13 @@ function StudentTable({ id, roster }: { id: bigint; roster: CourseRoster }) {
       {studentsToRemove && (
         <CourseConfirmation
           title="Исключить из курса"
-          busy={busy}
+          isPending={isPending}
           cancel={() => setStudentsToRemove(undefined)}
           confirm={() => remove(studentsToRemove)}
         >
           <Stack mah="40dvh" style={{ overflow: "auto" }}>
             {studentsToRemove.map((s) => (
-              <Person person={s} key={s.id} />
+              <MemberIdentity person={s} key={s.id} />
             ))}
           </Stack>
           <Text mt="md">Доступ к курсу закроется. Учебные данные сохранятся.</Text>
