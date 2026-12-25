@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { randomBytes, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { Pool } from "pg";
 import { isDevDatabase } from "./safety.ts";
 
@@ -21,7 +21,7 @@ try {
     const env = {
       ...process.env,
       DATABASE_URL: url.href,
-      MM_DEVTOOLS_TOKEN: randomBytes(32).toString("hex"),
+      MM_DEVTOOLS: "1",
     };
 
     for (const args of [

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isAuthorized, isDevDatabase } from "./safety.ts";
+import { isLocalRequest, isDevDatabase } from "./safety.ts";
 import { courseFromPath, GENERATE_PATH, parseId } from "./protocol.ts";
 
 describe("локальные границы DevTools", () => {
@@ -34,11 +34,10 @@ describe("локальные границы DevTools", () => {
     peer: "127.0.0.1",
     host: "127.0.0.1:4318",
     origin: "http://127.0.0.1:4318",
-    token: "a".repeat(64),
   };
 
-  it("пропускает запрос с ключом из того же loopback-origin", () => {
-    expect(isAuthorized(valid, valid.token)).toBe(true);
+  it("пропускает запрос из того же loopback-origin", () => {
+    expect(isLocalRequest(valid)).toBe(true);
   });
 
   it.each([
@@ -51,12 +50,8 @@ describe("локальные границы DevTools", () => {
     { origin: "https://127.0.0.1:4318" },
     { origin: "http://127.0.0.1:4317" },
     { origin: undefined },
-    { token: undefined },
-    { token: "" },
-    { token: "a" },
-    { token: "b".repeat(64) },
   ])("отклоняет подмену %j", (patch) => {
-    expect(isAuthorized({ ...valid, ...patch }, valid.token)).toBe(false);
+    expect(isLocalRequest({ ...valid, ...patch })).toBe(false);
   });
 });
 
