@@ -108,7 +108,7 @@ test("конкурентные изменения, обновление сост
   await tool("Добавить в целевую подгруппу").click();
   await expect(panel.getByText("Готово")).toBeVisible();
   const main = page.locator("main");
-  const student = main.getByRole("row").filter({ hasText: "@devtools.invalid" });
+  const student = main.getByRole("row").filter({ hasText: "@example.test" });
 
   await expect(student).toHaveCount(0);
 

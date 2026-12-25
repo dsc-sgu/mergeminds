@@ -63,18 +63,20 @@ it("генерирует студентов атомарно с аудитом �
       created: 2,
     });
     const { rows } = await database.pool.query(
-      `select email, full_name, m.created_by, m.group_id, m.updated_at, u.created_at
+      `select u.id, email, full_name, m.created_by, m.group_id, m.updated_at, u.created_at
        from users u join memberships m on m.user_id=u.id
        where m.course_id=$1 and m.role='student' order by u.id`,
       [courseId],
     );
 
     expect(rows).toHaveLength(2);
-    expect(rows[0].full_name).toMatch(/^Тестовый студент [0-9a-f]{6}-1$/);
-    expect(rows[1].full_name).toMatch(/^Тестовый студент [0-9a-f]{6}-2$/);
+    expect(rows[0].full_name).not.toBe(rows[1].full_name);
 
     for (const row of rows) {
-      expect(row.email).toMatch(/^student-[\da-f-]+-[12]@devtools\.invalid$/);
+      expect(row.full_name).toMatch(/^[А-ЯЁ][а-яё]+ [А-ЯЁ][а-яё]+$/);
+      expect(row.email).toMatch(/^[a-z]+\.[a-z]+\d+@example\.test$/);
+      expect(row.email.endsWith(`${row.id}@example.test`)).toBe(true);
+
       expect(row.created_by).toBe(String(other.id));
       expect(row.group_id).toBe(String(groupId));
       expect(row.updated_at).toBeNull();

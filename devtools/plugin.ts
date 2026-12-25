@@ -2,7 +2,7 @@ import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import type { Plugin } from "vite";
 import { GENERATE_PATH, MAX_STUDENTS, parseId } from "./protocol.ts";
-import { isLocalRequest, isDevDatabase } from "./safety.ts";
+import { isSameOrigin, isDevDatabase } from "./safety.ts";
 
 const rootOutlet = "<Outlet />";
 const rpcLink = "new RPCLink({";
@@ -13,12 +13,11 @@ export function devTools(): Plugin {
   return {
     name: "mm-devtools",
     enforce: "pre",
-    apply(config, { command, mode }) {
+    apply(_config, { command, mode }) {
       return (
         command === "serve" &&
         mode === "development" &&
         process.env.NODE_ENV !== "production" &&
-        config.server?.host === "127.0.0.1" &&
         process.env.MM_DEVTOOLS === "1" &&
         isDevDatabase(databaseUrl)
       );
@@ -41,8 +40,8 @@ export function devTools(): Plugin {
           if (
             req.method !== "POST" ||
             !databaseUrl ||
-            !isLocalRequest({
-              peer: req.socket.remoteAddress,
+            !isSameOrigin({
+              https: Boolean(server.config.server.https),
               host: req.headers.host,
               origin: req.headers.origin,
             })

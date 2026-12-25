@@ -11,13 +11,9 @@ export function isDevDatabase(value: string | undefined) {
   );
 }
 
-export function isLocalRequest(request: { peer?: string; host?: string; origin?: string }) {
-  const { peer, host, origin } = request;
+export function isSameOrigin(request: { host?: string; origin?: string; https: boolean }) {
+  const { host, origin, https } = request;
+  const protocol = https ? "https" : "http";
 
-  return (
-    peer === "127.0.0.1" &&
-    host !== undefined &&
-    /^(?:127\.0\.0\.1|localhost):\d+$/.test(host) &&
-    origin === `http://${host}`
-  );
+  return host !== undefined && origin === `${protocol}://${host}`;
 }

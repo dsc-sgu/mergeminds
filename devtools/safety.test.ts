@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isLocalRequest, isDevDatabase } from "./safety.ts";
+import { isSameOrigin, isDevDatabase } from "./safety.ts";
 import { courseFromPath, GENERATE_PATH, parseId } from "./protocol.ts";
 
 describe("локальные границы DevTools", () => {
@@ -30,38 +30,22 @@ describe("локальные границы DevTools", () => {
     expect(isDevDatabase(url)).toBe(false);
   });
 
-  const valid = {
-    peer: "127.0.0.1",
-    host: "127.0.0.1:4318",
-    origin: "http://127.0.0.1:4318",
-  };
-
-  it("пропускает запрос из того же loopback-origin", () => {
-    expect(isLocalRequest(valid)).toBe(true);
-  });
-
-  it("принимает запрос через localhost на порту локального туннеля", () => {
-    expect(
-      isLocalRequest({ ...valid, host: "localhost:49537", origin: "http://localhost:49537" }),
-    ).toBe(true);
-  });
+  it.each(["localhost:49537", "127.0.0.1:4318", "192.168.0.2:4318", "dev.example.test"])(
+    "принимает запрос со страницы приложения на %s",
+    (host) => {
+      expect(isSameOrigin({ host, origin: `http://${host}`, https: false })).toBe(true);
+      expect(isSameOrigin({ host, origin: `https://${host}`, https: true })).toBe(true);
+    },
+  );
 
   it.each([
-    { host: "localhost:49537", origin: "http://localhost:4318" },
-    { host: "localhost:4318" },
-    { host: "evillocalhost:4318", origin: "http://evillocalhost:4318" },
-    { host: "localhost.example:4318", origin: "http://localhost.example:4318" },
-    { peer: "192.168.0.1" },
-    { host: undefined },
-    { host: "127.0.0.1:abc" },
-    { host: "evil127.0.0.1:4318", origin: "http://evil127.0.0.1:4318" },
-    { host: "127.0.0.1:4318.evil", origin: "http://127.0.0.1:4318.evil" },
-    { host: "public.example:4318", origin: "http://public.example:4318" },
-    { origin: "https://127.0.0.1:4318" },
-    { origin: "http://127.0.0.1:4317" },
+    { origin: "http://localhost:4317" },
+    { origin: "http://other.example.test:4318" },
+    { origin: "https://localhost:4318" },
     { origin: undefined },
+    { host: undefined, origin: "http://undefined" },
   ])("отклоняет подмену %j", (patch) => {
-    expect(isLocalRequest({ ...valid, ...patch })).toBe(false);
+    expect(isSameOrigin({ host: "localhost:4318", https: false, ...patch })).toBe(false);
   });
 });
 

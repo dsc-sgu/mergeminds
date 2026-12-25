@@ -1,5 +1,5 @@
-import { randomUUID } from "node:crypto";
-import { count, eq } from "drizzle-orm";
+import { studentProfiles } from "./student-names.server.ts";
+import { count, eq, sql } from "drizzle-orm";
 import { users } from "../src/data/auth/schema.server.ts";
 import { members } from "../src/data/courses/schema.server.ts";
 import { listGroups } from "../src/data/courses/queries.server.ts";
@@ -45,21 +45,26 @@ export async function generate(
           return err("COURSE_LIMIT");
         }
 
-        const batch = randomUUID();
-        const created = await tx
+        // Резервируем ID сразу для всей партии, чтобы адреса не повторялись между курсами.
+        const ids = await tx.execute<{ id: string }>(sql`
+          select nextval(pg_get_serial_sequence('users', 'id')) as id
+          from generate_series(1, ${amount})
+        `);
+        const profiles = studentProfiles(ids.rows.map(({ id }) => BigInt(id)));
+
+        await tx
           .insert(users)
+          .overridingSystemValue()
           .values(
-            Array.from({ length: amount }, (_, index) => ({
-              fullName: `Тестовый студент ${batch.slice(0, 6)}-${index + 1}`,
-              email: `student-${batch}-${index + 1}@devtools.invalid`,
+            profiles.map((profile) => ({
+              ...profile,
               createdAt: creation.createdAt,
               updatedAt: creation.createdAt,
             })),
-          )
-          .returning({ id: users.id });
+          );
 
         await tx.insert(members).values(
-          created.map(({ id }) => ({
+          profiles.map(({ id }) => ({
             courseId,
             userId: id,
             role: "student" as const,
