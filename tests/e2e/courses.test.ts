@@ -225,6 +225,9 @@ async function openRosterInTwoTabs(page: Page, id: string) {
 }
 
 async function refreshRosterOnFocus(page: Page) {
+  // В режиме Suspense TanStack Query считает данные свежими минимум секунду.
+  await page.clock.fastForward(1001);
+
   const refreshed = page.waitForResponse("**/rpc/courses/roster");
 
   await page.evaluate(() =>
@@ -238,6 +241,9 @@ for (const action of ["перевод", "исключение"]) {
     page,
   }) => {
     const id = await fixture();
+
+    await page.clock.install();
+
     const { other } = await openRosterInTwoTabs(page, id);
     const checkbox = page.getByRole("checkbox", { name: /Выбрать:/ });
 
@@ -409,6 +415,7 @@ test("массовый перевод исключает все исходные
       [id, email],
     );
 
+    await page.clock.install();
     await login(page);
     await page.goto("/courses/" + id + "/students");
     await page.getByRole("button", { name: "Добавить подгруппу" }).click();
