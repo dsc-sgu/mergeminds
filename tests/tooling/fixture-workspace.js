@@ -10,6 +10,7 @@ export function withFixture(run, options = {}) {
   try {
     for (const path of [
       "src",
+      "devtools",
       "tests",
       "scripts",
       "generators",

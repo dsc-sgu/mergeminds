@@ -35,7 +35,7 @@ components:
     surfaces:
       cli_seed: { in: src/app/seed.server.ts, importers: [tooling] }
       test_wiring: { in: src/app/create-context.server.ts, importers: [tests] }
-  test_helpers: { in: tests/helpers, allow_importers: [tests, data_tests] }
+  test_helpers: { in: tests/helpers, allow_importers: [tests, data_tests, devtools_tests] }
   navigation_fixture: { in: tests/fixtures/navigation, priority: 20, optional: true }
   data_tests: { in: "src/data/**/*.test.ts", priority: 15, optional: true }
   tests:
@@ -44,6 +44,14 @@ components:
       priority: 10,
       optional: true,
     }
+  devtools:
+    in: devtools
+    priority: 30
+    public: [devtools/plugin.ts, devtools/generate.server.ts, devtools/protocol.ts]
+    allow_importers: [vite_config, devtools_tests]
+  devtools_tests:
+    { in: ["devtools/**/*.integration.test.ts", "devtools/course.spec.ts"], priority: 31 }
+  vite_config: { in: vite.config.ts, priority: 5 }
   tooling: { in: ["*.ts", "*.js", scripts], priority: -1 }
 rules:
   config: { may_depend_on: [] }
@@ -128,6 +136,14 @@ rules:
         test_helpers,
       ]
   navigation_fixture: { may_depend_on: [navigation] }
+  devtools:
+    { may_depend_on: [data, domain_shared, postgres, presentation, use_cases, use_case_support] }
+  devtools_tests:
+    {
+      may_depend_on:
+        [devtools, bindings, use_cases, test_helpers, postgres, data, domain_shared, presentation],
+    }
+  vite_config: { may_depend_on: [devtools] }
   tooling: { may_depend_on: [config, logging, postgres, app] }
 strict: true
 no_cycles: true

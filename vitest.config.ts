@@ -6,14 +6,18 @@ export default defineConfig({
       {
         test: {
           name: "unit",
-          include: ["src/**/*.test.ts", "tests/helpers/**/*.test.ts"],
+          include: ["devtools/**/*.test.ts", "src/**/*.test.ts", "tests/helpers/**/*.test.ts"],
           exclude: ["**/*.integration.test.ts"],
         },
       },
       {
         test: {
           name: "integration",
-          include: ["src/**/*.integration.test.ts", "tests/helpers/**/*.integration.test.ts"],
+          include: [
+            "devtools/**/*.integration.test.ts",
+            "src/**/*.integration.test.ts",
+            "tests/helpers/**/*.integration.test.ts",
+          ],
           globalSetup: ["./tests/helpers/setup.ts"],
         },
       },
