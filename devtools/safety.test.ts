@@ -40,7 +40,17 @@ describe("локальные границы DevTools", () => {
     expect(isLocalRequest(valid)).toBe(true);
   });
 
+  it("принимает запрос через localhost на порту локального туннеля", () => {
+    expect(
+      isLocalRequest({ ...valid, host: "localhost:49537", origin: "http://localhost:49537" }),
+    ).toBe(true);
+  });
+
   it.each([
+    { host: "localhost:49537", origin: "http://localhost:4318" },
+    { host: "localhost:4318" },
+    { host: "evillocalhost:4318", origin: "http://evillocalhost:4318" },
+    { host: "localhost.example:4318", origin: "http://localhost.example:4318" },
     { peer: "192.168.0.1" },
     { host: undefined },
     { host: "127.0.0.1:abc" },
