@@ -17,7 +17,7 @@ import {
 import { DotsThreeIcon, TrashIcon } from "@phosphor-icons/react";
 import { CourseConfirmation } from "./confirmation.ui.tsx";
 import { useRemoveTeacher, useStudentMutations } from "./roster-mutations.ui.ts";
-import { notifySuccess, notifyWarning } from "./notices.ui.ts";
+import { notifySuccess, notifySelectionCleared } from "./notices.ui.ts";
 import {
   rosterQuery,
   type CourseInputs,
@@ -184,7 +184,7 @@ function StudentTable({
 
   useEffect(() => {
     if (selectionState === "invalidated") {
-      notifyWarning("Выделение снято, потому что изменился список студентов.");
+      notifySelectionCleared();
     }
   }, [selectionState]);
 
