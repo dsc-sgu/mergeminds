@@ -1,6 +1,6 @@
 import { notifications, notificationsStore } from "@mantine/notifications";
 import { afterEach, expect, it } from "vitest";
-import { notifyError, notifySuccess } from "./notices.ui.ts";
+import { notifyError, notifySuccess, notifyWarning } from "./notices.ui.ts";
 
 afterEach(() => notifications.clean());
 
@@ -17,4 +17,17 @@ it("показывает ошибку, сохраняя предыдущее у�
   for (const notice of visible) {
     expect(notice.closeButtonProps?.["aria-label"]).toBe("Закрыть уведомление");
   }
+});
+
+it("показывает предупреждение о снятом выделении", () => {
+  notifyWarning("Выделение снято");
+
+  expect(notificationsStore.getState().notifications).toMatchObject([
+    {
+      message: "Выделение снято",
+      color: "yellow",
+      role: "alert",
+      closeButtonProps: { "aria-label": "Закрыть уведомление" },
+    },
+  ]);
 });

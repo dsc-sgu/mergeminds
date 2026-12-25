@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import {
   ActionIcon,
@@ -17,7 +17,7 @@ import {
 import { DotsThreeIcon, TrashIcon } from "@phosphor-icons/react";
 import { CourseConfirmation } from "./confirmation.ui.tsx";
 import { useRemoveTeacher, useStudentMutations } from "./roster-mutations.ui.ts";
-import { notifySuccess } from "./notices.ui.ts";
+import { notifySuccess, notifyWarning } from "./notices.ui.ts";
 import {
   rosterQuery,
   type CourseInputs,
@@ -142,7 +142,7 @@ function StudentTable({
   groupId,
   onGroupSelect,
 }: GroupFilter & { id: bigint; roster: CourseRoster }) {
-  const [selection, setSelection] = useState<Students>([]);
+  const [selectionState, setSelection] = useState<Students | "invalidated">([]);
   const [targetGroupId, setTargetGroupId] = useState<string | null>(null);
   const [studentsToRemove, setStudentsToRemove] = useState<Students>();
 
@@ -155,10 +155,10 @@ function StudentTable({
 
   const visibleStudentGroupIds = new Map(visible.map((s) => [s.id, s.groupId]));
 
-  // Не уменьшаем выбор молча: при изменении хотя бы одного участия отменяем всё действие.
-  if (selection.some((s) => visibleStudentGroupIds.get(s.id) !== s.groupId)) {
-    clearSelection();
-  }
+  const selection = selectionState === "invalidated" ? [] : selectionState;
+  const selectionChanged = selection.some(
+    (student) => visibleStudentGroupIds.get(student.id) !== student.groupId,
+  );
 
   const selected = new Set(selection.map((s) => s.id));
   const sourceGroupIds = new Set(selection.map((student) => student.groupId));
@@ -171,11 +171,22 @@ function StudentTable({
     setTargetGroupId(null);
   }
 
-  function clearSelection() {
-    setSelection([]);
+  function clearSelection(reason?: "invalidated") {
+    setSelection(reason ?? []);
     setTargetGroupId(null);
     setStudentsToRemove(undefined);
   }
+
+  // Собственная мутация обновляет состав до вызова onSuccess. Дожидаемся её результата.
+  if (selectionChanged && !isPending) {
+    clearSelection("invalidated");
+  }
+
+  useEffect(() => {
+    if (selectionState === "invalidated") {
+      notifyWarning("Выделение снято, потому что изменился список студентов.");
+    }
+  }, [selectionState]);
 
   function toggle(student: Students[number]) {
     setSelection(
@@ -194,7 +205,12 @@ function StudentTable({
 
     moveStudents.mutate(
       { courseId: id, students: items, targetGroupId: to },
-      { onSettled: clearSelection, onSuccess: () => notifySuccess("Перевод выполнен") },
+      {
+        onSuccess: () => {
+          clearSelection();
+          notifySuccess("Перевод выполнен");
+        },
+      },
     );
   }
 
@@ -207,7 +223,13 @@ function StudentTable({
 
     removeStudents.mutate(
       { courseId: id, students: items },
-      { onSettled: clearSelection, onSuccess: () => notifySuccess("Участие прекращено") },
+      {
+        onSuccess: () => {
+          clearSelection();
+          notifySuccess("Участие прекращено");
+        },
+        onError: () => setStudentsToRemove(undefined),
+      },
     );
   }
 
@@ -329,7 +351,7 @@ function StudentTable({
               >
                 Исключить из курса
               </Button>
-              <Button variant="default" disabled={isPending} onClick={clearSelection}>
+              <Button variant="default" disabled={isPending} onClick={() => clearSelection()}>
                 Сбросить
               </Button>
             </Group>
