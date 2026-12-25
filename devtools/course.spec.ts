@@ -41,8 +41,7 @@ test("конкурентные изменения, обновление сост
   });
 
   const origin = baseURL!;
-  const token = process.env.MM_DEVTOOLS_TOKEN!;
-  const headers = { Origin: origin, "x-mm-devtools-token": token };
+  const headers = { Origin: origin };
   const button = (label: string) => page.getByRole("button", { name: label, exact: true });
   const rpc = client(page);
 
@@ -59,11 +58,11 @@ test("конкурентные изменения, обновление сост
   const group = roster.groups[0];
   const generator = generationPath(course, group.id);
 
-  expect((await page.request.post(generator, { headers: { Origin: origin } })).status()).toBe(403);
+  expect((await page.request.post(generator)).status()).toBe(403);
   expect(
     (
       await page.request.post(generator, {
-        headers: { ...headers, Origin: "http://localhost:4317" },
+        headers: { Origin: "http://localhost:4317" },
       })
     ).status(),
   ).toBe(403);
@@ -104,7 +103,7 @@ test("конкурентные изменения, обновление сост
 
   await choose("Целевая подгруппа", group.name);
   await panel.getByLabel("Количество").fill("2");
-  await panel.getByLabel("Ключ DevTools").fill(token);
+  await expect(panel.locator("input[type=password]")).toHaveCount(0);
 
   await tool("Добавить в целевую подгруппу").click();
   await expect(panel.getByText("Готово")).toBeVisible();
@@ -152,9 +151,7 @@ test("конкурентные изменения, обновление сост
   await expect(move).toBeDisabled();
   await expect(student.first().getByRole("checkbox")).toBeChecked();
   await expect(page.getByText("Не удалось сохранить изменения")).toBeVisible();
-  // PR #56 очищает выделение при завершении операции, в том числе при HTTP 500.
-  await expect(student.first().getByRole("checkbox")).not.toBeChecked();
-  await student.first().click();
+  await expect(student.first().getByRole("checkbox")).toBeChecked();
 
   await button("DevTools").click();
   const firstRow = await student.first().innerText();

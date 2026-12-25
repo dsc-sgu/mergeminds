@@ -2,13 +2,12 @@ import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import type { Plugin } from "vite";
 import { GENERATE_PATH, MAX_STUDENTS, parseId } from "./protocol.ts";
-import { isAuthorized, isDevDatabase } from "./safety.ts";
+import { isLocalRequest, isDevDatabase } from "./safety.ts";
 
 const rootOutlet = "<Outlet />";
 const rpcLink = "new RPCLink({";
 
 export function devTools(): Plugin {
-  const secret = process.env.MM_DEVTOOLS_TOKEN;
   const databaseUrl = process.env.DATABASE_URL;
 
   return {
@@ -20,7 +19,7 @@ export function devTools(): Plugin {
         mode === "development" &&
         process.env.NODE_ENV !== "production" &&
         config.server?.host === "127.0.0.1" &&
-        /^[a-f0-9]{64}$/.test(secret ?? "") &&
+        process.env.MM_DEVTOOLS === "1" &&
         isDevDatabase(databaseUrl)
       );
     },
@@ -38,22 +37,15 @@ export function devTools(): Plugin {
             });
             res.end(JSON.stringify(body));
           };
-          const token = req.headers["x-mm-devtools-token"];
 
           if (
             req.method !== "POST" ||
-            typeof token !== "string" ||
-            !secret ||
             !databaseUrl ||
-            !isAuthorized(
-              {
-                peer: req.socket.remoteAddress,
-                host: req.headers.host,
-                origin: req.headers.origin,
-                token,
-              },
-              secret,
-            )
+            !isLocalRequest({
+              peer: req.socket.remoteAddress,
+              host: req.headers.host,
+              origin: req.headers.origin,
+            })
           ) {
             send(403, { code: "FORBIDDEN" });
 
