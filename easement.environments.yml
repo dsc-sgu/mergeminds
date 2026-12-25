@@ -5,11 +5,22 @@ accept_augmentations:
   - module: "@tanstack/react-router"
     because: принять неявные связи через глобальную регистрацию типов TanStack Router
 components:
-  server: { in: ["src/**/*.server.ts", "src/**/*.server.tsx"], optional: true }
-  shared: { in: ["src/**/*.shared.ts"], optional: true }
-  browser: { in: ["src/**/*.browser.ts", "src/**/*.browser.tsx"], optional: true }
+  server:
+    { in: ["src/**/*.server.ts", "src/**/*.server.tsx", "devtools/**/*.server.ts"], optional: true }
+  shared: { in: ["src/**/*.shared.ts", "devtools/protocol.ts"], optional: true }
+  browser:
+    {
+      in:
+        [
+          "src/**/*.browser.ts",
+          "src/**/*.browser.tsx",
+          "devtools/**/*.browser.ts",
+          "devtools/**/*.browser.tsx",
+        ],
+      optional: true,
+    }
   ui: { in: ["src/**/*.ui.ts", "src/**/*.ui.tsx"], optional: true }
-  integration: { in: [src, tests, scripts, "*.ts", "*.js"], priority: -1 }
+  integration: { in: [src, devtools, tests, scripts, "*.ts", "*.js"], priority: -1 }
 rules:
   server: { may_depend_on: [shared, ui, integration], must_not_reach: [browser] }
   shared:
