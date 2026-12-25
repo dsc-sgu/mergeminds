@@ -7,7 +7,7 @@ import { test } from "node:test";
 const marker =
   /__mm_devtools|mm-devtools|DevTools · курс|devtools\/panel\.browser|devtools\/generate\.server/;
 
-test("production-артефакты и HTTP не содержат DevTools", { timeout: 20000 }, async () => {
+await test("production-артефакты и HTTP не содержат DevTools", { timeout: 20000 }, async () => {
   for (const directory of [".output/public", ".output/server"]) {
     let scanned = 0;
 
