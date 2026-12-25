@@ -24,7 +24,7 @@ export function CourseConfirmation({
   confirm,
   opening,
 }: CourseConfirmationProps) {
-  const { count, formatted } = useCountdown({ countStart: delayMs, autoStart: true });
+  const { count } = useCountdown({ countStart: delayMs, autoStart: true });
 
   return (
     <Modal
@@ -55,7 +55,7 @@ export function CourseConfirmation({
           onClick={confirm}
         >
           {title}
-          {showCountdown && count > 0 && ` (${formatted.seconds} с.)`}
+          {showCountdown && count > 0 && ` (${Math.ceil(count / 1000)} с.)`}
         </Button>
       </Group>
     </Modal>
