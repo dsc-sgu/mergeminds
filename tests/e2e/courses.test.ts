@@ -260,12 +260,17 @@ for (const action of ["перевод", "исключение"]) {
 
     await expect(checkbox).toBeChecked();
     await refreshRosterOnFocus(page);
-    await expect(
-      page
-        .getByRole("alert")
-        .filter({ hasText: "Выделение снято, потому что изменился список студентов." }),
-    ).toHaveCount(1);
+
+    const warning = page
+      .getByRole("alert")
+      .filter({ hasText: "Выделение снято, потому что изменился список студентов." });
+
+    await expect(warning).toHaveCount(1);
     await expect(page.getByText(/Выбрано:/)).toHaveCount(0);
+    await page.clock.runFor(5000);
+    await expect(warning).toBeVisible();
+    await warning.getByRole("button", { name: "Закрыть уведомление" }).click();
+    await expect(warning).toHaveCount(0);
   });
 }
 

@@ -10,6 +10,12 @@ export function notifyError(message: string) {
   notifications.show({ message, color: "red", role: "alert", closeButtonProps });
 }
 
-export function notifyWarning(message: string) {
-  notifications.show({ message, color: "yellow", role: "alert", closeButtonProps });
+export function notifySelectionCleared() {
+  notifications.show({
+    message: "Выделение снято, потому что изменился список студентов.",
+    color: "yellow",
+    role: "alert",
+    autoClose: false,
+    closeButtonProps,
+  });
 }
