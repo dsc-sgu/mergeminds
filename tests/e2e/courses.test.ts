@@ -111,7 +111,7 @@ async function expectRemovalCountdown(button: Locator, label: string) {
   await expect(button).toBeEnabled();
 }
 
-test("подгруппы и выбор студентов", async ({ page }) => {
+test("подгруппы и выбор студентов", async ({ page, holdRequest }) => {
   await login(page);
   const id = await fixture();
 
@@ -155,7 +155,11 @@ test("подгруппы и выбор студентов", async ({ page }) => 
   await expect(page.getByRole("option", { name: "Подгруппа 1" })).toHaveCount(0);
   await page.getByRole("option", { name: "Практика" }).click();
   await page.getByRole("button", { name: "Перевести", exact: true }).click();
+
   await expect(row).toContainText("Практика");
+  await expect(page.getByText("Перевод выполнен")).toBeVisible();
+  await expect(row.getByRole("checkbox")).not.toBeChecked();
+  await expect(page.getByText(/Выделение снято/)).toHaveCount(0);
 
   await page.getByRole("button", { name: "Подгруппа 1", exact: true }).click();
   await expect(page).toHaveURL(/students\?groupId=\d+$/);
@@ -185,8 +189,23 @@ test("подгруппы и выбор студентов", async ({ page }) => 
 
   await exclude.click();
   await expectRemovalCountdown(confirm, "Исключить из курса");
-  await confirm.click();
+
+  // Состав уже обновлён, а собственная мутация ещё ждёт данные курса.
+  const details = await holdRequest("**/rpc/courses/get");
+
+  try {
+    await confirm.click();
+    await details.requested;
+    await expect(page.getByText("Студентов пока нет")).toBeVisible();
+    await expect(dialog).toBeVisible();
+    await expect(page.getByText(/Выделение снято/)).toHaveCount(0);
+  } finally {
+    details.release();
+  }
+
   await expect(row).toHaveCount(0);
+  await expect(page.getByText("Участие прекращено")).toBeVisible();
+  await expect(page.getByText(/Выделение снято/)).toHaveCount(0);
 });
 
 async function openRosterInTwoTabs(page: Page, id: string) {
@@ -204,6 +223,88 @@ async function openRosterInTwoTabs(page: Page, id: string) {
 
   return { other, deleteSecond };
 }
+
+async function refreshRosterOnFocus(page: Page) {
+  const refreshed = page.waitForResponse("**/rpc/courses/roster");
+
+  await page.evaluate(() =>
+    document.dispatchEvent(new Event("visibilitychange", { bubbles: true })),
+  );
+  await refreshed;
+}
+
+for (const action of ["перевод", "исключение"]) {
+  test(`выделение снимается с предупреждением после обновления состава: ${action} в другой вкладке`, async ({
+    page,
+  }) => {
+    const id = await fixture();
+    const { other } = await openRosterInTwoTabs(page, id);
+    const checkbox = page.getByRole("checkbox", { name: /Выбрать:/ });
+
+    await checkbox.check();
+    await other.getByRole("button", { name: /Действия:/ }).click();
+    if (action === "перевод") {
+      await other.getByRole("menuitem", { name: "Перевести в «Подгруппа 2»" }).click();
+      await expect(other.getByText("Перевод выполнен")).toBeVisible();
+    } else {
+      await other.getByRole("menuitem", { name: "Исключить из курса" }).click();
+      await other.getByRole("dialog").getByRole("button", { name: "Исключить из курса" }).click();
+      await expect(other.getByText("Участие прекращено")).toBeVisible();
+    }
+
+    await expect(checkbox).toBeChecked();
+    await refreshRosterOnFocus(page);
+    await expect(
+      page
+        .getByRole("alert")
+        .filter({ hasText: "Выделение снято, потому что изменился список студентов." }),
+    ).toHaveCount(1);
+    await expect(page.getByText(/Выбрано:/)).toHaveCount(0);
+  });
+}
+
+test("выделение и цель сохраняются при ошибках перевода и исключения", async ({ page }) => {
+  const id = await fixture();
+
+  await login(page);
+  await page.goto("/courses/" + id + "/students");
+  const checkbox = page.getByRole("checkbox", { name: /Выбрать:/ });
+  const target = page.getByPlaceholder("Подгруппа");
+
+  await checkbox.check();
+  await page.getByRole("button", { name: "Добавить подгруппу" }).click();
+  await page.getByRole("button", { name: "Переименовать Подгруппа 2" }).click();
+  await page.getByLabel("Название подгруппы").fill("Практика");
+  await page.getByLabel("Название подгруппы").press("Enter");
+
+  await expect(page.getByRole("button", { name: "Практика", exact: true })).toBeVisible();
+  await expect(checkbox).toBeChecked();
+  await target.click();
+  await page.getByRole("option", { name: "Практика" }).click();
+  await page.route("**/rpc/courses/moveStudents", (route) => route.fulfill({ status: 500 }));
+  await page.getByRole("button", { name: "Перевести", exact: true }).click();
+
+  const error = page.getByText("Не удалось сохранить изменения");
+
+  await expect(error).toBeVisible();
+  await expect(checkbox).toBeChecked();
+  await expect(target).toHaveValue("Практика");
+  await page
+    .getByRole("alert")
+    .filter({ hasText: "Не удалось сохранить изменения" })
+    .getByRole("button", { name: "Закрыть уведомление" })
+    .click();
+  await expect(error).toBeHidden();
+
+  await page.route("**/rpc/courses/removeStudents", (route) => route.abort());
+  await page.getByRole("button", { name: "Исключить из курса" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Исключить из курса" }).click();
+
+  await expect(error).toBeVisible();
+  await expect(checkbox).toBeChecked();
+  await expect(target).toHaveValue("Практика");
+  await expect(page.getByText(/Выделение снято/)).toHaveCount(0);
+});
 
 test("конфликт удаления подгруппы обновляет состав после изменений в другой вкладке", async ({
   page,
@@ -267,12 +368,18 @@ test("фильтр подгрупп сохраняется в URL и сбрас�
   await page.reload();
   await expect(first).toHaveAttribute("aria-pressed", "true");
 
+  await checkbox.check();
   await all.click();
+  await expect(checkbox).not.toBeChecked();
+  await expect(page.getByText(/Выделение снято/)).toHaveCount(0);
   await expect(page).toHaveURL(/\/students$/);
+
   await checkbox.check();
   await page.goBack();
+
   await expect(first).toHaveAttribute("aria-pressed", "true");
   await expect(checkbox).not.toBeChecked();
+  await expect(page.getByText(/Выделение снято/)).toHaveCount(0);
 
   await page.goto(path + "?groupId=invalid");
   await expect(all).toHaveAttribute("aria-pressed", "true");
@@ -316,11 +423,45 @@ test("массовый перевод исключает все исходные
     await page.getByRole("option", { name: "Практика" }).click();
     await expect(page.getByRole("button", { name: "Перевести", exact: true })).toBeEnabled();
 
-    await page.getByRole("row").filter({ hasText: email }).click();
+    const other = await page.context().newPage();
+
+    await other.goto("/courses/" + id + "/students");
+    await other.getByRole("row").filter({ hasText: email }).getByRole("button").click();
+    await other.getByRole("menuitem", { name: "Перевести в «Подгруппа 3»" }).click();
+    await expect(other.getByText("Перевод выполнен")).toBeVisible();
+    await refreshRosterOnFocus(page);
+
+    const second = page.getByRole("row").filter({ hasText: email });
+
+    await expect(second).toContainText("Подгруппа 3");
+    await expect(page.getByText("Выбрано: 1")).toBeVisible();
+    await expect(target).toHaveValue("Практика");
+    await expect(page.getByText(/Выделение снято/)).toHaveCount(0);
+
+    await target.click();
+    await page.getByRole("option", { name: "Подгруппа 3" }).click();
+    await second.click();
+
     await expect(target).toHaveValue("");
     await expect(page.getByRole("button", { name: "Перевести", exact: true })).toBeDisabled();
     await target.click();
-    await expect(page.getByRole("option")).toHaveText(["Подгруппа 3"]);
+    await expect(page.getByRole("option")).toHaveText(["Практика"]);
+
+    await page.keyboard.press("Escape");
+    await page.getByRole("button", { name: "Исключить из курса" }).click();
+    await expect(page.getByRole("dialog")).toContainText(email);
+    await expect(
+      page.getByRole("dialog").getByRole("button", { name: "Исключить из курса" }),
+    ).toBeEnabled();
+
+    await other.getByRole("row").filter({ hasText: email }).getByRole("button").click();
+    await other.getByRole("menuitem", { name: "Перевести в «Практика»" }).click();
+    await expect(other.getByRole("row").filter({ hasText: email })).toContainText("Практика");
+    await refreshRosterOnFocus(page);
+
+    await expect(page.getByText(/Выделение снято/)).toBeVisible();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(page.getByRole("checkbox", { checked: true })).toHaveCount(0);
   } finally {
     await pool.query("delete from memberships where course_id=$1", [id]);
     await pool.query("delete from users where email=$1", [email]);

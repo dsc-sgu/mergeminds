@@ -9,3 +9,7 @@ export function notifySuccess(message: string) {
 export function notifyError(message: string) {
   notifications.show({ message, color: "red", role: "alert", closeButtonProps });
 }
+
+export function notifyWarning(message: string) {
+  notifications.show({ message, color: "yellow", role: "alert", closeButtonProps });
+}
