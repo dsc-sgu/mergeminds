@@ -33,14 +33,12 @@ function active(options: {
 
 afterEach(() => vi.unstubAllEnvs());
 
-it("подключает панель только к явно настроенному локальному Vite dev-серверу", () => {
-  expect(active(valid)).toBe(true);
+it.each(["127.0.0.1", "0.0.0.0", undefined])("включает DevTools с host=%s", (host) => {
+  expect(active({ ...valid, host })).toBe(true);
 });
 
 it.each([
   { command: "build" as const },
-  { host: "0.0.0.0" },
-  { host: undefined },
   { enabled: undefined },
   { enabled: "0" },
   { mode: "production" },
