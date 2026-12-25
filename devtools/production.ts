@@ -26,7 +26,7 @@ await test("production-артефакты и HTTP не содержат DevTools
       HOST: "127.0.0.1",
       PORT: "0",
       DATABASE_URL: "postgres://unused:unused@127.0.0.1:1/mm",
-      MM_DEVTOOLS_TOKEN: "a".repeat(64),
+      MM_DEVTOOLS: "1",
     },
   });
   const closed = once(server, "close");
@@ -41,7 +41,7 @@ await test("production-артефакты и HTTP не содержат DevTools
     const page = await fetch(`${origin}/courses/1/students`);
     const api = await fetch(`${origin}/__mm_devtools/generate?courseId=1&groupId=1&amount=1`, {
       method: "POST",
-      headers: { "x-mm-devtools-token": "a".repeat(64), Origin: origin },
+      headers: { Origin: origin },
     });
     const recovered = await fetch(`${origin}/devtools/panel.browser.tsx`);
 

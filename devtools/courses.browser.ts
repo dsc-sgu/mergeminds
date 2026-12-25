@@ -10,12 +10,7 @@ export const courses: ContractRouterClient<typeof coursesContract> = createORPCC
   path: ["courses"],
 });
 
-export async function generateStudents(
-  courseId: bigint,
-  groupId: string,
-  amount: number,
-  token: string,
-) {
+export async function generateStudents(courseId: bigint, groupId: string, amount: number) {
   const search = new URLSearchParams({
     courseId: String(courseId),
     groupId,
@@ -23,7 +18,6 @@ export async function generateStudents(
   });
   const response = await fetch(`${GENERATE_PATH}?${search}`, {
     method: "POST",
-    headers: { "x-mm-devtools-token": token },
   });
 
   if (!response.ok) {

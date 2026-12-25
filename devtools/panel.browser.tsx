@@ -7,7 +7,6 @@ import {
   Fieldset,
   Group,
   NumberInput,
-  PasswordInput,
   Select,
   Stack,
   Tabs,
@@ -135,7 +134,6 @@ function StudentTools({ courseId, roster, run, busy }: EditorProps) {
   const [studentId, setStudent] = useState<string | null>(null);
   const [groupId, setGroup] = useState<string | null>(null);
   const [amount, setAmount] = useState<number | string>(10);
-  const [token, setToken] = useState("");
   const student = roster.students.find(({ id }) => String(id) === studentId);
   const group = roster.groups.find(({ id }) => String(id) === groupId);
 
@@ -197,16 +195,9 @@ function StudentTools({ courseId, roster, run, busy }: EditorProps) {
             value={amount}
             onChange={setAmount}
           />
-          <PasswordInput
-            label="Ключ DevTools"
-            value={token}
-            onChange={(event) => setToken(event.currentTarget.value)}
-          />
           <Button
-            disabled={busy || !groupId || !group || !token || typeof amount !== "number"}
-            onClick={() =>
-              void run(() => generateStudents(courseId, groupId!, Number(amount), token))
-            }
+            disabled={busy || !groupId || !group || typeof amount !== "number"}
+            onClick={() => void run(() => generateStudents(courseId, groupId!, Number(amount)))}
           >
             Добавить в целевую подгруппу
           </Button>

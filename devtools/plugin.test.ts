@@ -7,8 +7,8 @@ const valid = {
   mode: "development",
   host: "127.0.0.1",
   nodeEnv: "development",
+  enabled: "1",
   database: "postgres://mm:mm@127.0.0.1:54329/mm",
-  token: "aa".repeat(32),
 } as const;
 
 function active(options: {
@@ -16,12 +16,12 @@ function active(options: {
   mode: string;
   host?: string;
   nodeEnv: string;
+  enabled?: string;
   database: string;
-  token: string;
 }) {
   vi.stubEnv("NODE_ENV", options.nodeEnv);
   vi.stubEnv("DATABASE_URL", options.database);
-  vi.stubEnv("MM_DEVTOOLS_TOKEN", options.token);
+  vi.stubEnv("MM_DEVTOOLS", options.enabled);
 
   const apply = devTools().apply;
   const config: UserConfig = { server: options.host ? { host: options.host } : undefined };
@@ -41,13 +41,11 @@ it.each([
   { command: "build" as const },
   { host: "0.0.0.0" },
   { host: undefined },
+  { enabled: undefined },
+  { enabled: "0" },
   { mode: "production" },
   { nodeEnv: "production" },
   { database: "postgres://mm:mm@db.example:54329/mm" },
-  { token: "" },
-  { token: "a".repeat(63) },
-  { token: "a".repeat(65) },
-  { token: "g".repeat(64) },
 ])("игнорирует запуск с настройками %j", (patch) => {
   expect(active({ ...valid, ...patch })).toBe(false);
 });

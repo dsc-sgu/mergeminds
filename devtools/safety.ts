@@ -1,5 +1,3 @@
-import { timingSafeEqual } from "node:crypto";
-
 export function isDevDatabase(value: string | undefined) {
   const url = URL.parse(value ?? "");
 
@@ -13,24 +11,13 @@ export function isDevDatabase(value: string | undefined) {
   );
 }
 
-export function isAuthorized(
-  request: { peer?: string; host?: string; origin?: string; token?: string },
-  secret: string,
-) {
-  const { peer, host, origin, token } = request;
+export function isLocalRequest(request: { peer?: string; host?: string; origin?: string }) {
+  const { peer, host, origin } = request;
 
-  if (
-    peer !== "127.0.0.1" ||
-    !host ||
-    !/^127\.0\.0\.1:\d+$/.test(host) ||
-    origin !== `http://${host}` ||
-    !token
-  ) {
-    return false;
-  }
-
-  const expected = Buffer.from(secret);
-  const provided = Buffer.from(token);
-
-  return provided.length === expected.length && timingSafeEqual(provided, expected);
+  return (
+    peer === "127.0.0.1" &&
+    host !== undefined &&
+    /^127\.0\.0\.1:\d+$/.test(host) &&
+    origin === `http://${host}`
+  );
 }
