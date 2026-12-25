@@ -17,7 +17,7 @@ export function isLocalRequest(request: { peer?: string; host?: string; origin?:
   return (
     peer === "127.0.0.1" &&
     host !== undefined &&
-    /^127\.0\.0\.1:\d+$/.test(host) &&
+    /^(?:127\.0\.0\.1|localhost):\d+$/.test(host) &&
     origin === `http://${host}`
   );
 }
