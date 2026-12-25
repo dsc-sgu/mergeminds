@@ -3,6 +3,7 @@ import { defineConfig } from "vite";
 import { tanstackStart } from "@tanstack/react-start/plugin/vite";
 import { nitro } from "nitro/vite";
 import react from "@vitejs/plugin-react";
+import { devTools } from "./devtools/plugin.ts";
 
 export default defineConfig(({ command }) => ({
   plugins: [
@@ -41,6 +42,7 @@ export default defineConfig(({ command }) => ({
       serverEntry: "./src/app/server-entry.server.ts",
       plugins: ["./src/app/lifecycle.server.ts"],
     }),
+    devTools(),
     react(),
   ],
 }));
