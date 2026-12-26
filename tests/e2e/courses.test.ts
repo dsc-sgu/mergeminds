@@ -382,7 +382,7 @@ for (const action of ["перевод", "исключение"]) {
       .filter({ hasText: "Выделение снято, потому что изменился список студентов." });
 
     await expect(warning).toHaveCount(1);
-    await expect(page.getByText(/Выбрано:/)).toHaveCount(0);
+    await expect(page.getByText(/Выбрано:/)).toBeHidden();
     await page.clock.runFor(5000);
     await expect(warning).toBeVisible();
     await warning.getByRole("button", { name: "Закрыть уведомление" }).click();
@@ -579,7 +579,7 @@ test("массовый перевод исключает все исходные
     await selectAll.check();
     await expect(page.getByText("Выбрано: 2")).toBeVisible();
     await selectAll.uncheck();
-    await expect(page.getByText(/Выбрано:/)).toHaveCount(0);
+    await expect(page.getByText(/Выбрано:/)).toBeHidden();
 
     await selectAll.check();
     await second.getByRole("checkbox").uncheck();
@@ -1132,20 +1132,22 @@ test("панель действий остаётся видимой и не ос
     await page.goto("/courses/" + id + "/students");
     const last = page.getByRole("row").last();
     const panel = page.locator(".course-bulk");
+    const root = page.locator(".mm-root");
 
-    await page.getByRole("checkbox", { name: "Выбрать всех в списке" }).check();
+    const position = () => root.evaluate((el) => [el.scrollTop, el.scrollHeight]);
 
     for (const width of [1280, 390]) {
       await page.setViewportSize({ width, height: 800 });
-      await page.locator(".mm-root").evaluate((root) => root.scrollTo(0, 0));
-      await expect(last).not.toBeInViewport();
-      await expect(panel).toBeInViewport({ ratio: 1 });
-
-      await page.locator(".mm-root").evaluate((root) => root.scrollTo(0, root.scrollHeight));
+      await root.evaluate((el) => el.scrollTo(0, el.scrollHeight));
       await expect(last).toBeInViewport();
-      await expect(panel).toBeInViewport({ ratio: 1 });
-
+      const before = await position();
       const row = (await last.boundingBox())!;
+
+      await last.getByRole("checkbox").check();
+      await expect(panel).toBeVisible();
+      expect(await position()).toEqual(before);
+      expect((await last.boundingBox())!.y).toBe(row.y);
+
       const actions = (await panel.boundingBox())!;
       const gap = actions.y - row.y - row.height;
       const bottom = page.viewportSize()!.height - actions.y - actions.height;
@@ -1153,10 +1155,21 @@ test("панель действий остаётся видимой и не ос
       expect(Math.abs(bottom - 16)).toBeLessThanOrEqual(1);
       expect(gap).toBeGreaterThanOrEqual(0);
       expect(gap).toBeLessThan(40);
-    }
 
-    await page.getByRole("button", { name: "Сбросить" }).click();
-    await expect(panel).toHaveCount(0);
+      await page.getByRole("button", { name: "Сбросить" }).click();
+      await expect(panel).toBeHidden();
+      await expect(page.getByRole("button", { name: "Сбросить" })).toHaveCount(0);
+      expect(await position()).toEqual(before);
+      expect((await last.boundingBox())!.y).toBe(row.y);
+
+      await root.evaluate((el) => el.scrollTo(0, 0));
+      await expect(last).not.toBeInViewport();
+      const all = page.getByRole("checkbox", { name: "Выбрать всех в списке" });
+
+      await all.check();
+      await expect(panel).toBeInViewport({ ratio: 1 });
+      await all.uncheck();
+    }
   } finally {
     await pool.query("delete from memberships where course_id=$1", [id]);
     await pool.query("delete from users where email like $1", [prefix + "%"]);

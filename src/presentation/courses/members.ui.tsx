@@ -203,7 +203,7 @@ function Students({
         move={move}
         onRemove={setStudentsToRemove}
       />
-      {table.selection.size > 0 && (
+      {table.visible.length > 0 && (
         <StudentBulkActions
           {...transfer}
           count={table.selection.size}
@@ -349,11 +349,12 @@ function StudentBulkActions({
   const options = targets.map(({ id, name }) => ({ value: id, label: name }));
 
   return (
-    <Paper withBorder shadow="md" p="sm" className="course-bulk">
+    <Paper withBorder shadow="md" p="sm" className="course-bulk" inert={count === 0}>
       <Group justify="space-between" gap="xs">
         <Group gap="xs">
           <Text size="sm">Выбрано: {count}</Text>
           <Select<bigint>
+            key={count === 0 ? "empty" : "selected"}
             w={180}
             aria-label="Целевая подгруппа"
             placeholder="Подгруппа"
