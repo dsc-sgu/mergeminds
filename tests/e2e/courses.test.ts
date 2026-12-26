@@ -1111,6 +1111,25 @@ test("валидация редактора, выбор эмодзи и безо
   await expectMarkdown(text, source);
 });
 
+test("в коротком списке панель действий прижата к низу окна", async ({ page }) => {
+  const id = await fixture();
+
+  await login(page);
+  await page.goto("/courses/" + id + "/students");
+  const row = page.getByRole("row").last();
+
+  await row.getByRole("checkbox").check();
+
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 950 });
+    const panel = (await page.locator(".course-bulk").boundingBox())!;
+    const student = (await row.boundingBox())!;
+
+    expect(Math.abs(950 - panel.y - panel.height - 16)).toBeLessThanOrEqual(1);
+    expect(student.y + student.height).toBeLessThan(panel.y);
+  }
+});
+
 test("панель действий остаётся видимой и не оставляет пустоты после таблицы", async ({ page }) => {
   const id = await fixture();
   const { pool } = database();

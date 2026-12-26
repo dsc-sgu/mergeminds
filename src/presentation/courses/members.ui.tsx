@@ -194,7 +194,7 @@ function Students({
   }
 
   return (
-    <Stack gap="lg">
+    <Stack className="course-students" gap="lg">
       <Groups id={id} roster={roster} activeGroupId={activeGroupId} onGroupSelect={onGroupSelect} />
       <StudentTable
         {...table}
