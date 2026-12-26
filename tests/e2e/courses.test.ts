@@ -426,7 +426,18 @@ test("массовый перевод исключает все исходные
     await page.getByRole("button", { name: "Добавить подгруппу" }).click();
     await expect(page.getByText("Подгруппа создана")).toBeVisible();
 
-    await page.getByRole("row").filter({ hasText: "ivan@example.test" }).click();
+    const selectAll = page.getByRole("checkbox", { name: "Выбрать всех в списке" });
+    const second = page.getByRole("row").filter({ hasText: email });
+
+    await selectAll.check();
+    await expect(page.getByText("Выбрано: 2")).toBeVisible();
+    await selectAll.uncheck();
+    await expect(page.getByText(/Выбрано:/)).toHaveCount(0);
+
+    await selectAll.check();
+    await second.getByRole("checkbox").uncheck();
+    await expect(page.getByText("Выбрано: 1")).toBeVisible();
+
     const target = page.getByPlaceholder("Подгруппа");
 
     await expect(target).toBeEnabled();
@@ -442,8 +453,6 @@ test("массовый перевод исключает все исходные
     await other.getByRole("menuitem", { name: "Перевести в «Подгруппа 3»" }).click();
     await expect(other.getByText("Перевод выполнен")).toBeVisible();
     await refreshRosterOnFocus(page);
-
-    const second = page.getByRole("row").filter({ hasText: email });
 
     await expect(second).toContainText("Подгруппа 3");
     await expect(page.getByText("Выбрано: 1")).toBeVisible();
