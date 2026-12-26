@@ -156,7 +156,7 @@ function StudentTable({
   const visibleStudentGroupIds = new Map(visible.map((s) => [s.id, s.groupId]));
 
   const selection = selectionState === "invalidated" ? [] : selectionState;
-  const selectionChanged = selection.some(
+  const isSelectionStale = selection.some(
     (student) => visibleStudentGroupIds.get(student.id) !== student.groupId,
   );
 
@@ -178,7 +178,7 @@ function StudentTable({
   }
 
   // Собственная мутация обновляет состав до вызова onSuccess. Дожидаемся её результата.
-  if (selectionChanged && !isPending) {
+  if (isSelectionStale && !isPending) {
     clearSelection("invalidated");
   }
 
