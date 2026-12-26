@@ -201,6 +201,30 @@ test("переименование блокирует изменения под�
   await expect(button("Удалить Практика")).toBeEnabled();
 });
 
+test("клики по краям ячеек выделяют студента, а меню не меняет выбор", async ({ page }) => {
+  const id = await fixture();
+
+  await login(page);
+  await page.goto("/courses/" + id + "/students");
+  const row = page.getByRole("row").filter({ hasText: "ivan@example.test" });
+  const cells = row.getByRole("cell");
+  const checkbox = row.getByRole("checkbox");
+  const padding = { position: { x: 2, y: 2 } };
+
+  await cells.first().click(padding);
+  await expect(checkbox).toBeChecked();
+  await cells.last().click(padding);
+  await expect(checkbox).not.toBeChecked();
+  await checkbox.click();
+  await expect(checkbox).toBeChecked();
+
+  await row.getByRole("button", { name: /Действия:/ }).click();
+  await expect(checkbox).toBeChecked();
+  await page.getByRole("menuitem", { name: "Исключить из курса" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Отмена" }).click();
+  await expect(checkbox).toBeChecked();
+});
+
 test("подгруппы и выбор студентов", async ({ page, holdRequest }) => {
   await login(page);
   const id = await fixture();
