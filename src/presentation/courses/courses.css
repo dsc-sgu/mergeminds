@@ -21,9 +21,16 @@
 }
 main:has(.course-bulk) {
   --course-bulk-offset: 16px;
-  padding-bottom: var(--course-bulk-offset);
+  --mm-page-bottom: var(--course-bulk-offset);
+}
+.course-page:has(.course-bulk) {
+  min-height: var(--mm-page-height);
+}
+.course-students {
+  flex-grow: 1;
 }
 .course-bulk {
+  margin-top: auto;
   position: sticky;
   bottom: var(--course-bulk-offset);
   z-index: 90;
