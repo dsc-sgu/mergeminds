@@ -17,6 +17,8 @@ export function reportError(error: unknown) {
     case "NOT_FOUND":
       return notifyError("Курс не найден");
     default:
+      console.error(error);
+
       return notifyError("Не удалось сохранить изменения");
   }
 }
