@@ -35,9 +35,11 @@ await test("проекты не пересекаются и вместе вкл�
   const integration = list("integration");
   const all = list();
   const files = [...unit, ...integration].map(({ file }) => file);
-  const expected = globSync(["src/**/*.test.ts", "tests/helpers/**/*.test.ts"]).map((file) =>
-    resolve(file),
-  );
+  const expected = globSync([
+    "devtools/**/*.test.ts",
+    "src/**/*.test.ts",
+    "tests/helpers/**/*.test.ts",
+  ]).map((file) => resolve(file));
 
   assert.ok(unit.length > 0);
   assert.ok(integration.length > 0);

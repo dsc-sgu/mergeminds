@@ -36,8 +36,10 @@ jobs:
       - run: pnpm db:seed
       - run: env -u DATABASE_URL pnpm build
       - run: pnpm test:runtime
+      - run: node --test devtools/production.ts
       - run: pnpm test:bundle
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm test:browser
+      - run: node devtools/run-browser.ts
       - run: PLAYWRIGHT_PRODUCTION=true pnpm test:e2e
       - run: lychee --no-progress README.md docs/**/*.md
