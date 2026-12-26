@@ -274,10 +274,11 @@ function StudentTable({
               style={{ cursor: "pointer" }}
               onClick={() => toggle(student)}
             >
-              <Table.Td onClick={(e) => e.stopPropagation()}>
+              <Table.Td>
                 <Checkbox
                   aria-label={"Выбрать: " + student.fullName + " " + student.email}
                   checked={selection.has(student.id)}
+                  onClick={(e) => e.stopPropagation()}
                   onChange={() => toggle(student)}
                 />
               </Table.Td>
@@ -285,10 +286,11 @@ function StudentTable({
                 <MemberIdentity person={student} />
               </Table.Td>
               <Table.Td style={{ overflowWrap: "anywhere" }}>{names.get(student.groupId)}</Table.Td>
-              <Table.Td onClick={(e) => e.stopPropagation()}>
+              <Table.Td>
                 <Menu position="bottom-end">
                   <Menu.Target>
                     <ActionIcon
+                      onClick={(e) => e.stopPropagation()}
                       aria-label={"Действия: " + student.fullName + " " + student.email}
                       variant="subtle"
                       color="gray"
@@ -297,7 +299,7 @@ function StudentTable({
                       <DotsThreeIcon size={20} />
                     </ActionIcon>
                   </Menu.Target>
-                  <Menu.Dropdown>
+                  <Menu.Dropdown onClick={(e) => e.stopPropagation()}>
                     {groups
                       .filter((g) => g.id !== student.groupId)
                       .map((g) => (
