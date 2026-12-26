@@ -1,7 +1,12 @@
 import { ORPCError } from "@orpc/client";
-import { type QueryClient, useMutation, useQueryClient } from "@tanstack/react-query";
+import {
+  type QueryClient,
+  useIsMutating,
+  useMutation,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { invalidateAfterStudentRemoval, invalidateRoster } from "./cache.ui.ts";
-import { rpc } from "./client.ui.ts";
+import { groupMutationKey, rpc } from "./client.ui.ts";
 import { reportError } from "./mutations.ui.ts";
 import { notifyError } from "./notices.ui.ts";
 
@@ -15,32 +20,46 @@ function handleRosterError(cache: QueryClient, courseId: bigint, error: unknown)
   reportError(error);
 }
 
-export function useGroupMutations() {
+export function useIsGroupMutating(courseId: bigint) {
+  return useIsMutating({ mutationKey: groupMutationKey(courseId) }) > 0;
+}
+
+export function useAddGroup(courseId: bigint) {
   const cache = useQueryClient();
 
-  const addGroup = useMutation({
-    ...rpc.addGroup.mutationOptions(),
-    onSuccess: (_, { courseId }) => invalidateRoster(cache, courseId),
+  return useMutation({
+    mutationKey: [...groupMutationKey(courseId), "add"],
+    mutationFn: () => rpc.addGroup.call({ courseId }),
+    onSuccess: () => invalidateRoster(cache, courseId),
     onError: reportError,
   });
+}
 
-  const renameGroup = useMutation({
-    ...rpc.renameGroup.mutationOptions(),
-    onSuccess: (_, { courseId }) => invalidateRoster(cache, courseId),
-    onError: (error, { courseId }) => {
+export function useRenameGroup(courseId: bigint, groupId: bigint, onNameTaken: () => void) {
+  const cache = useQueryClient();
+
+  return useMutation({
+    mutationKey: [...groupMutationKey(courseId), "rename"],
+    mutationFn: (name: string) => rpc.renameGroup.call({ courseId, groupId, name }),
+    onSuccess: () => invalidateRoster(cache, courseId),
+    onError: (error) => {
       if (error instanceof ORPCError && error.code === "GROUP_EXISTS") {
-        // Форма показывает ошибку у поля названия.
-        return;
+        return onNameTaken();
       }
 
       return handleRosterError(cache, courseId, error);
     },
   });
+}
 
-  const deleteGroup = useMutation({
-    ...rpc.deleteGroup.mutationOptions(),
-    onSuccess: (_, { courseId }) => invalidateRoster(cache, courseId),
-    onError: (error, { courseId }) => {
+export function useDeleteGroup(courseId: bigint) {
+  const cache = useQueryClient();
+
+  return useMutation({
+    mutationKey: [...groupMutationKey(courseId), "delete"],
+    mutationFn: (groupId: bigint) => rpc.deleteGroup.call({ courseId, groupId }),
+    onSuccess: () => invalidateRoster(cache, courseId),
+    onError: (error) => {
       if (error instanceof ORPCError && error.code === "HAS_STUDENTS") {
         notifyError("Сначала переведите или исключите студентов.");
 
@@ -56,8 +75,6 @@ export function useGroupMutations() {
       return handleRosterError(cache, courseId, error);
     },
   });
-
-  return { addGroup, renameGroup, deleteGroup };
 }
 
 export function useRemoveTeacher() {

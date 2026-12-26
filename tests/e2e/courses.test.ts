@@ -111,6 +111,96 @@ async function expectRemovalCountdown(button: Locator, label: string) {
   await expect(button).toBeEnabled();
 }
 
+test("создание и удаление подгруппы блокируют переименование до ответа", async ({
+  page,
+  holdRequest,
+}) => {
+  const id = await fixture();
+
+  await login(page);
+  await page.goto("/courses/" + id + "/students");
+  const add = page.getByRole("button", { name: "Добавить подгруппу" });
+  const rename = page.getByRole("button", { name: "Переименовать Подгруппа 1" });
+  const remove = page.getByRole("button", { name: "Удалить Подгруппа 2" });
+
+  for (const [operation, button] of [
+    ["addGroup", add],
+    ["deleteGroup", remove],
+  ] as const) {
+    const request = await holdRequest("**/rpc/courses/" + operation);
+
+    try {
+      await button.click();
+      await request.requested;
+      await expect(add).toBeDisabled();
+      await expect(rename).toBeDisabled();
+    } finally {
+      request.release();
+    }
+
+    await expect(rename).toBeEnabled();
+  }
+
+  await expect(remove).toHaveCount(0);
+});
+
+test("переименование блокирует изменения подгрупп только в своём курсе", async ({
+  page,
+  holdRequest,
+}) => {
+  const first = await fixture();
+  const second = await fixture();
+
+  await login(page);
+  const openStudents = async (id: string) => {
+    await page.locator(`main a[href="/courses/${id}"]`).click();
+    await page.getByRole("tab", { name: "Студенты" }).click();
+  };
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  const add = button("Добавить подгруппу");
+  const rename = button("Переименовать Подгруппа 1");
+  const remove = button("Удалить Подгруппа 2");
+
+  await openStudents(first);
+  await add.click();
+  await expect(remove).toBeEnabled();
+  const request = await holdRequest("**/rpc/courses/renameGroup");
+
+  try {
+    await button("Переименовать Подгруппа 2").click();
+    const field = page.getByLabel("Название подгруппы");
+
+    await field.fill("Практика");
+    await field.press("Enter");
+    await request.requested;
+
+    await expect(add).toBeDisabled();
+    await expect(rename).toBeDisabled();
+    await expect(remove).toBeDisabled();
+    await expect(button("Подгруппа 1")).toBeEnabled();
+
+    await page.goBack();
+    await page.goBack();
+    await openStudents(second);
+    await expect(add).toBeEnabled();
+    await expect(rename).toBeEnabled();
+
+    await page.goBack();
+    await page.goBack();
+    await openStudents(first);
+    await expect(add).toBeDisabled();
+    await expect(rename).toBeDisabled();
+    await expect(remove).toBeDisabled();
+  } finally {
+    request.release();
+  }
+
+  await expect(button("Практика")).toBeVisible();
+  await expect(add).toBeEnabled();
+  await expect(rename).toBeEnabled();
+  await expect(button("Удалить Практика")).toBeEnabled();
+});
+
 test("подгруппы и выбор студентов", async ({ page, holdRequest }) => {
   await login(page);
   const id = await fixture();
@@ -128,6 +218,8 @@ test("подгруппы и выбор студентов", async ({ page, holdR
   await field.fill(" подгруппа 1 ");
   await field.press("Enter");
   await expect(page.getByText("Подгруппа с таким названием уже есть")).toBeVisible();
+
+  await expect(page.getByText("Не удалось сохранить изменения")).toHaveCount(0);
 
   await field.fill("  Практика  ");
   await expect(page.getByText("Подгруппа с таким названием уже есть")).toHaveCount(0);
