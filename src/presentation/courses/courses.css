@@ -30,3 +30,7 @@ main:has(.course-bulk) {
   max-height: 45dvh;
   overflow: auto;
 }
+/* Сохраняем высоту панели, даже когда выделение снято. */
+.course-bulk[inert] {
+  visibility: hidden;
+}
