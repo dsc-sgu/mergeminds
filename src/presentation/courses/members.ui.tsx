@@ -29,6 +29,7 @@ import { Groups } from "./groups.ui.tsx";
 type CourseRoster = CourseOutputs["roster"];
 type Teacher = CourseRoster["teachers"][number];
 type Students = CourseRoster["students"];
+type StudentSelection = Map<bigint, bigint>;
 type StudentRefs = CourseInputs["moveStudents"]["students"];
 
 function studentRefs(rows: Students): StudentRefs | null {
@@ -142,7 +143,9 @@ function StudentTable({
   groupId,
   onGroupSelect,
 }: GroupFilter & { id: bigint; roster: CourseRoster }) {
-  const [selectionState, setSelection] = useState<Students | "invalidated">([]);
+  const [selectionState, setSelection] = useState<StudentSelection | "invalidated">(
+    () => new Map(),
+  );
   const [targetGroupId, setTargetGroupId] = useState<string | null>(null);
   const [studentsToRemove, setStudentsToRemove] = useState<Students>();
 
@@ -153,15 +156,13 @@ function StudentTable({
   const activeGroupId = groups.some((group) => group.id === groupId) ? groupId : null;
   const visible = students.filter((s) => !activeGroupId || s.groupId === activeGroupId);
 
-  const visibleStudentGroupIds = new Map(visible.map((s) => [s.id, s.groupId]));
+  const selection = selectionState === "invalidated" ? new Map<bigint, bigint>() : selectionState;
+  const selectedStudents = visible.filter((student) => selection.has(student.id));
+  const isSelectionStale =
+    selectedStudents.length !== selection.size ||
+    selectedStudents.some((student) => selection.get(student.id) !== student.groupId);
 
-  const selection = selectionState === "invalidated" ? [] : selectionState;
-  const isSelectionStale = selection.some(
-    (student) => visibleStudentGroupIds.get(student.id) !== student.groupId,
-  );
-
-  const selected = new Set(selection.map((s) => s.id));
-  const sourceGroupIds = new Set(selection.map((student) => student.groupId));
+  const sourceGroupIds = new Set(selection.values());
   const options = groups
     .filter((group) => !sourceGroupIds.has(group.id))
     .map((g) => ({ value: String(g.id), label: g.name }));
@@ -172,7 +173,7 @@ function StudentTable({
   }
 
   function clearSelection(reason?: "invalidated") {
-    setSelection(reason ?? []);
+    setSelection(reason ?? new Map());
     setTargetGroupId(null);
     setStudentsToRemove(undefined);
   }
@@ -188,12 +189,22 @@ function StudentTable({
     }
   }, [selectionState]);
 
+  function toggleAll(checked: boolean) {
+    const rows = checked ? visible : [];
+
+    setSelection(new Map(rows.map(({ id, groupId }) => [id, groupId])));
+  }
+
   function toggle(student: Students[number]) {
-    setSelection(
-      selected.has(student.id)
-        ? selection.filter((s) => s.id !== student.id)
-        : [...selection, student],
-    );
+    const next = new Map(selection);
+
+    if (next.has(student.id)) {
+      next.delete(student.id);
+    } else {
+      next.set(student.id, student.groupId);
+    }
+
+    setSelection(next);
   }
 
   function move(rows: Students, to: bigint) {
@@ -234,7 +245,7 @@ function StudentTable({
   }
 
   return (
-    <Stack className="course-surface" gap="lg" pb={selection.length ? "45dvh" : 0}>
+    <Stack className="course-surface" gap="lg" pb={selection.size ? "45dvh" : 0}>
       <Groups id={id} roster={roster} activeGroupId={activeGroupId} onGroupSelect={onGroupSelect} />
       {visible.length === 0 ? (
         <Text c="dimmed">Студентов пока нет</Text>
@@ -246,9 +257,9 @@ function StudentTable({
                 <Table.Th w={40}>
                   <Checkbox
                     aria-label="Выбрать всех в списке"
-                    checked={selection.length === visible.length}
-                    indeterminate={selection.length > 0 && selection.length < visible.length}
-                    onChange={(e) => setSelection(e.currentTarget.checked ? visible : [])}
+                    checked={selection.size === visible.length}
+                    indeterminate={selection.size > 0 && selection.size < visible.length}
+                    onChange={(e) => toggleAll(e.currentTarget.checked)}
                   />
                 </Table.Th>
                 <Table.Th>Студент</Table.Th>
@@ -266,7 +277,7 @@ function StudentTable({
                   <Table.Td onClick={(e) => e.stopPropagation()}>
                     <Checkbox
                       aria-label={"Выбрать: " + student.fullName + " " + student.email}
-                      checked={selected.has(student.id)}
+                      checked={selection.has(student.id)}
                       onChange={() => toggle(student)}
                     />
                   </Table.Td>
@@ -316,11 +327,11 @@ function StudentTable({
           </Table>
         </Table.ScrollContainer>
       )}
-      {selection.length > 0 && (
+      {selection.size > 0 && (
         <Paper withBorder shadow="md" p="sm" className="course-bulk">
           <Group justify="space-between" gap="xs">
             <Group gap="xs">
-              <Text size="sm">Выбрано: {selection.length}</Text>
+              <Text size="sm">Выбрано: {selection.size}</Text>
               <Select
                 w={180}
                 aria-label="Целевая подгруппа"
@@ -335,7 +346,7 @@ function StudentTable({
                 loading={moveStudents.isPending}
                 onClick={() => {
                   if (targetGroupId) {
-                    move(selection, BigInt(targetGroupId));
+                    move(selectedStudents, BigInt(targetGroupId));
                   }
                 }}
               >
@@ -347,7 +358,7 @@ function StudentTable({
                 variant="light"
                 color="red"
                 disabled={isPending}
-                onClick={() => setStudentsToRemove(selection)}
+                onClick={() => setStudentsToRemove(selectedStudents)}
               >
                 Исключить из курса
               </Button>
