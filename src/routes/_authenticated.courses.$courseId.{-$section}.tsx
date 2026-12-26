@@ -2,15 +2,11 @@ import { createFileRoute, notFound } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { ORPCError } from "@orpc/client";
 import { Alert, Group, Stack, Tabs, Title, Text } from "@mantine/core";
-import { BookOpenIcon, ChalkboardTeacherIcon, GearSixIcon, UsersIcon } from "@phosphor-icons/react";
+import { BookOpenIcon } from "@phosphor-icons/react";
 import { z } from "zod";
 import { id } from "../domain/id.shared.ts";
-import {
-  details,
-  rosterQuery,
-  sections,
-  courseBreadcrumb,
-} from "../presentation/courses/client.ui.ts";
+import { details, rosterQuery, courseBreadcrumb } from "../presentation/courses/client.ui.ts";
+import { isCourseSection, sections } from "../presentation/courses/sections.ui.ts";
 import { Draft } from "../presentation/courses/status.ui.tsx";
 import { Markdown } from "../modules/markdown/public.ui.ts";
 import { CourseSettings } from "../presentation/courses/settings.ui.tsx";
@@ -28,7 +24,7 @@ export const Route = createFileRoute("/_authenticated/courses/$courseId/{-$secti
     if (
       !/^[1-9]\d{0,18}$/.test(courseId) ||
       !id.safeParse(BigInt(courseId)).success ||
-      (section && !["students", "teachers", "settings"].includes(section))
+      (section && !isCourseSection(section))
     ) {
       throw notFound();
     }
@@ -69,7 +65,6 @@ function Page() {
 
   const { data: course } = useSuspenseQuery(details(BigInt(courseId)));
   const base = courseBreadcrumb(course).href;
-  const icons = [UsersIcon, ChalkboardTeacherIcon, GearSixIcon];
 
   function selectGroup(value: bigint | null) {
     if (value === null) {
@@ -103,19 +98,11 @@ function Page() {
           <Tabs.Tab value="home" leftSection={<BookOpenIcon size={17} />}>
             О курсе
           </Tabs.Tab>
-          {sections(course).map((link, i) => {
-            const Icon = icons[i];
-
-            return (
-              <Tabs.Tab
-                key={link.href}
-                value={link.href.slice(base.length + 1)}
-                leftSection={<Icon size={17} />}
-              >
-                {link.label}
-              </Tabs.Tab>
-            );
-          })}
+          {sections(course).map(({ id, label, TabIcon }) => (
+            <Tabs.Tab key={id} value={id} leftSection={<TabIcon size={17} />}>
+              {label}
+            </Tabs.Tab>
+          ))}
         </Tabs.List>
       </Tabs>
       {!("description" in course) && (

@@ -945,6 +945,31 @@ test("смена статуса и удаление конфликтуют с п
   }
 });
 
+test("разделы курса совпадают во вкладках и боковом меню", async ({ page }) => {
+  const id = await fixture();
+  const base = "/courses/" + id;
+
+  await login(page);
+  await page.goto(base);
+
+  for (const [name, section] of [
+    ["Студенты", "students"],
+    ["Преподаватели", "teachers"],
+    ["Настройки", "settings"],
+  ]) {
+    const path = base + "/" + section;
+    const tab = page.getByRole("tab", { name, exact: true });
+
+    await expect(page.getByRole("link", { name, exact: true })).toHaveAttribute("href", path);
+    await tab.click();
+    await expect(page).toHaveURL(path);
+    await expect(tab).toHaveAttribute("aria-selected", "true");
+  }
+
+  await page.goto(base + "/unknown");
+  await expect(page.getByText("Страница не найдена")).toBeVisible();
+});
+
 test("студент не видит черновик и разделы управления по прямому URL", async ({ page }) => {
   const id = await fixture();
 
