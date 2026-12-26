@@ -1111,6 +1111,55 @@ test("валидация редактора, выбор эмодзи и безо
   await expectMarkdown(text, source);
 });
 
+test("панель действий остаётся видимой и не оставляет пустоты после таблицы", async ({ page }) => {
+  const id = await fixture();
+  const { pool } = database();
+  const prefix = crypto.randomUUID();
+
+  try {
+    await pool.query(
+      `with students as (
+        insert into users(full_name,email,created_at,updated_at)
+        select 'Студент ' || n, $2 || n || '@example.test', now(), now() from generate_series(1,20) n
+        returning id
+      )
+      insert into memberships(course_id,user_id,role,group_id)
+      select $1, students.id, 'student', g.id from students cross join student_groups g where g.course_id=$1`,
+      [id, prefix],
+    );
+
+    await login(page);
+    await page.goto("/courses/" + id + "/students");
+    const last = page.getByRole("row").last();
+    const panel = page.locator(".course-bulk");
+
+    await page.getByRole("checkbox", { name: "Выбрать всех в списке" }).check();
+
+    for (const width of [1280, 390]) {
+      await page.setViewportSize({ width, height: 800 });
+      await page.locator(".mm-root").evaluate((root) => root.scrollTo(0, 0));
+      await expect(last).not.toBeInViewport();
+      await expect(panel).toBeInViewport({ ratio: 1 });
+
+      await page.locator(".mm-root").evaluate((root) => root.scrollTo(0, root.scrollHeight));
+      await expect(last).toBeInViewport();
+      await expect(panel).toBeInViewport({ ratio: 1 });
+      const row = (await last.boundingBox())!;
+      const gap = (await panel.boundingBox())!.y - row.y - row.height;
+
+      expect(gap).toBeGreaterThanOrEqual(0);
+      expect(gap).toBeLessThan(40);
+    }
+
+    await page.getByRole("button", { name: "Сбросить" }).click();
+    await expect(panel).toHaveCount(0);
+  } finally {
+    await pool.query("delete from memberships where course_id=$1", [id]);
+    await pool.query("delete from users where email like $1", [prefix + "%"]);
+    await pool.end();
+  }
+});
+
 test("панель действий и уведомление доступны на узком экране", async ({ page }) => {
   const id = await fixture();
 

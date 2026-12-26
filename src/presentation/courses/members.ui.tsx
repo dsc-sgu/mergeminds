@@ -194,7 +194,7 @@ function Students({
   }
 
   return (
-    <Stack className="course-surface" gap="lg" pb={table.selection.size ? "45dvh" : 0}>
+    <Stack gap="lg">
       <Groups id={id} roster={roster} activeGroupId={activeGroupId} onGroupSelect={onGroupSelect} />
       <StudentTable
         {...table}

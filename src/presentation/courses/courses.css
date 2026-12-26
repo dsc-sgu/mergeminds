@@ -20,13 +20,9 @@
   background: var(--mantine-color-blue-light);
 }
 .course-bulk {
-  position: fixed;
-  width: 100cqw;
+  position: sticky;
   bottom: 16px;
   z-index: 90;
   max-height: 45dvh;
   overflow: auto;
-}
-.course-surface {
-  container-type: inline-size;
 }
