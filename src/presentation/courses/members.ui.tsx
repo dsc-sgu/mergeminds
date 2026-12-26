@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import {
   ActionIcon,
@@ -17,28 +17,29 @@ import {
 import { DotsThreeIcon, TrashIcon } from "@phosphor-icons/react";
 import { CourseConfirmation } from "./confirmation.ui.tsx";
 import { useRemoveTeacher, useStudentMutations } from "./roster-mutations.ui.ts";
-import { notifySuccess, notifySelectionCleared } from "./notices.ui.ts";
+import { notifySuccess } from "./notices.ui.ts";
 import {
   rosterQuery,
   type CourseInputs,
   type CourseOutputs,
   type StaffCourse,
 } from "./client.ui.ts";
+import { useStudentSelection } from "./student-selection.ui.ts";
 import { Groups } from "./groups.ui.tsx";
 
 type CourseRoster = CourseOutputs["roster"];
 type Teacher = CourseRoster["teachers"][number];
-type Students = CourseRoster["students"];
-type StudentSelection = Map<bigint, bigint>;
+type StudentRows = CourseRoster["students"];
+
 type StudentRefs = CourseInputs["moveStudents"]["students"];
 
-function studentRefs(rows: Students): StudentRefs | null {
+function studentRefs(rows: StudentRows): StudentRefs | null {
   const [first, ...rest] = rows.map(({ id, groupId }) => ({ id, groupId }));
 
   return first ? [first, ...rest] : null;
 }
 
-function MemberIdentity({ person }: { person: Teacher | Students[number] }) {
+function MemberIdentity({ person }: { person: Teacher | StudentRows[number] }) {
   return (
     <Box miw={0} style={{ overflowWrap: "anywhere" }}>
       <Text size="sm">{person.fullName}</Text>
@@ -70,8 +71,8 @@ export function Members({
   }
 
   return (
-    <StudentTable
-      key={groupId ?? "all"}
+    <Students
+      key={course.id}
       id={course.id}
       roster={data}
       groupId={groupId}
@@ -137,77 +138,25 @@ function Teachers({ course, teachers }: { course: StaffCourse; teachers: Teacher
   );
 }
 
-function StudentTable({
+function Students({
   id,
   roster,
   groupId,
   onGroupSelect,
 }: GroupFilter & { id: bigint; roster: CourseRoster }) {
-  const [selectionState, setSelection] = useState<StudentSelection | "invalidated">(
-    () => new Map(),
-  );
-  const [targetGroupId, setTargetGroupId] = useState<string | null>(null);
-  const [studentsToRemove, setStudentsToRemove] = useState<Students>();
-
   const { moveStudents, removeStudents } = useStudentMutations();
   const isPending = moveStudents.isPending || removeStudents.isPending;
+  const {
+    activeGroupId,
+    table,
+    transfer,
+    selectedStudents,
+    studentsToRemove,
+    setStudentsToRemove,
+    clearSelection,
+  } = useStudentSelection(roster, groupId, isPending);
 
-  const { groups, students } = roster;
-  const activeGroupId = groups.some((group) => group.id === groupId) ? groupId : null;
-  const visible = students.filter((s) => !activeGroupId || s.groupId === activeGroupId);
-
-  const selection = selectionState === "invalidated" ? new Map<bigint, bigint>() : selectionState;
-  const selectedStudents = visible.filter((student) => selection.has(student.id));
-  const isSelectionStale =
-    selectedStudents.length !== selection.size ||
-    selectedStudents.some((student) => selection.get(student.id) !== student.groupId);
-
-  const sourceGroupIds = new Set(selection.values());
-  const options = groups
-    .filter((group) => !sourceGroupIds.has(group.id))
-    .map((g) => ({ value: String(g.id), label: g.name }));
-  const names = new Map(groups.map((g) => [g.id, g.name]));
-
-  if (targetGroupId && !options.some((option) => option.value === targetGroupId)) {
-    setTargetGroupId(null);
-  }
-
-  function clearSelection(reason?: "invalidated") {
-    setSelection(reason ?? new Map());
-    setTargetGroupId(null);
-    setStudentsToRemove(undefined);
-  }
-
-  // Собственная мутация обновляет состав до вызова onSuccess. Дожидаемся её результата.
-  if (isSelectionStale && !isPending) {
-    clearSelection("invalidated");
-  }
-
-  useEffect(() => {
-    if (selectionState === "invalidated") {
-      notifySelectionCleared();
-    }
-  }, [selectionState]);
-
-  function toggleAll(checked: boolean) {
-    const rows = checked ? visible : [];
-
-    setSelection(new Map(rows.map(({ id, groupId }) => [id, groupId])));
-  }
-
-  function toggle(student: Students[number]) {
-    const next = new Map(selection);
-
-    if (next.has(student.id)) {
-      next.delete(student.id);
-    } else {
-      next.set(student.id, student.groupId);
-    }
-
-    setSelection(next);
-  }
-
-  function move(rows: Students, to: bigint) {
+  function move(rows: StudentRows, to: bigint) {
     const items = studentRefs(rows);
 
     if (!items || isPending) {
@@ -225,7 +174,7 @@ function StudentTable({
     );
   }
 
-  function remove(rows: Students) {
+  function remove(rows: StudentRows) {
     const items = studentRefs(rows);
 
     if (!items || isPending) {
@@ -245,145 +194,221 @@ function StudentTable({
   }
 
   return (
-    <Stack className="course-surface" gap="lg" pb={selection.size ? "45dvh" : 0}>
+    <Stack className="course-surface" gap="lg" pb={table.selection.size ? "45dvh" : 0}>
       <Groups id={id} roster={roster} activeGroupId={activeGroupId} onGroupSelect={onGroupSelect} />
-      {visible.length === 0 ? (
-        <Text c="dimmed">Студентов пока нет</Text>
-      ) : (
-        <Table.ScrollContainer minWidth={420}>
-          <Table highlightOnHover verticalSpacing="xs">
-            <Table.Thead>
-              <Table.Tr>
-                <Table.Th w={40}>
-                  <Checkbox
-                    aria-label="Выбрать всех в списке"
-                    checked={selection.size === visible.length}
-                    indeterminate={selection.size > 0 && selection.size < visible.length}
-                    onChange={(e) => toggleAll(e.currentTarget.checked)}
-                  />
-                </Table.Th>
-                <Table.Th>Студент</Table.Th>
-                <Table.Th>Подгруппа</Table.Th>
-                <Table.Th w={40} />
-              </Table.Tr>
-            </Table.Thead>
-            <Table.Tbody>
-              {visible.map((student) => (
-                <Table.Tr
-                  key={student.id}
-                  style={{ cursor: "pointer" }}
-                  onClick={() => toggle(student)}
-                >
-                  <Table.Td onClick={(e) => e.stopPropagation()}>
-                    <Checkbox
-                      aria-label={"Выбрать: " + student.fullName + " " + student.email}
-                      checked={selection.has(student.id)}
-                      onChange={() => toggle(student)}
-                    />
-                  </Table.Td>
-                  <Table.Td>
-                    <MemberIdentity person={student} />
-                  </Table.Td>
-                  <Table.Td style={{ overflowWrap: "anywhere" }}>
-                    {names.get(student.groupId)}
-                  </Table.Td>
-                  <Table.Td onClick={(e) => e.stopPropagation()}>
-                    <Menu position="bottom-end">
-                      <Menu.Target>
-                        <ActionIcon
-                          aria-label={"Действия: " + student.fullName + " " + student.email}
-                          variant="subtle"
-                          color="gray"
-                          disabled={isPending}
-                        >
-                          <DotsThreeIcon size={20} />
-                        </ActionIcon>
-                      </Menu.Target>
-                      <Menu.Dropdown>
-                        {groups
-                          .filter((g) => g.id !== student.groupId)
-                          .map((g) => (
-                            <Menu.Item
-                              key={g.id}
-                              disabled={isPending}
-                              onClick={() => move([student], g.id)}
-                            >
-                              Перевести в «{g.name}»
-                            </Menu.Item>
-                          ))}
-                        <Menu.Item
-                          color="red"
-                          disabled={isPending}
-                          onClick={() => setStudentsToRemove([student])}
-                        >
-                          Исключить из курса
-                        </Menu.Item>
-                      </Menu.Dropdown>
-                    </Menu>
-                  </Table.Td>
-                </Table.Tr>
-              ))}
-            </Table.Tbody>
-          </Table>
-        </Table.ScrollContainer>
-      )}
-      {selection.size > 0 && (
-        <Paper withBorder shadow="md" p="sm" className="course-bulk">
-          <Group justify="space-between" gap="xs">
-            <Group gap="xs">
-              <Text size="sm">Выбрано: {selection.size}</Text>
-              <Select
-                w={180}
-                aria-label="Целевая подгруппа"
-                placeholder="Подгруппа"
-                value={targetGroupId}
-                onChange={setTargetGroupId}
-                data={options}
-                disabled={options.length === 0 || isPending}
-              />
-              <Button
-                disabled={!targetGroupId || isPending}
-                loading={moveStudents.isPending}
-                onClick={() => {
-                  if (targetGroupId) {
-                    move(selectedStudents, BigInt(targetGroupId));
-                  }
-                }}
-              >
-                Перевести
-              </Button>
-            </Group>
-            <Group gap="xs">
-              <Button
-                variant="light"
-                color="red"
-                disabled={isPending}
-                onClick={() => setStudentsToRemove(selectedStudents)}
-              >
-                Исключить из курса
-              </Button>
-              <Button variant="default" disabled={isPending} onClick={() => clearSelection()}>
-                Сбросить
-              </Button>
-            </Group>
-          </Group>
-        </Paper>
+      <StudentTable
+        {...table}
+        groups={roster.groups}
+        isPending={isPending}
+        move={move}
+        onRemove={setStudentsToRemove}
+      />
+      {table.selection.size > 0 && (
+        <StudentBulkActions
+          {...transfer}
+          count={table.selection.size}
+          isPending={isPending}
+          isMoving={moveStudents.isPending}
+          onMove={(to) => move(selectedStudents, to)}
+          onRemove={() => setStudentsToRemove(selectedStudents)}
+          onClear={clearSelection}
+        />
       )}
       {studentsToRemove && (
-        <CourseConfirmation
-          title="Исключить из курса"
+        <RemoveStudentsDialog
+          students={studentsToRemove}
           isPending={isPending}
-          cancel={() => setStudentsToRemove(undefined)}
-          confirm={() => remove(studentsToRemove)}
-        >
-          <Stack mah="40dvh" style={{ overflow: "auto" }}>
-            {studentsToRemove.map((s) => (
-              <MemberIdentity person={s} key={s.id} />
-            ))}
-          </Stack>
-          <Text mt="md">Доступ к курсу закроется. Учебные данные сохранятся.</Text>
-        </CourseConfirmation>
+          onCancel={() => setStudentsToRemove(undefined)}
+          onConfirm={() => remove(studentsToRemove)}
+        />
       )}
     </Stack>
+  );
+}
+
+function StudentTable({
+  visible,
+  groups,
+  selection,
+  toggle,
+  toggleAll,
+  isPending,
+  move,
+  onRemove,
+}: {
+  visible: StudentRows;
+  groups: CourseRoster["groups"];
+  selection: ReadonlyMap<bigint, bigint>;
+  toggle: (student: StudentRows[number]) => void;
+  toggleAll: (checked: boolean) => void;
+  isPending: boolean;
+  move: (students: StudentRows, groupId: bigint) => void;
+  onRemove: (students: StudentRows) => void;
+}) {
+  const names = new Map(groups.map((group) => [group.id, group.name]));
+
+  return visible.length === 0 ? (
+    <Text c="dimmed">Студентов пока нет</Text>
+  ) : (
+    <Table.ScrollContainer minWidth={420}>
+      <Table highlightOnHover verticalSpacing="xs">
+        <Table.Thead>
+          <Table.Tr>
+            <Table.Th w={40}>
+              <Checkbox
+                aria-label="Выбрать всех в списке"
+                checked={selection.size === visible.length}
+                indeterminate={selection.size > 0 && selection.size < visible.length}
+                onChange={(e) => toggleAll(e.currentTarget.checked)}
+              />
+            </Table.Th>
+            <Table.Th>Студент</Table.Th>
+            <Table.Th>Подгруппа</Table.Th>
+            <Table.Th w={40} />
+          </Table.Tr>
+        </Table.Thead>
+        <Table.Tbody>
+          {visible.map((student) => (
+            <Table.Tr
+              key={student.id}
+              style={{ cursor: "pointer" }}
+              onClick={() => toggle(student)}
+            >
+              <Table.Td onClick={(e) => e.stopPropagation()}>
+                <Checkbox
+                  aria-label={"Выбрать: " + student.fullName + " " + student.email}
+                  checked={selection.has(student.id)}
+                  onChange={() => toggle(student)}
+                />
+              </Table.Td>
+              <Table.Td>
+                <MemberIdentity person={student} />
+              </Table.Td>
+              <Table.Td style={{ overflowWrap: "anywhere" }}>{names.get(student.groupId)}</Table.Td>
+              <Table.Td onClick={(e) => e.stopPropagation()}>
+                <Menu position="bottom-end">
+                  <Menu.Target>
+                    <ActionIcon
+                      aria-label={"Действия: " + student.fullName + " " + student.email}
+                      variant="subtle"
+                      color="gray"
+                      disabled={isPending}
+                    >
+                      <DotsThreeIcon size={20} />
+                    </ActionIcon>
+                  </Menu.Target>
+                  <Menu.Dropdown>
+                    {groups
+                      .filter((g) => g.id !== student.groupId)
+                      .map((g) => (
+                        <Menu.Item
+                          key={g.id}
+                          disabled={isPending}
+                          onClick={() => move([student], g.id)}
+                        >
+                          Перевести в «{g.name}»
+                        </Menu.Item>
+                      ))}
+                    <Menu.Item color="red" disabled={isPending} onClick={() => onRemove([student])}>
+                      Исключить из курса
+                    </Menu.Item>
+                  </Menu.Dropdown>
+                </Menu>
+              </Table.Td>
+            </Table.Tr>
+          ))}
+        </Table.Tbody>
+      </Table>
+    </Table.ScrollContainer>
+  );
+}
+
+function StudentBulkActions({
+  count,
+  targets,
+  targetGroupId,
+  onTargetChange,
+  isPending,
+  isMoving,
+  onMove,
+  onRemove,
+  onClear,
+}: {
+  count: number;
+  targets: CourseRoster["groups"];
+  targetGroupId: bigint | null;
+  onTargetChange: (id: bigint | null) => void;
+  isPending: boolean;
+  isMoving: boolean;
+  onMove: (id: bigint) => void;
+  onRemove: () => void;
+  onClear: () => void;
+}) {
+  const options = targets.map(({ id, name }) => ({ value: id, label: name }));
+
+  return (
+    <Paper withBorder shadow="md" p="sm" className="course-bulk">
+      <Group justify="space-between" gap="xs">
+        <Group gap="xs">
+          <Text size="sm">Выбрано: {count}</Text>
+          <Select<bigint>
+            w={180}
+            aria-label="Целевая подгруппа"
+            placeholder="Подгруппа"
+            value={targetGroupId}
+            onChange={onTargetChange}
+            data={options}
+            disabled={options.length === 0 || isPending}
+          />
+          <Button
+            disabled={targetGroupId === null || isPending}
+            loading={isMoving}
+            onClick={() => {
+              if (targetGroupId !== null) {
+                onMove(targetGroupId);
+              }
+            }}
+          >
+            Перевести
+          </Button>
+        </Group>
+        <Group gap="xs">
+          <Button variant="light" color="red" disabled={isPending} onClick={onRemove}>
+            Исключить из курса
+          </Button>
+          <Button variant="default" disabled={isPending} onClick={onClear}>
+            Сбросить
+          </Button>
+        </Group>
+      </Group>
+    </Paper>
+  );
+}
+
+function RemoveStudentsDialog({
+  students,
+  isPending,
+  onCancel,
+  onConfirm,
+}: {
+  students: StudentRows;
+  isPending: boolean;
+  onCancel: () => void;
+  onConfirm: () => void;
+}) {
+  return (
+    <CourseConfirmation
+      title="Исключить из курса"
+      isPending={isPending}
+      cancel={onCancel}
+      confirm={onConfirm}
+    >
+      <Stack mah="40dvh" style={{ overflow: "auto" }}>
+        {students.map((s) => (
+          <MemberIdentity person={s} key={s.id} />
+        ))}
+      </Stack>
+      <Text mt="md">Доступ к курсу закроется. Учебные данные сохранятся.</Text>
+    </CourseConfirmation>
   );
 }

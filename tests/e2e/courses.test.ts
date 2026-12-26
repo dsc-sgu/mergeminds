@@ -399,6 +399,37 @@ test("фильтр подгрупп сохраняется в URL и сбрас�
   await expect(page.getByPlaceholder("Подгруппа")).toBeDisabled();
 });
 
+test("смена подгруппы во время перевода сохраняет блокировку и уведомление", async ({
+  page,
+  holdRequest,
+}) => {
+  const id = await fixture();
+
+  await login(page);
+  await page.goto("/courses/" + id + "/students");
+  await page.getByRole("button", { name: "Добавить подгруппу" }).click();
+  await page.getByRole("checkbox", { name: /Выбрать:/ }).check();
+  await page.getByPlaceholder("Подгруппа").click();
+  await page.getByRole("option", { name: "Подгруппа 2" }).click();
+
+  const move = await holdRequest("**/rpc/courses/moveStudents");
+
+  try {
+    await page.getByRole("button", { name: "Перевести", exact: true }).click();
+    await move.requested;
+    await page.getByRole("button", { name: "Подгруппа 1", exact: true }).click();
+
+    await expect(page.getByRole("checkbox", { name: /Выбрать:/ })).not.toBeChecked();
+    await expect(page.getByRole("button", { name: /Действия:/ })).toBeDisabled();
+  } finally {
+    move.release();
+  }
+
+  await expect(page.getByText("Перевод выполнен")).toBeVisible();
+  await expect(page.getByText("Студентов пока нет")).toBeVisible();
+  await expect(page.getByText(/Выделение снято/)).toHaveCount(0);
+});
+
 test("массовый перевод исключает все исходные подгруппы и сбрасывает недоступную цель", async ({
   page,
 }) => {
