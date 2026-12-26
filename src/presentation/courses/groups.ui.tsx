@@ -1,16 +1,19 @@
 import { useDisclosure } from "@mantine/hooks";
 import { schemaResolver, useForm } from "@mantine/form";
-import { ORPCError } from "@orpc/client";
 import { ActionIcon, Button, Group, Popover, TextInput, Tooltip } from "@mantine/core";
 import { PencilIcon, PlusIcon, TrashIcon } from "@phosphor-icons/react";
 import { renameGroupInput } from "./schemas.shared.ts";
 import type { CourseOutputs } from "./client.ui.ts";
-import { useGroupMutations } from "./roster-mutations.ui.ts";
+import {
+  useAddGroup,
+  useDeleteGroup,
+  useIsGroupMutating,
+  useRenameGroup,
+} from "./roster-mutations.ui.ts";
 import { notifySuccess } from "./notices.ui.ts";
 
 type CourseRoster = CourseOutputs["roster"];
 type GroupData = CourseRoster["groups"][number];
-type RenameMutation = ReturnType<typeof useGroupMutations>["renameGroup"];
 type Props = {
   id: bigint;
   roster: CourseRoster;
@@ -18,8 +21,9 @@ type Props = {
   onGroupSelect: (value: bigint | null) => void;
 };
 export function Groups({ id, roster, activeGroupId, onGroupSelect }: Props) {
-  const { addGroup, renameGroup, deleteGroup } = useGroupMutations();
-  const isPending = addGroup.isPending || renameGroup.isPending || deleteGroup.isPending;
+  const addGroup = useAddGroup(id);
+  const deleteGroup = useDeleteGroup(id);
+  const isPending = useIsGroupMutating(id);
 
   return (
     <Group gap="xs">
@@ -64,7 +68,7 @@ export function Groups({ id, roster, activeGroupId, onGroupSelect }: Props) {
             >
               {group.name}
             </Button>
-            <Rename id={id} group={group} isPending={isPending} renameGroup={renameGroup} />
+            <Rename courseId={id} group={group} />
             <Tooltip label={reason || "Удалить подгруппу"}>
               <span style={{ display: "flex" }}>
                 <ActionIcon
@@ -78,18 +82,15 @@ export function Groups({ id, roster, activeGroupId, onGroupSelect }: Props) {
                       return;
                     }
 
-                    deleteGroup.mutate(
-                      { courseId: id, groupId: group.id },
-                      {
-                        onSuccess: () => {
-                          if (activeGroupId === group.id) {
-                            onGroupSelect(null);
-                          }
+                    deleteGroup.mutate(group.id, {
+                      onSuccess: () => {
+                        if (activeGroupId === group.id) {
+                          onGroupSelect(null);
+                        }
 
-                          notifySuccess("Подгруппа удалена");
-                        },
+                        notifySuccess("Подгруппа удалена");
                       },
-                    );
+                    });
                   }}
                 >
                   <TrashIcon size={15} />
@@ -109,10 +110,7 @@ export function Groups({ id, roster, activeGroupId, onGroupSelect }: Props) {
             return;
           }
 
-          addGroup.mutate(
-            { courseId: id },
-            { onSuccess: () => notifySuccess("Подгруппа создана") },
-          );
+          addGroup.mutate(undefined, { onSuccess: () => notifySuccess("Подгруппа создана") });
         }}
       >
         Добавить подгруппу
@@ -123,22 +121,16 @@ export function Groups({ id, roster, activeGroupId, onGroupSelect }: Props) {
 
 const renameFields = renameGroupInput.pick({ name: true });
 
-function Rename({
-  id,
-  group,
-  isPending,
-  renameGroup,
-}: {
-  id: bigint;
-  group: GroupData;
-  isPending: boolean;
-  renameGroup: RenameMutation;
-}) {
+function Rename({ courseId, group }: { courseId: bigint; group: GroupData }) {
+  const isPending = useIsGroupMutating(courseId);
   const form = useForm({
     mode: "uncontrolled",
     initialValues: { name: group.name },
     validate: schemaResolver(renameFields, { sync: true }),
     transformValues: (values) => renameFields.parse(values),
+  });
+  const renameGroup = useRenameGroup(courseId, group.id, () => {
+    form.setFieldError("name", "Подгруппа с таким названием уже есть");
   });
   const [opened, { toggle, close, set: setOpened }] = useDisclosure(false, {
     onOpen: () => {
@@ -152,20 +144,12 @@ function Rename({
       return;
     }
 
-    renameGroup.mutate(
-      { courseId: id, groupId: group.id, name },
-      {
-        onSuccess: () => {
-          close();
-          notifySuccess("Подгруппа переименована");
-        },
-        onError: (e) => {
-          if (e instanceof ORPCError && e.code === "GROUP_EXISTS") {
-            form.setFieldError("name", "Подгруппа с таким названием уже есть");
-          }
-        },
+    renameGroup.mutate(name, {
+      onSuccess: () => {
+        close();
+        notifySuccess("Подгруппа переименована");
       },
-    );
+    });
   });
 
   return (

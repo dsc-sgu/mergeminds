@@ -9,6 +9,8 @@ export type StaffCourse = Exclude<CourseOutputs["get"], { role: "student" }>;
 type Summary = CourseOutputs["list"][number];
 
 export const rpc = createRpcClient<typeof coursesContract>("courses");
+export const groupMutationKey = (courseId: bigint) =>
+  ["courses", String(courseId), "groups"] as const;
 export const rosterKey = (courseId: bigint) => [...rpc.roster.key(), String(courseId)];
 export const details = (input: bigint) => ({
   ...rpc.get.queryOptions({ input, queryKey: [...rpc.get.key(), String(input)] }),
