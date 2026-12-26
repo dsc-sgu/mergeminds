@@ -271,7 +271,7 @@ function StudentTable({
           {visible.map((student) => (
             <Table.Tr
               key={student.id}
-              style={{ cursor: "pointer" }}
+              className="course-student-row"
               onClick={() => toggle(student)}
             >
               <Table.Td>
