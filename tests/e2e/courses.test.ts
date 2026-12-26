@@ -1144,9 +1144,13 @@ test("панель действий остаётся видимой и не ос
       await page.locator(".mm-root").evaluate((root) => root.scrollTo(0, root.scrollHeight));
       await expect(last).toBeInViewport();
       await expect(panel).toBeInViewport({ ratio: 1 });
-      const row = (await last.boundingBox())!;
-      const gap = (await panel.boundingBox())!.y - row.y - row.height;
 
+      const row = (await last.boundingBox())!;
+      const actions = (await panel.boundingBox())!;
+      const gap = actions.y - row.y - row.height;
+      const bottom = page.viewportSize()!.height - actions.y - actions.height;
+
+      expect(Math.abs(bottom - 16)).toBeLessThanOrEqual(1);
       expect(gap).toBeGreaterThanOrEqual(0);
       expect(gap).toBeLessThan(40);
     }

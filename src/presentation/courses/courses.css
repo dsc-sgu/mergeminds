@@ -19,9 +19,13 @@
   border-color: var(--mantine-color-blue-5);
   background: var(--mantine-color-blue-light);
 }
+main:has(.course-bulk) {
+  --course-bulk-offset: 16px;
+  padding-bottom: var(--course-bulk-offset);
+}
 .course-bulk {
   position: sticky;
-  bottom: 16px;
+  bottom: var(--course-bulk-offset);
   z-index: 90;
   max-height: 45dvh;
   overflow: auto;
