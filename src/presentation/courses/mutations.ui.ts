@@ -1,8 +1,8 @@
 import { ORPCError } from "@orpc/client";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useIsMutating, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { invalidateCourse, invalidateCourseList, removeCourse } from "./cache.ui.ts";
-import { rpc } from "./client.ui.ts";
+import { type CourseInputs, rpc, settingsMutationKey } from "./client.ui.ts";
 import { notifyError, notifySuccess } from "./notices.ui.ts";
 
 export function reportError(error: unknown) {
@@ -31,23 +31,31 @@ export function useCreateCourse() {
   });
 }
 
-export function useSaveSettings() {
+export function useIsSettingsMutating(courseId: bigint) {
+  return useIsMutating({ mutationKey: settingsMutationKey(courseId) }) > 0;
+}
+
+export function useSaveSettings(courseId: bigint) {
   const cache = useQueryClient();
 
   return useMutation({
-    ...rpc.saveSettings.mutationOptions(),
-    onSuccess: (_, { courseId }) => invalidateCourse(cache, courseId),
+    mutationKey: [...settingsMutationKey(courseId), "saveSettings"],
+    mutationFn: (input: Omit<CourseInputs["saveSettings"], "courseId">) =>
+      rpc.saveSettings.call({ ...input, courseId }),
+    onSuccess: () => invalidateCourse(cache, courseId),
     onError: reportError,
   });
 }
 
-export function useSetStatus() {
+export function useSetStatus(courseId: bigint) {
   const cache = useQueryClient();
 
   return useMutation({
-    ...rpc.setStatus.mutationOptions(),
-    onSuccess: (_, { courseId }) => invalidateCourse(cache, courseId),
-    onError: (error, { courseId }) => {
+    mutationKey: [...settingsMutationKey(courseId), "setStatus"],
+    mutationFn: (input: Omit<CourseInputs["setStatus"], "courseId">) =>
+      rpc.setStatus.call({ ...input, courseId }),
+    onSuccess: () => invalidateCourse(cache, courseId),
+    onError: (error) => {
       if (error instanceof ORPCError && error.code === "HAS_STUDENTS") {
         notifyError("Сначала переведите или исключите студентов.");
 
@@ -59,20 +67,22 @@ export function useSetStatus() {
   });
 }
 
-export function useDeleteCourse(beforeLeave: () => void) {
+export function useDeleteCourse(courseId: bigint, beforeLeave: () => void) {
   const cache = useQueryClient();
   const navigate = useNavigate();
 
   return useMutation({
-    ...rpc.deleteCourse.mutationOptions(),
-    onSuccess: async (_, { courseId }) => {
+    mutationKey: [...settingsMutationKey(courseId), "deleteCourse"],
+    mutationFn: (input: Omit<CourseInputs["deleteCourse"], "courseId">) =>
+      rpc.deleteCourse.call({ ...input, courseId }),
+    onSuccess: async () => {
       beforeLeave();
       await invalidateCourseList(cache);
       await navigate({ to: "/" });
       removeCourse(cache, courseId);
       notifySuccess("Курс удалён");
     },
-    onError: (error, { courseId }) => {
+    onError: (error) => {
       if (error instanceof ORPCError && error.code === "NAME_CHANGED") {
         notifyError("Название курса изменилось. Проверьте новое название.");
 
