@@ -1,13 +1,14 @@
-import { useState, type ReactNode } from "react";
-import { useTimeout } from "@mantine/hooks";
+import type { ReactNode } from "react";
+import { useCountdown } from "@mantine/hooks";
 import { Alert, Button, Group, Modal } from "@mantine/core";
 
 type CourseConfirmationProps = {
   title: string;
   children: ReactNode;
-  delay?: boolean;
+  delayMs?: number;
+  showCountdown?: boolean;
   disabled?: boolean;
-  busy: boolean;
+  isPending: boolean;
   cancel: () => void;
   confirm: () => void;
   opening?: boolean;
@@ -15,22 +16,21 @@ type CourseConfirmationProps = {
 export function CourseConfirmation({
   title,
   children,
-  delay = false,
+  delayMs = 2000,
+  showCountdown = true,
   disabled,
-  busy,
+  isPending,
   cancel,
   confirm,
   opening,
 }: CourseConfirmationProps) {
-  const [ready, setReady] = useState(!delay);
-
-  useTimeout(() => setReady(true), 2000, { autoInvoke: delay });
+  const { count } = useCountdown({ countStart: delayMs, autoStart: true });
 
   return (
     <Modal
       opened
       onClose={() => {
-        if (!busy) {
+        if (!isPending) {
           cancel();
         }
       }}
@@ -45,16 +45,17 @@ export function CourseConfirmation({
         </Alert>
       )}
       <Group mt="lg" justify="end">
-        <Button data-autofocus variant="default" disabled={busy} onClick={cancel}>
+        <Button data-autofocus variant="default" disabled={isPending} onClick={cancel}>
           Отмена
         </Button>
         <Button
           color={opening ? "blue" : "red"}
-          disabled={!ready || disabled}
-          loading={busy}
+          disabled={count > 0 || disabled}
+          loading={isPending}
           onClick={confirm}
         >
           {title}
+          {showCountdown && count > 0 && ` (${Math.ceil(count / 1000)} с.)`}
         </Button>
       </Group>
     </Modal>

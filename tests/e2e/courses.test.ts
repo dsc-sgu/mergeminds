@@ -1,6 +1,6 @@
 import { expectMarkdown, expectSelection } from "../helpers/markdown";
 import { connect } from "../../src/modules/postgres/public.server.ts";
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { activateMutation, test, expect } from "../helpers/network";
 
 function database() {
@@ -69,6 +69,7 @@ test("создание, поиск, разметка и открытие", async
 
   const notice = page.getByRole("status").filter({ hasText: "Курс создан" });
 
+  await expect(page.locator('[data-position="top-right"]').getByText("Курс создан")).toBeVisible();
   await notice.getByRole("button", { name: "Закрыть уведомление" }).click();
   await expect(notice).toHaveCount(0);
 
@@ -79,12 +80,561 @@ test("создание, поиск, разметка и открытие", async
   await expect(modal.getByRole("button", { name: "Отмена" })).toBeFocused();
   const open = modal.getByRole("button", { name: "Открыть курс" });
 
+  await expect(open).toHaveText("Открыть курс (3 с.)");
   await expect(open).toBeDisabled();
+  await expect(open).toHaveText("Открыть курс (2 с.)");
+  await modal.getByRole("button", { name: "Отмена" }).click();
+  await button("Открыть курс").click();
+
+  for (const seconds of [3, 2, 1]) {
+    await expect(open).toHaveText(`Открыть курс (${seconds} с.)`);
+    await expect(open).toBeDisabled();
+  }
+
+  await expect(open).toHaveText("Открыть курс");
+  await expect(open).toBeEnabled();
   await open.click();
+
   await expect(button("Вернуть в подготовку")).toBeEnabled();
   await page.goto("/");
   await page.getByPlaceholder("Поиск по названию").fill(title);
   await expect(page.locator("main").getByText(title)).toBeVisible();
+});
+
+async function expectRemovalCountdown(button: Locator, label: string) {
+  for (const seconds of [2, 1]) {
+    await expect(button).toHaveText(`${label} (${seconds} с.)`);
+    await expect(button).toBeDisabled();
+  }
+
+  await expect(button).toHaveText(label);
+  await expect(button).toBeEnabled();
+}
+
+test("создание и удаление подгруппы блокируют переименование до ответа", async ({
+  page,
+  holdRequest,
+}) => {
+  const id = await fixture();
+
+  await login(page);
+  await page.goto("/courses/" + id + "/students");
+  const add = page.getByRole("button", { name: "Добавить подгруппу" });
+  const rename = page.getByRole("button", { name: "Переименовать Подгруппа 1" });
+  const remove = page.getByRole("button", { name: "Удалить Подгруппа 2" });
+
+  for (const [operation, button] of [
+    ["addGroup", add],
+    ["deleteGroup", remove],
+  ] as const) {
+    const request = await holdRequest("**/rpc/courses/" + operation);
+
+    try {
+      await button.click();
+      await request.requested;
+      await expect(add).toBeDisabled();
+      await expect(rename).toBeDisabled();
+    } finally {
+      request.release();
+    }
+
+    await expect(rename).toBeEnabled();
+  }
+
+  await expect(remove).toHaveCount(0);
+});
+
+test("переименование блокирует изменения подгрупп только в своём курсе", async ({
+  page,
+  holdRequest,
+}) => {
+  const first = await fixture();
+  const second = await fixture();
+
+  await login(page);
+  const openStudents = async (id: string) => {
+    await page.locator(`main a[href="/courses/${id}"]`).click();
+    await page.getByRole("tab", { name: "Студенты" }).click();
+  };
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  const add = button("Добавить подгруппу");
+  const rename = button("Переименовать Подгруппа 1");
+  const remove = button("Удалить Подгруппа 2");
+
+  await openStudents(first);
+  await add.click();
+  await expect(remove).toBeEnabled();
+  const request = await holdRequest("**/rpc/courses/renameGroup");
+
+  try {
+    await button("Переименовать Подгруппа 2").click();
+    const field = page.getByLabel("Название подгруппы");
+
+    await field.fill("Практика");
+    await field.press("Enter");
+    await request.requested;
+
+    await expect(add).toBeDisabled();
+    await expect(rename).toBeDisabled();
+    await expect(remove).toBeDisabled();
+    await expect(button("Подгруппа 1")).toBeEnabled();
+
+    await page.goBack();
+    await page.goBack();
+    await openStudents(second);
+    await expect(add).toBeEnabled();
+    await expect(rename).toBeEnabled();
+
+    await page.goBack();
+    await page.goBack();
+    await openStudents(first);
+    await expect(add).toBeDisabled();
+    await expect(rename).toBeDisabled();
+    await expect(remove).toBeDisabled();
+  } finally {
+    request.release();
+  }
+
+  await expect(button("Практика")).toBeVisible();
+  await expect(add).toBeEnabled();
+  await expect(rename).toBeEnabled();
+  await expect(button("Удалить Практика")).toBeEnabled();
+});
+
+test("клики по краям ячеек выделяют студента, а меню не меняет выбор", async ({ page }) => {
+  const id = await fixture();
+
+  await login(page);
+  await page.goto("/courses/" + id + "/students");
+  const row = page.getByRole("row").filter({ hasText: "ivan@example.test" });
+  const cells = row.getByRole("cell");
+  const checkbox = row.getByRole("checkbox");
+  const padding = { position: { x: 2, y: 2 } };
+
+  await cells.first().click(padding);
+  await expect(checkbox).toBeChecked();
+  await cells.last().click(padding);
+  await expect(checkbox).not.toBeChecked();
+  await checkbox.click();
+  await expect(checkbox).toBeChecked();
+
+  await row.getByRole("button", { name: /Действия:/ }).click();
+  await expect(checkbox).toBeChecked();
+  await page.getByRole("menuitem", { name: "Исключить из курса" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Отмена" }).click();
+  await expect(checkbox).toBeChecked();
+});
+
+test("подгруппы и выбор студентов", async ({ page, holdRequest }) => {
+  await login(page);
+  const id = await fixture();
+
+  await page.goto("/courses/" + id + "/students");
+  await page.getByRole("button", { name: "Добавить подгруппу" }).click();
+  await page.getByRole("button", { name: "Переименовать Подгруппа 2" }).click();
+  const field = page.getByLabel("Название подгруппы");
+
+  await expect(field).toBeFocused();
+  await field.fill("А".repeat(31));
+  await field.press("Enter");
+  await expect(page.getByText("Не более 30 символов")).toBeVisible();
+
+  await field.fill(" подгруппа 1 ");
+  await field.press("Enter");
+  await expect(page.getByText("Подгруппа с таким названием уже есть")).toBeVisible();
+
+  await expect(page.getByText("Не удалось сохранить изменения")).toHaveCount(0);
+
+  await field.fill("  Практика  ");
+  await expect(page.getByText("Подгруппа с таким названием уже есть")).toHaveCount(0);
+  await field.press("Enter");
+  await expect(page.getByRole("button", { name: "Практика", exact: true })).toBeVisible();
+
+  await page.getByRole("button", { name: "Переименовать Практика" }).click();
+  await expect(field).toHaveValue("Практика");
+  await field.press("Escape");
+
+  const row = page.getByRole("row").filter({ hasText: "ivan@example.test" });
+  const position = await row.boundingBox();
+
+  const trash = page.getByRole("button", { name: "Удалить Подгруппа 1" });
+
+  await expect(trash).toBeDisabled();
+  await trash.hover({ force: true });
+  await expect(page.getByRole("tooltip", { name: "В подгруппе есть студенты" })).toBeVisible();
+
+  await row.click();
+  await expect(row.getByRole("checkbox")).toBeChecked();
+  expect((await row.boundingBox())?.y).toEqual(position?.y);
+
+  await page.getByPlaceholder("Подгруппа").click();
+  await expect(page.getByRole("option", { name: "Подгруппа 1" })).toHaveCount(0);
+  await page.getByRole("option", { name: "Практика" }).click();
+  await page.getByRole("button", { name: "Перевести", exact: true }).click();
+
+  await expect(row).toContainText("Практика");
+  await expect(page.getByText("Перевод выполнен")).toBeVisible();
+  await expect(row.getByRole("checkbox")).not.toBeChecked();
+  await expect(page.getByText(/Выделение снято/)).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Подгруппа 1", exact: true }).click();
+  await expect(page).toHaveURL(/students\?groupId=\d+$/);
+  await expect(trash).toBeEnabled();
+  await trash.click();
+
+  await expect(page.getByText("Подгруппа удалена")).toBeVisible();
+  await expect(page).toHaveURL(/\/students$/);
+  await expect(page.getByRole("button", { name: "Подгруппа 1", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Удалить Практика" })).toBeDisabled();
+  await expect(row).toBeVisible();
+
+  const exclude = page.getByRole("button", { name: "Исключить из курса", exact: true });
+  const dialog = page.getByRole("dialog");
+  const confirm = dialog.getByRole("button", { name: "Исключить из курса" });
+
+  await row.getByRole("button", { name: /Действия:/ }).click();
+  await page.getByRole("menuitem", { name: "Исключить из курса" }).click();
+  await expectRemovalCountdown(confirm, "Исключить из курса");
+  await dialog.getByRole("button", { name: "Отмена" }).click();
+
+  await page.getByRole("checkbox", { name: "Выбрать всех в списке" }).check();
+  await exclude.click();
+  await expect(dialog).toContainText("ivan@example.test");
+  await expect(confirm).toHaveText("Исключить из курса (1 с.)");
+  await dialog.getByRole("button", { name: "Отмена" }).click();
+
+  await exclude.click();
+  await expectRemovalCountdown(confirm, "Исключить из курса");
+
+  // Состав уже обновлён, а собственная мутация ещё ждёт данные курса.
+  const details = await holdRequest("**/rpc/courses/get");
+
+  try {
+    await confirm.click();
+    await details.requested;
+    await expect(page.getByText("Студентов пока нет")).toBeVisible();
+    await expect(dialog).toBeVisible();
+    await expect(page.getByText(/Выделение снято/)).toHaveCount(0);
+  } finally {
+    details.release();
+  }
+
+  await expect(row).toHaveCount(0);
+  await expect(page.getByText("Участие прекращено")).toBeVisible();
+  await expect(page.getByText(/Выделение снято/)).toHaveCount(0);
+});
+
+async function openRosterInTwoTabs(page: Page, id: string) {
+  const path = "/courses/" + id + "/students";
+
+  await login(page);
+  await page.goto(path);
+  await page.getByRole("button", { name: "Добавить подгруппу" }).click();
+  const deleteSecond = page.getByRole("button", { name: "Удалить Подгруппа 2" });
+
+  await expect(deleteSecond).toBeEnabled();
+  const other = await page.context().newPage();
+
+  await other.goto(path);
+
+  return { other, deleteSecond };
+}
+
+async function refreshRosterOnFocus(page: Page) {
+  // В режиме Suspense TanStack Query считает данные свежими минимум секунду.
+  await page.clock.fastForward(1001);
+
+  const refreshed = page.waitForResponse("**/rpc/courses/roster");
+
+  await page.evaluate(() =>
+    document.dispatchEvent(new Event("visibilitychange", { bubbles: true })),
+  );
+  await refreshed;
+}
+
+for (const action of ["перевод", "исключение"]) {
+  test(`выделение снимается с предупреждением после обновления состава: ${action} в другой вкладке`, async ({
+    page,
+  }) => {
+    const id = await fixture();
+
+    await page.clock.install();
+
+    const { other } = await openRosterInTwoTabs(page, id);
+    const checkbox = page.getByRole("checkbox", { name: /Выбрать:/ });
+
+    await checkbox.check();
+    await other.getByRole("button", { name: /Действия:/ }).click();
+    if (action === "перевод") {
+      await other.getByRole("menuitem", { name: "Перевести в «Подгруппа 2»" }).click();
+      await expect(other.getByText("Перевод выполнен")).toBeVisible();
+    } else {
+      await other.getByRole("menuitem", { name: "Исключить из курса" }).click();
+      await other.getByRole("dialog").getByRole("button", { name: "Исключить из курса" }).click();
+      await expect(other.getByText("Участие прекращено")).toBeVisible();
+    }
+
+    await expect(checkbox).toBeChecked();
+    await refreshRosterOnFocus(page);
+
+    const warning = page
+      .getByRole("alert")
+      .filter({ hasText: "Выделение снято, потому что изменился список студентов." });
+
+    await expect(warning).toHaveCount(1);
+    await expect(page.getByText(/Выбрано:/)).toHaveCount(0);
+    await page.clock.runFor(5000);
+    await expect(warning).toBeVisible();
+    await warning.getByRole("button", { name: "Закрыть уведомление" }).click();
+    await expect(warning).toHaveCount(0);
+  });
+}
+
+test("выделение и цель сохраняются при ошибках перевода и исключения", async ({ page }) => {
+  const id = await fixture();
+
+  await login(page);
+  await page.goto("/courses/" + id + "/students");
+  const checkbox = page.getByRole("checkbox", { name: /Выбрать:/ });
+  const target = page.getByPlaceholder("Подгруппа");
+
+  await checkbox.check();
+  await page.getByRole("button", { name: "Добавить подгруппу" }).click();
+  await page.getByRole("button", { name: "Переименовать Подгруппа 2" }).click();
+  await page.getByLabel("Название подгруппы").fill("Практика");
+  await page.getByLabel("Название подгруппы").press("Enter");
+
+  await expect(page.getByRole("button", { name: "Практика", exact: true })).toBeVisible();
+  await expect(checkbox).toBeChecked();
+  await target.click();
+  await page.getByRole("option", { name: "Практика" }).click();
+  await page.route("**/rpc/courses/moveStudents", (route) => route.fulfill({ status: 500 }));
+  await page.getByRole("button", { name: "Перевести", exact: true }).click();
+
+  const error = page.getByText("Не удалось сохранить изменения");
+
+  await expect(error).toBeVisible();
+  await expect(checkbox).toBeChecked();
+  await expect(target).toHaveValue("Практика");
+  await page
+    .getByRole("alert")
+    .filter({ hasText: "Не удалось сохранить изменения" })
+    .getByRole("button", { name: "Закрыть уведомление" })
+    .click();
+  await expect(error).toBeHidden();
+
+  await page.route("**/rpc/courses/removeStudents", (route) => route.abort());
+  await page.getByRole("button", { name: "Исключить из курса" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Исключить из курса" }).click();
+
+  await expect(error).toBeVisible();
+  await expect(checkbox).toBeChecked();
+  await expect(target).toHaveValue("Практика");
+  await expect(page.getByText(/Выделение снято/)).toHaveCount(0);
+});
+
+test("конфликт удаления подгруппы обновляет состав после изменений в другой вкладке", async ({
+  page,
+}) => {
+  const id = await fixture();
+  const { other, deleteSecond } = await openRosterInTwoTabs(page, id);
+
+  await other.getByRole("button", { name: /Действия:/ }).click();
+  await other.getByRole("menuitem", { name: "Перевести в «Подгруппа 2»" }).click();
+  await expect(other.getByText("Перевод выполнен")).toBeVisible();
+
+  await deleteSecond.click();
+  await expect(page.getByText("Сначала переведите или исключите студентов.")).toBeVisible();
+  await expect(deleteSecond).toBeDisabled();
+  await expect(page.getByRole("row").filter({ hasText: "ivan@example.test" })).toContainText(
+    "Подгруппа 2",
+  );
+
+  await other.getByRole("button", { name: "Удалить Подгруппа 1" }).click();
+  await expect(other.getByText("Подгруппа удалена")).toBeVisible();
+
+  const deleteFirst = page.getByRole("button", { name: "Удалить Подгруппа 1" });
+
+  await deleteFirst.click();
+  await expect(
+    page.getByText("Состав курса изменился. Проверьте список и повторите действие."),
+  ).toBeVisible();
+  await expect(deleteFirst).toHaveCount(0);
+});
+
+test("нельзя удалить подгруппу, ставшую последней после изменений в другой вкладке", async ({
+  page,
+}) => {
+  const id = await fixture("teacher");
+  const { other, deleteSecond } = await openRosterInTwoTabs(page, id);
+
+  await other.getByRole("button", { name: "Удалить Подгруппа 1" }).click();
+  await expect(other.getByText("Подгруппа удалена")).toBeVisible();
+
+  await deleteSecond.click();
+  await expect(
+    page.getByRole("alert").filter({ hasText: "Нельзя удалить последнюю подгруппу" }),
+  ).toBeVisible();
+  await expect(deleteSecond).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Подгруппа 1", exact: true })).toHaveCount(0);
+});
+
+test("фильтр подгрупп сохраняется в URL и сбрасывает выбор при навигации", async ({ page }) => {
+  const id = await fixture();
+  const path = "/courses/" + id + "/students";
+
+  await login(page);
+  await page.goto(path);
+  const first = page.getByRole("button", { name: "Подгруппа 1", exact: true });
+  const all = page.getByRole("button", { name: "Все подгруппы" });
+  const checkbox = page.getByRole("checkbox", { name: /Выбрать:/ });
+
+  await expect(all).toHaveAttribute("aria-pressed", "true");
+  await first.click();
+  await expect(page).toHaveURL(/students\?groupId=\d+$/);
+  await page.reload();
+  await expect(first).toHaveAttribute("aria-pressed", "true");
+
+  await checkbox.check();
+  await all.click();
+  await expect(checkbox).not.toBeChecked();
+  await expect(page.getByText(/Выделение снято/)).toHaveCount(0);
+  await expect(page).toHaveURL(/\/students$/);
+
+  await checkbox.check();
+  await page.goBack();
+
+  await expect(first).toHaveAttribute("aria-pressed", "true");
+  await expect(checkbox).not.toBeChecked();
+  await expect(page.getByText(/Выделение снято/)).toHaveCount(0);
+
+  await page.goto(path + "?groupId=invalid");
+  await expect(all).toHaveAttribute("aria-pressed", "true");
+  await expect(checkbox).toBeVisible();
+  await checkbox.check();
+  await expect(page.getByPlaceholder("Подгруппа")).toBeDisabled();
+});
+
+test("смена подгруппы во время перевода сохраняет блокировку и уведомление", async ({
+  page,
+  holdRequest,
+}) => {
+  const id = await fixture();
+
+  await login(page);
+  await page.goto("/courses/" + id + "/students");
+  await page.getByRole("button", { name: "Добавить подгруппу" }).click();
+  await page.getByRole("checkbox", { name: /Выбрать:/ }).check();
+  await page.getByPlaceholder("Подгруппа").click();
+  await page.getByRole("option", { name: "Подгруппа 2" }).click();
+
+  const move = await holdRequest("**/rpc/courses/moveStudents");
+
+  try {
+    await page.getByRole("button", { name: "Перевести", exact: true }).click();
+    await move.requested;
+    await page.getByRole("button", { name: "Подгруппа 1", exact: true }).click();
+
+    await expect(page.getByRole("checkbox", { name: /Выбрать:/ })).not.toBeChecked();
+    await expect(page.getByRole("button", { name: /Действия:/ })).toBeDisabled();
+  } finally {
+    move.release();
+  }
+
+  await expect(page.getByText("Перевод выполнен")).toBeVisible();
+  await expect(page.getByText("Студентов пока нет")).toBeVisible();
+  await expect(page.getByText(/Выделение снято/)).toHaveCount(0);
+});
+
+test("массовый перевод исключает все исходные подгруппы и сбрасывает недоступную цель", async ({
+  page,
+}) => {
+  const id = await fixture();
+  const { pool } = database();
+  const email = crypto.randomUUID() + "@example.test";
+
+  try {
+    await pool.query(
+      `with student as (
+        insert into users(full_name,email,created_at,updated_at)
+        values ('Ольга Орлова',$2,now(),now()) returning id
+      ), second_group as (
+        insert into student_groups(course_id,name,name_key)
+        values ($1,'Практика','практика') returning id
+      )
+      insert into memberships(course_id,user_id,role,group_id)
+      select $1,student.id,'student',second_group.id from student,second_group`,
+      [id, email],
+    );
+
+    await page.clock.install();
+    await login(page);
+    await page.goto("/courses/" + id + "/students");
+    await page.getByRole("button", { name: "Добавить подгруппу" }).click();
+    await expect(page.getByText("Подгруппа создана")).toBeVisible();
+
+    const selectAll = page.getByRole("checkbox", { name: "Выбрать всех в списке" });
+    const second = page.getByRole("row").filter({ hasText: email });
+
+    await selectAll.check();
+    await expect(page.getByText("Выбрано: 2")).toBeVisible();
+    await selectAll.uncheck();
+    await expect(page.getByText(/Выбрано:/)).toHaveCount(0);
+
+    await selectAll.check();
+    await second.getByRole("checkbox").uncheck();
+    await expect(page.getByText("Выбрано: 1")).toBeVisible();
+
+    const target = page.getByPlaceholder("Подгруппа");
+
+    await expect(target).toBeEnabled();
+    await target.click();
+    await expect(page.getByRole("option")).toHaveText(["Практика", "Подгруппа 3"]);
+    await page.getByRole("option", { name: "Практика" }).click();
+    await expect(page.getByRole("button", { name: "Перевести", exact: true })).toBeEnabled();
+
+    const other = await page.context().newPage();
+
+    await other.goto("/courses/" + id + "/students");
+    await other.getByRole("row").filter({ hasText: email }).getByRole("button").click();
+    await other.getByRole("menuitem", { name: "Перевести в «Подгруппа 3»" }).click();
+    await expect(other.getByText("Перевод выполнен")).toBeVisible();
+    await refreshRosterOnFocus(page);
+
+    await expect(second).toContainText("Подгруппа 3");
+    await expect(page.getByText("Выбрано: 1")).toBeVisible();
+    await expect(target).toHaveValue("Практика");
+    await expect(page.getByText(/Выделение снято/)).toHaveCount(0);
+
+    await target.click();
+    await page.getByRole("option", { name: "Подгруппа 3" }).click();
+    await second.click();
+
+    await expect(target).toHaveValue("");
+    await expect(page.getByRole("button", { name: "Перевести", exact: true })).toBeDisabled();
+    await target.click();
+    await expect(page.getByRole("option")).toHaveText(["Практика"]);
+
+    await page.keyboard.press("Escape");
+    await page.getByRole("button", { name: "Исключить из курса" }).click();
+    await expect(page.getByRole("dialog")).toContainText(email);
+    await expect(
+      page.getByRole("dialog").getByRole("button", { name: "Исключить из курса" }),
+    ).toBeEnabled();
+
+    await other.getByRole("row").filter({ hasText: email }).getByRole("button").click();
+    await other.getByRole("menuitem", { name: "Перевести в «Практика»" }).click();
+    await expect(other.getByRole("row").filter({ hasText: email })).toContainText("Практика");
+    await refreshRosterOnFocus(page);
+
+    await expect(page.getByText(/Выделение снято/)).toBeVisible();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(page.getByRole("checkbox", { checked: true })).toHaveCount(0);
+  } finally {
+    await pool.query("delete from memberships where course_id=$1", [id]);
+    await pool.query("delete from users where email=$1", [email]);
+    await pool.end();
+  }
 });
 
 async function fixture(role = "student") {
@@ -234,6 +784,109 @@ test("конфликт настроек сохраняет Markdown до явн�
   }
 });
 
+test("сохранение настроек блокирует смену статуса и удаление курса", async ({
+  page,
+  holdRequest,
+}) => {
+  const id = await fixture("teacher");
+
+  await login(page);
+  await page.goto("/courses/" + id + "/settings");
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  const save = button("Сохранить изменения");
+  const open = button("Открыть курс");
+  const remove = button("Удалить курс");
+
+  await expect(open).toBeEnabled();
+  const request = await holdRequest("**/rpc/courses/saveSettings");
+
+  try {
+    await save.click();
+    await request.requested;
+    await expect(open).toBeDisabled();
+    await expect(remove).toBeDisabled();
+  } finally {
+    request.release();
+  }
+
+  await expect(open).toBeEnabled();
+  await expect(remove).toBeEnabled();
+});
+
+test("обновление формы под диалогом сохраняет версию и название для подтверждения", async ({
+  page,
+  browser,
+}) => {
+  const id = await fixture("teacher");
+  const path = "/courses/" + id + "/settings";
+  const other = await browser.newPage();
+
+  try {
+    await page.clock.install();
+    await login(page);
+    await page.goto(path);
+    await activateMutation(other.context());
+    await login(other, "Иван Петров");
+    await other.goto(path);
+
+    const dialog = page.getByRole("dialog");
+    const name = page.getByRole("textbox", { name: "Название курса", exact: true });
+    const original = await name.inputValue();
+    const saveAndRefresh = async () => {
+      const saved = other.waitForResponse("**/rpc/courses/saveSettings");
+
+      await other.getByRole("button", { name: "Сохранить изменения" }).click();
+      await saved;
+      await page.clock.fastForward(3100);
+      await page.evaluate(() =>
+        document.dispatchEvent(new Event("visibilitychange", { bubbles: true })),
+      );
+    };
+    const rename = async (next: string) => {
+      await other.getByRole("textbox", { name: "Название курса", exact: true }).fill(next);
+      await saveAndRefresh();
+      await expect(name).toHaveValue(next);
+    };
+
+    await page.getByRole("button", { name: "Открыть курс" }).click();
+    await rename(original + " 2");
+    await dialog.getByRole("button", { name: "Открыть курс" }).click();
+
+    await expect(dialog).toBeHidden();
+    await expect(page.getByText("Другой преподаватель изменил курс")).toBeVisible();
+    await expect(page.getByText("Загрузить актуальную версию")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Открыть курс" })).toBeEnabled();
+
+    await page.getByRole("button", { name: "Удалить курс" }).click();
+    await rename(original + " 3");
+    await expect(dialog.locator("strong")).toHaveText(original + " 2");
+    await dialog.getByRole("textbox").fill(original + " 2");
+    await dialog.getByRole("button", { name: "Удалить курс" }).click();
+
+    await expect(
+      page.getByText("Название курса изменилось. Проверьте новое название."),
+    ).toBeVisible();
+    await expect(dialog).toBeHidden();
+    await expect(page).toHaveURL(path);
+    await expect(name).toHaveValue(original + " 3");
+
+    await page.getByRole("button", { name: "Удалить курс" }).click();
+    await other.getByRole("textbox", { name: "Описание курса" }).fill("Новый текст");
+    await saveAndRefresh();
+    await expectMarkdown(page.getByRole("textbox", { name: "Описание курса" }), "Новый текст");
+    await expect(page.getByText("Другой преподаватель изменил курс")).toHaveCount(0);
+
+    await dialog.getByRole("textbox").fill(original + " 3");
+    await dialog.getByRole("button", { name: "Удалить курс" }).click();
+    await expect(dialog).toBeHidden();
+    await expect(page.getByText("Другой преподаватель изменил курс")).toBeVisible();
+    await expect(page.getByText("Загрузить актуальную версию")).toHaveCount(0);
+    await expect(page).toHaveURL(path);
+  } finally {
+    await other.close();
+  }
+});
+
 test("смена статуса и удаление конфликтуют с параллельным редактированием и открытой модалкой", async ({
   page,
   browser,
@@ -292,6 +945,31 @@ test("смена статуса и удаление конфликтуют с п
   }
 });
 
+test("разделы курса совпадают во вкладках и боковом меню", async ({ page }) => {
+  const id = await fixture();
+  const base = "/courses/" + id;
+
+  await login(page);
+  await page.goto(base);
+
+  for (const [name, section] of [
+    ["Студенты", "students"],
+    ["Преподаватели", "teachers"],
+    ["Настройки", "settings"],
+  ]) {
+    const path = base + "/" + section;
+    const tab = page.getByRole("tab", { name, exact: true });
+
+    await expect(page.getByRole("link", { name, exact: true })).toHaveAttribute("href", path);
+    await tab.click();
+    await expect(page).toHaveURL(path);
+    await expect(tab).toHaveAttribute("aria-selected", "true");
+  }
+
+  await page.goto(base + "/unknown");
+  await expect(page.getByText("Страница не найдена")).toBeVisible();
+});
+
 test("студент не видит черновик и разделы управления по прямому URL", async ({ page }) => {
   const id = await fixture();
 
@@ -301,19 +979,36 @@ test("студент не видит черновик и разделы упра
 
   await expect(page.getByText("Скрытый текст")).toHaveCount(0);
   await expect(page.getByRole("tab")).toHaveCount(1);
-  await expect(page.getByRole("link", { name: "Настройки" })).toHaveCount(0);
-  await page.goto("/courses/" + id + "/settings");
-  await expect(page.getByText("Нет доступа")).toBeVisible();
+  for (const [label, section] of [
+    ["Студенты", "students"],
+    ["Преподаватели", "teachers"],
+    ["Настройки", "settings"],
+  ]) {
+    await expect(page.getByRole("link", { name: label })).toHaveCount(0);
+    await page.goto("/courses/" + id + "/" + section);
+    await expect(page.getByText("Нет доступа")).toBeVisible();
+  }
 });
 
-test("удаление курса с повторным подтверждением", async ({ page }) => {
+test("удаление преподавателя и курса с повторным подтверждением", async ({ page }) => {
   const id = await fixture("teacher");
 
   await login(page);
   const path = "/courses/" + id;
 
-  await page.goto(path + "/settings");
+  await page.goto(path + "/teachers");
   const dialog = page.getByRole("dialog");
+
+  await page.getByRole("button", { name: /Удалить преподавателя:/ }).click();
+  await expect(dialog).toContainText("ivan@example.test");
+  await expect(dialog.getByRole("button", { name: "Отмена" })).toBeFocused();
+
+  const removeTeacher = dialog.getByRole("button", { name: "Удалить преподавателя" });
+
+  await expectRemovalCountdown(removeTeacher, "Удалить преподавателя");
+  await removeTeacher.click();
+  await expect(page.getByText("ivan@example.test")).toHaveCount(0);
+  await page.getByRole("tab", { name: "Настройки" }).click();
   const open = page.locator("main").getByRole("button", { name: "Удалить курс" });
 
   await open.click();
@@ -321,19 +1016,26 @@ test("удаление курса с повторным подтверждени
   const field = dialog.getByRole("textbox");
   const confirm = dialog.getByRole("button", { name: "Удалить курс" });
 
+  await expect(field).toBeFocused();
   await field.fill(name);
   await expect(confirm).toBeDisabled();
   await dialog.getByRole("button", { name: "Отмена" }).click();
 
   await open.click();
+  await expect(field).toBeFocused();
   await expect(field).toHaveValue("");
   await field.fill(name.toUpperCase());
   await expect(confirm).toBeDisabled();
 
   await expect(confirm).toBeEnabled();
-  await field.fill(name + " ");
+  await field.fill(name.replace(" ", "  "));
   await expect(confirm).toBeDisabled();
-  await field.fill(name.toUpperCase());
+
+  const paddedName = `  ${name.toUpperCase()}  `;
+
+  await field.fill(paddedName);
+  await expect(field).toHaveValue(paddedName);
+  await expect(confirm).toBeEnabled();
   await confirm.click();
   await expect(page).toHaveURL("/");
 
@@ -407,6 +1109,32 @@ test("валидация редактора, выбор эмодзи и безо
   await (await warning).dismiss();
   await click;
   await expectMarkdown(text, source);
+});
+
+test("панель действий и уведомление доступны на узком экране", async ({ page }) => {
+  const id = await fixture();
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await login(page);
+  await page.goto("/courses/" + id + "/students");
+  const row = page.getByRole("row").last();
+
+  await row.getByRole("checkbox").check();
+
+  await page.getByRole("button", { name: "Добавить подгруппу" }).click();
+  const notice = page.locator('[data-position="top-right"]').getByText("Подгруппа создана");
+
+  await expect(notice).toBeVisible();
+  const bounds = await notice.boundingBox();
+  const actions = await page.getByText("Выбрано: 1").boundingBox();
+
+  expect((bounds?.y ?? 0) + (bounds?.height ?? 0)).toBeLessThan(actions?.y ?? 0);
+
+  await expect(page.getByRole("button", { name: "Сбросить" })).toBeInViewport();
+  await expect(notice).toBeHidden({ timeout: 6000 });
+  await page.getByRole("button", { name: "Подгруппа 1", exact: true }).click();
+  await expect(row.getByRole("checkbox")).not.toBeChecked();
+  await expect(page.getByText("Выбрано: 1")).toHaveCount(0);
 });
 
 test("прокрутка длинной страницы оставляет аккаунт на месте", async ({ page }) => {
