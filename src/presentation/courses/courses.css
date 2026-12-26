@@ -19,12 +19,20 @@
   border-color: var(--mantine-color-blue-5);
   background: var(--mantine-color-blue-light);
 }
+.course-group-delete:disabled {
+  background: transparent;
+}
 main:has(.course-bulk) {
   --course-bulk-offset: 16px;
   --mm-page-bottom: var(--course-bulk-offset);
 }
 .course-page:has(.course-bulk) {
   min-height: var(--mm-page-height);
+}
+.course-student-row {
+  cursor: pointer;
+  -webkit-user-select: none;
+  user-select: none;
 }
 .course-students {
   flex-grow: 1;

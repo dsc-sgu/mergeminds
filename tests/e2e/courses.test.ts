@@ -211,6 +211,10 @@ test("клики по краям ячеек выделяют студента, �
   const checkbox = row.getByRole("checkbox");
   const padding = { position: { x: 2, y: 2 } };
 
+  await row.getByText("Иван Петров").dblclick({ position: { x: 10, y: 10 } });
+  await expect(checkbox).not.toBeChecked();
+  expect(await page.evaluate(() => window.getSelection()?.toString())).toBe("");
+
   await cells.first().click(padding);
   await expect(checkbox).toBeChecked();
   await cells.last().click(padding);
@@ -261,6 +265,7 @@ test("подгруппы и выбор студентов", async ({ page, holdR
 
   await expect(trash).toBeDisabled();
   await trash.hover({ force: true });
+  await expect(trash).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
   await expect(page.getByRole("tooltip", { name: "В подгруппе есть студенты" })).toBeVisible();
 
   await row.click();

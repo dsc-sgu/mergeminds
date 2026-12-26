@@ -74,6 +74,7 @@ export function Groups({ id, roster, activeGroupId, onGroupSelect }: Props) {
                 <ActionIcon
                   color="gray"
                   variant="subtle"
+                  className="course-group-delete"
                   aria-label={"Удалить " + group.name}
                   disabled={!!reason || isPending}
                   style={{ pointerEvents: reason ? "none" : undefined }}
