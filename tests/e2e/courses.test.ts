@@ -760,6 +760,109 @@ test("конфликт настроек сохраняет Markdown до явн�
   }
 });
 
+test("сохранение настроек блокирует смену статуса и удаление курса", async ({
+  page,
+  holdRequest,
+}) => {
+  const id = await fixture("teacher");
+
+  await login(page);
+  await page.goto("/courses/" + id + "/settings");
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  const save = button("Сохранить изменения");
+  const open = button("Открыть курс");
+  const remove = button("Удалить курс");
+
+  await expect(open).toBeEnabled();
+  const request = await holdRequest("**/rpc/courses/saveSettings");
+
+  try {
+    await save.click();
+    await request.requested;
+    await expect(open).toBeDisabled();
+    await expect(remove).toBeDisabled();
+  } finally {
+    request.release();
+  }
+
+  await expect(open).toBeEnabled();
+  await expect(remove).toBeEnabled();
+});
+
+test("обновление формы под диалогом сохраняет версию и название для подтверждения", async ({
+  page,
+  browser,
+}) => {
+  const id = await fixture("teacher");
+  const path = "/courses/" + id + "/settings";
+  const other = await browser.newPage();
+
+  try {
+    await page.clock.install();
+    await login(page);
+    await page.goto(path);
+    await activateMutation(other.context());
+    await login(other, "Иван Петров");
+    await other.goto(path);
+
+    const dialog = page.getByRole("dialog");
+    const name = page.getByRole("textbox", { name: "Название курса", exact: true });
+    const original = await name.inputValue();
+    const saveAndRefresh = async () => {
+      const saved = other.waitForResponse("**/rpc/courses/saveSettings");
+
+      await other.getByRole("button", { name: "Сохранить изменения" }).click();
+      await saved;
+      await page.clock.fastForward(3100);
+      await page.evaluate(() =>
+        document.dispatchEvent(new Event("visibilitychange", { bubbles: true })),
+      );
+    };
+    const rename = async (next: string) => {
+      await other.getByRole("textbox", { name: "Название курса", exact: true }).fill(next);
+      await saveAndRefresh();
+      await expect(name).toHaveValue(next);
+    };
+
+    await page.getByRole("button", { name: "Открыть курс" }).click();
+    await rename(original + " 2");
+    await dialog.getByRole("button", { name: "Открыть курс" }).click();
+
+    await expect(dialog).toBeHidden();
+    await expect(page.getByText("Другой преподаватель изменил курс")).toBeVisible();
+    await expect(page.getByText("Загрузить актуальную версию")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Открыть курс" })).toBeEnabled();
+
+    await page.getByRole("button", { name: "Удалить курс" }).click();
+    await rename(original + " 3");
+    await expect(dialog.locator("strong")).toHaveText(original + " 2");
+    await dialog.getByRole("textbox").fill(original + " 2");
+    await dialog.getByRole("button", { name: "Удалить курс" }).click();
+
+    await expect(
+      page.getByText("Название курса изменилось. Проверьте новое название."),
+    ).toBeVisible();
+    await expect(dialog).toBeHidden();
+    await expect(page).toHaveURL(path);
+    await expect(name).toHaveValue(original + " 3");
+
+    await page.getByRole("button", { name: "Удалить курс" }).click();
+    await other.getByRole("textbox", { name: "Описание курса" }).fill("Новый текст");
+    await saveAndRefresh();
+    await expectMarkdown(page.getByRole("textbox", { name: "Описание курса" }), "Новый текст");
+    await expect(page.getByText("Другой преподаватель изменил курс")).toHaveCount(0);
+
+    await dialog.getByRole("textbox").fill(original + " 3");
+    await dialog.getByRole("button", { name: "Удалить курс" }).click();
+    await expect(dialog).toBeHidden();
+    await expect(page.getByText("Другой преподаватель изменил курс")).toBeVisible();
+    await expect(page.getByText("Загрузить актуальную версию")).toHaveCount(0);
+    await expect(page).toHaveURL(path);
+  } finally {
+    await other.close();
+  }
+});
+
 test("смена статуса и удаление конфликтуют с параллельным редактированием и открытой модалкой", async ({
   page,
   browser,

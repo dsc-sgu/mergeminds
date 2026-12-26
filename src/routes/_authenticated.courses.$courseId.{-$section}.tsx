@@ -13,7 +13,7 @@ import {
 } from "../presentation/courses/client.ui.ts";
 import { Draft } from "../presentation/courses/status.ui.tsx";
 import { Markdown } from "../modules/markdown/public.ui.ts";
-import { CourseForm } from "../presentation/courses/form.ui.tsx";
+import { CourseSettings } from "../presentation/courses/settings.ui.tsx";
 import { Members } from "../presentation/courses/members.ui.tsx";
 import "../presentation/courses/courses.css";
 
@@ -124,7 +124,7 @@ function Page() {
         </Alert>
       )}
       {!section && "description" in course && <Markdown source={course.description} />}
-      {course.role !== "student" && section === "settings" && <CourseForm course={course} />}
+      {course.role !== "student" && section === "settings" && <CourseSettings course={course} />}
       {course.role !== "student" && (section === "students" || section === "teachers") && (
         <Members
           course={course}
