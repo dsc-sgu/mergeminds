@@ -7,10 +7,6 @@ const staffSections = [
   { id: "settings", label: "Настройки", icon: "settings", TabIcon: GearSixIcon },
 ] as const;
 
-export function isCourseSection(value: string) {
-  return staffSections.some(({ id }) => id === value);
-}
-
 export function getCourseManagementSections(course: Summary) {
   if (course.role === "student") {
     return [];

@@ -1,8 +1,6 @@
-import { useState } from "react";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import {
   ActionIcon,
-  Box,
   Button,
   Checkbox,
   Group,
@@ -12,23 +10,17 @@ import {
   Stack,
   Table,
   Text,
-  Title,
 } from "@mantine/core";
-import { DotsThreeIcon, TrashIcon } from "@phosphor-icons/react";
+import { DotsThreeIcon } from "@phosphor-icons/react";
 import { CourseConfirmation } from "./confirmation.ui.tsx";
-import { useRemoveTeacher, useStudentMutations } from "./roster-mutations.ui.ts";
+import { useStudentMutations } from "./roster-mutations.ui.ts";
 import { notifySuccess } from "./notices.ui.ts";
-import {
-  rosterQuery,
-  type CourseInputs,
-  type CourseOutputs,
-  type StaffCourse,
-} from "./client.ui.ts";
+import { rosterQuery, type CourseInputs, type CourseOutputs } from "./client.ui.ts";
 import { type GroupFilterValue, useStudentSelection } from "./student-selection.ui.ts";
+import { MemberIdentity } from "./member-identity.ui.tsx";
 import { Groups } from "./groups.ui.tsx";
 
 type CourseRoster = CourseOutputs["roster"];
-type Teacher = CourseRoster["teachers"][number];
 type StudentRows = CourseRoster["students"];
 
 type StudentRefs = CourseInputs["moveStudents"]["students"];
@@ -39,111 +31,13 @@ function studentRefs(rows: StudentRows): StudentRefs | null {
   return first ? [first, ...rest] : null;
 }
 
-function MemberIdentity({ person }: { person: Teacher | StudentRows[number] }) {
-  return (
-    <Box miw={0} style={{ overflowWrap: "anywhere" }}>
-      <Text size="sm">{person.fullName}</Text>
-      <Text size="xs" c="dimmed">
-        {person.email}
-      </Text>
-    </Box>
-  );
-}
-
 type GroupFilter = {
   groupId: GroupFilterValue;
   onGroupSelect: (groupId: GroupFilterValue) => void;
 };
 
-export function Members({
-  course,
-  section,
-  groupId,
-  onGroupSelect,
-}: GroupFilter & {
-  course: StaffCourse;
-  section: "students" | "teachers";
-}) {
-  const { data } = useSuspenseQuery(rosterQuery(course.id));
-
-  if (section === "teachers") {
-    return <Teachers course={course} teachers={data.teachers} />;
-  }
-
-  return (
-    <Students
-      key={course.id}
-      courseId={course.id}
-      roster={data}
-      groupId={groupId}
-      onGroupSelect={onGroupSelect}
-    />
-  );
-}
-
-function Teachers({ course, teachers }: { course: StaffCourse; teachers: Teacher[] }) {
-  const [teacherToRemove, setTeacherToRemove] = useState<Teacher>();
-  const removeTeacher = useRemoveTeacher();
-
-  return (
-    <Stack maw={680}>
-      <Title order={3}>Преподаватели</Title>
-      {teachers.map((t) => (
-        <Group
-          key={t.id}
-          style={{ borderBottom: "1px solid var(--mantine-color-default-border)" }}
-          pb="sm"
-        >
-          <MemberIdentity person={t} />
-          <Text size="xs" c="dimmed">
-            {t.role === "owner" ? "Владелец" : "Преподаватель"}
-          </Text>
-          {course.role === "owner" && t.role === "teacher" && (
-            <ActionIcon
-              aria-label={"Удалить преподавателя: " + t.fullName + " " + t.email}
-              color="red"
-              variant="subtle"
-              disabled={removeTeacher.isPending}
-              onClick={() => setTeacherToRemove(t)}
-            >
-              <TrashIcon size={17} />
-            </ActionIcon>
-          )}
-        </Group>
-      ))}
-      {teacherToRemove && (
-        <CourseConfirmation
-          title="Удалить преподавателя"
-          isPending={removeTeacher.isPending}
-          cancel={() => setTeacherToRemove(undefined)}
-          confirm={() => {
-            if (removeTeacher.isPending) {
-              return;
-            }
-
-            removeTeacher.mutate(
-              { courseId: course.id, membershipId: teacherToRemove.id },
-              {
-                onSettled: () => setTeacherToRemove(undefined),
-                onSuccess: () => notifySuccess("Преподаватель удалён"),
-              },
-            );
-          }}
-        >
-          <MemberIdentity person={teacherToRemove} />
-          <Text mt="md">Преподаватель потеряет доступ к курсу.</Text>
-        </CourseConfirmation>
-      )}
-    </Stack>
-  );
-}
-
-function Students({
-  courseId,
-  roster,
-  groupId,
-  onGroupSelect,
-}: GroupFilter & { courseId: bigint; roster: CourseRoster }) {
+export function Students({ courseId, groupId, onGroupSelect }: GroupFilter & { courseId: bigint }) {
+  const { data: roster } = useSuspenseQuery(rosterQuery(courseId));
   const { moveStudents, removeStudents } = useStudentMutations();
   const isPending = moveStudents.isPending || removeStudents.isPending;
   const {
