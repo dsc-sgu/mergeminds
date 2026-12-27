@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { emptySelection, selectionReducer } from "./student-selection.ui.ts";
+import { emptySelection, hasSelectionChanged, selectionReducer } from "./student-selection.ui.ts";
 
 const ivan = { id: 11n, groupId: 1n, fullName: "Иван", email: "ivan@example.test" };
 const olga = { id: 12n, groupId: 2n, fullName: "Ольга", email: "olga@example.test" };
@@ -52,4 +52,15 @@ it("диалог для другой строки не меняет выделе
     selection: new Map(),
     targetGroupId: null,
   });
+});
+
+it("обнаруживает исчезновение или перевод выделенного студента независимо от порядка строк", () => {
+  const { selection } = selectionReducer(emptySelection("all"), {
+    type: "selectAll",
+    students: [ivan, olga],
+  });
+
+  expect(hasSelectionChanged(selection, [olga, ivan])).toBe(false);
+  expect(hasSelectionChanged(selection, [ivan])).toBe(true);
+  expect(hasSelectionChanged(selection, [ivan, { ...olga, groupId: ivan.groupId }])).toBe(true);
 });
