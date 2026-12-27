@@ -398,6 +398,14 @@ for (const action of ["перевод", "исключение"]) {
     await expect(warning).toBeVisible();
     await warning.getByRole("button", { name: "Закрыть уведомление" }).click();
     await expect(warning).toHaveCount(0);
+
+    if (action === "перевод") {
+      await expect(checkbox).not.toBeChecked();
+      await checkbox.check();
+      await expect(page.getByText("Выбрано: 1")).toBeVisible();
+    } else {
+      await expect(page.getByText("Студентов пока нет")).toBeVisible();
+    }
   });
 }
 

@@ -5,7 +5,7 @@ const ivan = { id: 11n, groupId: 1n, fullName: "Иван", email: "ivan@example.
 const olga = { id: 12n, groupId: 2n, fullName: "Ольга", email: "olga@example.test" };
 
 function prepareTransfer() {
-  const selected = selectionReducer(emptySelection("all"), { type: "toggle", student: ivan });
+  const selected = selectionReducer(emptySelection(), { type: "toggle", student: ivan });
   const transfer = selectionReducer(selected, { type: "target", groupId: olga.groupId });
 
   return { selected, transfer };
@@ -36,9 +36,7 @@ it("заменяет выделение видимыми строками и с�
   expect(first).toEqual(transfer);
   expect(second.selection).toEqual(new Map([[12n, 2n]]));
   expect(second.targetGroupId).toBeNull();
-  expect(selectionReducer(second, { type: "selectAll", students: [] })).toEqual(
-    emptySelection("all"),
-  );
+  expect(selectionReducer(second, { type: "selectAll", students: [] })).toEqual(emptySelection());
 });
 
 it("диалог для другой строки не меняет выделение и цель перевода", () => {
@@ -47,15 +45,14 @@ it("диалог для другой строки не меняет выделе
 
   expect(dialog.studentsToRemove).toEqual([olga]);
   expect(selectionReducer(dialog, { type: "removal" })).toEqual(transfer);
-  expect(selectionReducer(dialog, { type: "clear", groupId: 2n })).toEqual({
-    groupId: 2n,
+  expect(selectionReducer(dialog, { type: "clear" })).toEqual({
     selection: new Map(),
     targetGroupId: null,
   });
 });
 
 it("обнаруживает исчезновение или перевод выделенного студента независимо от порядка строк", () => {
-  const { selection } = selectionReducer(emptySelection("all"), {
+  const { selection } = selectionReducer(emptySelection(), {
     type: "selectAll",
     students: [ivan, olga],
   });
