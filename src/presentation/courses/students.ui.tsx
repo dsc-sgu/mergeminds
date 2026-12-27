@@ -40,17 +40,9 @@ export function Students({ courseId, groupId, onGroupSelect }: GroupFilter & { c
   const { data: roster } = useSuspenseQuery(rosterQuery(courseId));
   const { moveStudents, removeStudents } = useStudentMutations();
   const isPending = moveStudents.isPending || removeStudents.isPending;
-  const {
-    activeGroupId,
-    table,
-    transfer,
-    selectedStudents,
-    studentsToRemove,
-    setStudentsToRemove,
-    clearSelection,
-  } = useStudentSelection(roster, groupId, isPending);
+  const activeGroupId = roster.groups.some((group) => group.id === groupId) ? groupId : "all";
 
-  function move(rows: StudentRows, to: bigint) {
+  function move(rows: StudentRows, to: bigint, clearSelection: () => void) {
     const items = studentRefs(rows);
 
     if (!items || isPending) {
@@ -68,7 +60,7 @@ export function Students({ courseId, groupId, onGroupSelect }: GroupFilter & { c
     );
   }
 
-  function remove(rows: StudentRows) {
+  function remove(rows: StudentRows, clearSelection: () => void, closeDialog: () => void) {
     const items = studentRefs(rows);
 
     if (!items || isPending) {
@@ -82,7 +74,7 @@ export function Students({ courseId, groupId, onGroupSelect }: GroupFilter & { c
           clearSelection();
           notifySuccess("Участие прекращено");
         },
-        onError: () => setStudentsToRemove(undefined),
+        onError: closeDialog,
       },
     );
   }
@@ -95,11 +87,54 @@ export function Students({ courseId, groupId, onGroupSelect }: GroupFilter & { c
         activeGroupId={activeGroupId}
         onGroupSelect={onGroupSelect}
       />
+      <StudentList
+        key={groupId}
+        roster={roster}
+        activeGroupId={activeGroupId}
+        isPending={isPending}
+        isMoving={moveStudents.isPending}
+        onMove={move}
+        onRemove={remove}
+      />
+    </Stack>
+  );
+}
+
+function StudentList({
+  roster,
+  activeGroupId,
+  isPending,
+  isMoving,
+  onMove,
+  onRemove,
+}: {
+  roster: CourseRoster;
+  activeGroupId: GroupFilterValue;
+  isPending: boolean;
+  isMoving: boolean;
+  onMove: (rows: StudentRows, to: bigint, clearSelection: () => void) => void;
+  onRemove: (rows: StudentRows, clearSelection: () => void, closeDialog: () => void) => void;
+}) {
+  const {
+    table,
+    transfer,
+    selectedStudents,
+    studentsToRemove,
+    setStudentsToRemove,
+    clearSelection,
+  } = useStudentSelection(roster, activeGroupId, isPending);
+
+  function closeDialog() {
+    setStudentsToRemove(undefined);
+  }
+
+  return (
+    <>
       <StudentTable
         {...table}
         groups={roster.groups}
         isPending={isPending}
-        move={move}
+        move={(rows, to) => onMove(rows, to, clearSelection)}
         onRemove={setStudentsToRemove}
       />
       {table.visible.length > 0 && (
@@ -107,8 +142,8 @@ export function Students({ courseId, groupId, onGroupSelect }: GroupFilter & { c
           {...transfer}
           count={table.selection.size}
           isPending={isPending}
-          isMoving={moveStudents.isPending}
-          onMove={(to) => move(selectedStudents, to)}
+          isMoving={isMoving}
+          onMove={(to) => onMove(selectedStudents, to, clearSelection)}
           onRemove={() => setStudentsToRemove(selectedStudents)}
           onClear={clearSelection}
         />
@@ -117,11 +152,11 @@ export function Students({ courseId, groupId, onGroupSelect }: GroupFilter & { c
         <RemoveStudentsDialog
           students={studentsToRemove}
           isPending={isPending}
-          onCancel={() => setStudentsToRemove(undefined)}
-          onConfirm={() => remove(studentsToRemove)}
+          onCancel={closeDialog}
+          onConfirm={() => onRemove(studentsToRemove, clearSelection, closeDialog)}
         />
       )}
-    </Stack>
+    </>
   );
 }
 

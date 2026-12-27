@@ -8,14 +8,13 @@ type Students = Roster["students"];
 export type GroupFilterValue = bigint | "all";
 
 type State = {
-  groupId: GroupFilterValue;
   selection: ReadonlyMap<bigint, bigint>;
   targetGroupId: bigint | null;
   studentsToRemove?: Students;
 };
 
-export function emptySelection(groupId: GroupFilterValue): State {
-  return { groupId, selection: new Map(), targetGroupId: null };
+export function emptySelection(): State {
+  return { selection: new Map(), targetGroupId: null };
 }
 
 type Action =
@@ -23,12 +22,12 @@ type Action =
   | { type: "selectAll"; students: Students }
   | { type: "target"; groupId: bigint | null }
   | { type: "removal"; students?: Students }
-  | { type: "clear"; groupId: GroupFilterValue };
+  | { type: "clear" };
 
 export function selectionReducer(state: State, action: Action): State {
   switch (action.type) {
     case "clear":
-      return emptySelection(action.groupId);
+      return emptySelection();
     case "removal":
       return { ...state, studentsToRemove: action.students };
     case "target":
@@ -65,41 +64,35 @@ export function hasSelectionChanged(selection: State["selection"], selected: Stu
   );
 }
 
-export function useStudentSelection(roster: Roster, groupId: GroupFilterValue, isPending: boolean) {
-  const [state, dispatch] = useReducer(selectionReducer, groupId, emptySelection);
-  const activeGroupId = roster.groups.some((group) => group.id === groupId) ? groupId : "all";
+export function useStudentSelection(
+  roster: Roster,
+  activeGroupId: GroupFilterValue,
+  isPending: boolean,
+) {
+  const [state, dispatch] = useReducer(selectionReducer, undefined, emptySelection);
   const visible = roster.students.filter(
     (s) => activeGroupId === "all" || s.groupId === activeGroupId,
   );
   const selected = visible.filter((s) => state.selection.has(s.id));
 
-  const filterChanged = state.groupId !== groupId;
-
   // Собственная мутация обновляет состав до вызова onSuccess.
-  const isSelectionStale =
-    !isPending && !filterChanged && hasSelectionChanged(state.selection, selected);
-
-  const shouldResetSelection = filterChanged || isSelectionStale;
+  const isSelectionStale = !isPending && hasSelectionChanged(state.selection, selected);
 
   useEffect(() => {
-    if (shouldResetSelection) {
-      dispatch({ type: "clear", groupId });
-    }
-
     if (isSelectionStale) {
+      dispatch({ type: "clear" });
       notifySelectionCleared();
     }
-  }, [shouldResetSelection, isSelectionStale, groupId]);
+  }, [isSelectionStale]);
 
-  const { selection, targetGroupId, studentsToRemove } = shouldResetSelection
-    ? emptySelection(groupId)
+  const { selection, targetGroupId, studentsToRemove } = isSelectionStale
+    ? emptySelection()
     : state;
   const sources = new Set(selection.values());
   const targets = roster.groups.filter((group) => !sources.has(group.id));
 
   return {
-    activeGroupId,
-    selectedStudents: shouldResetSelection ? [] : selected,
+    selectedStudents: isSelectionStale ? [] : selected,
     studentsToRemove,
     table: {
       visible,
@@ -114,6 +107,6 @@ export function useStudentSelection(roster: Roster, groupId: GroupFilterValue, i
       onTargetChange: (id: bigint | null) => dispatch({ type: "target", groupId: id }),
     },
     setStudentsToRemove: (students?: Students) => dispatch({ type: "removal", students }),
-    clearSelection: () => dispatch({ type: "clear", groupId }),
+    clearSelection: () => dispatch({ type: "clear" }),
   };
 }
