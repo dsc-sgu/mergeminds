@@ -5,51 +5,90 @@ const ivan = { id: 11n, groupId: 1n, fullName: "Иван", email: "ivan@example.
 const olga = { id: 12n, groupId: 2n, fullName: "Ольга", email: "olga@example.test" };
 
 describe("selectionReducer", () => {
-  function prepareTransfer() {
-    const selected = selectionReducer(emptySelection(), { type: "toggle", student: ivan });
-    const transfer = selectionReducer(selected, { type: "target", groupId: olga.groupId });
+  function prepareIvanTransferToOlgaGroup() {
+    const selectedIvan = selectionReducer(emptySelection(), { type: "toggle", student: ivan });
 
-    return { selected, transfer };
+    return selectionReducer(selectedIvan, { type: "target", groupId: olga.groupId });
   }
 
-  it("запоминает исходную подгруппу и сбрасывает цель, если она стала исходной", () => {
-    const { selected, transfer } = prepareTransfer();
-    const both = selectionReducer(transfer, { type: "toggle", student: olga });
-    const remaining = selectionReducer(both, { type: "toggle", student: olga });
+  it("при выборе цели перевода сохраняет исходную подгруппу студента", () => {
+    const transfer = prepareIvanTransferToOlgaGroup();
 
-    expect(transfer.selection).toEqual(new Map([[11n, 1n]]));
-    expect(transfer.targetGroupId).toBe(2n);
-    expect(both.selection).toEqual(
+    expect(transfer.selection).toEqual(new Map([[ivan.id, ivan.groupId]]));
+    expect(transfer.targetGroupId).toBe(olga.groupId);
+  });
+
+  it("при выделении студента из целевой подгруппы сбрасывает цель и оставляет обоих выделенными", () => {
+    const selected = selectionReducer(prepareIvanTransferToOlgaGroup(), {
+      type: "toggle",
+      student: olga,
+    });
+
+    expect(selected.selection).toEqual(
       new Map([
-        [11n, 1n],
-        [12n, 2n],
+        [ivan.id, ivan.groupId],
+        [olga.id, olga.groupId],
       ]),
     );
-    expect(both.targetGroupId).toBeNull();
-    expect(remaining).toEqual(selected);
+    expect(selected.targetGroupId).toBeNull();
   });
 
-  it("заменяет выделение видимыми строками и сохраняет только доступную цель", () => {
-    const { transfer } = prepareTransfer();
-    const first = selectionReducer(transfer, { type: "selectAll", students: [ivan] });
-    const second = selectionReducer(transfer, { type: "selectAll", students: [olga] });
+  it("не восстанавливает сброшенную цель после снятия выделения со студента", () => {
+    const selected = selectionReducer(prepareIvanTransferToOlgaGroup(), {
+      type: "toggle",
+      student: olga,
+    });
+    const onlyIvan = selectionReducer(selected, { type: "toggle", student: olga });
 
-    expect(first).toEqual(transfer);
-    expect(second.selection).toEqual(new Map([[12n, 2n]]));
-    expect(second.targetGroupId).toBeNull();
-    expect(selectionReducer(second, { type: "selectAll", students: [] })).toEqual(emptySelection());
+    expect(onlyIvan.selection).toEqual(new Map([[ivan.id, ivan.groupId]]));
+    expect(onlyIvan.targetGroupId).toBeNull();
   });
 
-  it("диалог для другой строки не меняет выделение и цель перевода", () => {
-    const { transfer } = prepareTransfer();
+  it("при выделении всех видимых студентов сохраняет доступную цель перевода", () => {
+    const transfer = prepareIvanTransferToOlgaGroup();
+
+    expect(selectionReducer(transfer, { type: "selectAll", students: [ivan] })).toEqual(transfer);
+  });
+
+  it("заменяет выделение видимыми студентами и сбрасывает недоступную цель", () => {
+    const selected = selectionReducer(prepareIvanTransferToOlgaGroup(), {
+      type: "selectAll",
+      students: [olga],
+    });
+
+    expect(selected.selection).toEqual(new Map([[olga.id, olga.groupId]]));
+    expect(selected.targetGroupId).toBeNull();
+  });
+
+  it("снимает выделение при передаче пустого списка в selectAll", () => {
+    const selected = selectionReducer(emptySelection(), { type: "toggle", student: olga });
+
+    expect(selectionReducer(selected, { type: "selectAll", students: [] })).toEqual(
+      emptySelection(),
+    );
+  });
+
+  it("открывает диалог исключения для другой строки, сохраняя выделение и цель перевода", () => {
+    const transfer = prepareIvanTransferToOlgaGroup();
     const dialog = selectionReducer(transfer, { type: "removal", students: [olga] });
 
-    expect(dialog.studentsToRemove).toEqual([olga]);
+    expect(dialog).toEqual({ ...transfer, studentsToRemove: [olga] });
+  });
+
+  it("при отмене исключения закрывает диалог и сохраняет подготовленный перевод", () => {
+    const transfer = prepareIvanTransferToOlgaGroup();
+    const dialog = selectionReducer(transfer, { type: "removal", students: [olga] });
+
     expect(selectionReducer(dialog, { type: "removal" })).toEqual(transfer);
-    expect(selectionReducer(dialog, { type: "clear" })).toEqual({
-      selection: new Map(),
-      targetGroupId: null,
+  });
+
+  it("при полном сбросе очищает выделение, цель перевода и диалог исключения", () => {
+    const dialog = selectionReducer(prepareIvanTransferToOlgaGroup(), {
+      type: "removal",
+      students: [olga],
     });
+
+    expect(selectionReducer(dialog, { type: "clear" })).toEqual(emptySelection());
   });
 });
 
