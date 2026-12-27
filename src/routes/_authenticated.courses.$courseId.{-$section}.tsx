@@ -4,9 +4,12 @@ import { ORPCError } from "@orpc/client";
 import { Alert, Group, Stack, Tabs, Title, Text } from "@mantine/core";
 import { BookOpenIcon } from "@phosphor-icons/react";
 import { z } from "zod";
-import { id } from "../domain/id.shared.ts";
+import { urlId } from "../presentation/url-id.ui.ts";
 import { details, rosterQuery, courseBreadcrumb } from "../presentation/courses/client.ui.ts";
-import { isCourseSection, sections } from "../presentation/courses/sections.ui.ts";
+import {
+  getCourseManagementSections,
+  isCourseSection,
+} from "../presentation/courses/sections.ui.ts";
 import { Draft } from "../presentation/courses/status.ui.tsx";
 import { Markdown } from "../modules/markdown/public.ui.ts";
 import { CourseSettings } from "../presentation/courses/settings.ui.tsx";
@@ -15,17 +18,10 @@ import "../presentation/courses/courses.css";
 
 export const Route = createFileRoute("/_authenticated/courses/$courseId/{-$section}")({
   validateSearch: z.object({
-    groupId: z
-      .union([z.int().positive(), z.string().regex(/^[1-9]\d{0,18}$/)])
-      .optional()
-      .catch(undefined),
+    groupId: urlId.optional().catch(undefined),
   }),
   loader: async ({ params: { courseId, section }, context: { queryClient } }) => {
-    if (
-      !/^[1-9]\d{0,18}$/.test(courseId) ||
-      !id.safeParse(BigInt(courseId)).success ||
-      (section && !isCourseSection(section))
-    ) {
+    if (!urlId.safeParse(courseId).success || (section && !isCourseSection(section))) {
       throw notFound();
     }
 
@@ -98,7 +94,7 @@ function Page() {
           <Tabs.Tab value="home" leftSection={<BookOpenIcon size={17} />}>
             О курсе
           </Tabs.Tab>
-          {sections(course).map(({ id, label, TabIcon }) => (
+          {getCourseManagementSections(course).map(({ id, label, TabIcon }) => (
             <Tabs.Tab key={id} value={id} leftSection={<TabIcon size={17} />}>
               {label}
             </Tabs.Tab>

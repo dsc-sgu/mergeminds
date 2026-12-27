@@ -1,7 +1,7 @@
 import { Route as CourseRoute } from "./_authenticated.courses.$courseId.{-$section}.tsx";
 import { Route as NewRoute } from "./_authenticated.courses.new.tsx";
 import { rpc, courseBreadcrumb, details } from "../presentation/courses/client.ui.ts";
-import { sections } from "../presentation/courses/sections.ui.ts";
+import { getCourseManagementSections } from "../presentation/courses/sections.ui.ts";
 import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
 import { ORPCError } from "@orpc/client";
 import { useSuspenseQuery, useMutation } from "@tanstack/react-query";
@@ -74,7 +74,7 @@ function AuthenticatedLayout() {
                 state={{
                   status: "ready",
                   tasks: [],
-                  sections: current ? sections(current) : [],
+                  sections: current ? getCourseManagementSections(current) : [],
                   refreshing: false,
                 }}
               />
