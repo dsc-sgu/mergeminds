@@ -79,25 +79,27 @@ export function useStudentSelection(roster: Roster, groupId: GroupFilterValue, i
   const isSelectionStale =
     !isPending && !filterChanged && hasSelectionChanged(state.selection, selected);
 
-  const reset = filterChanged || isSelectionStale;
+  const shouldResetSelection = filterChanged || isSelectionStale;
 
   useEffect(() => {
-    if (reset) {
+    if (shouldResetSelection) {
       dispatch({ type: "clear", groupId });
     }
 
     if (isSelectionStale) {
       notifySelectionCleared();
     }
-  }, [reset, isSelectionStale, groupId]);
+  }, [shouldResetSelection, isSelectionStale, groupId]);
 
-  const { selection, targetGroupId, studentsToRemove } = reset ? emptySelection(groupId) : state;
+  const { selection, targetGroupId, studentsToRemove } = shouldResetSelection
+    ? emptySelection(groupId)
+    : state;
   const sources = new Set(selection.values());
   const targets = roster.groups.filter((group) => !sources.has(group.id));
 
   return {
     activeGroupId,
-    selectedStudents: reset ? [] : selected,
+    selectedStudents: shouldResetSelection ? [] : selected,
     studentsToRemove,
     table: {
       visible,
