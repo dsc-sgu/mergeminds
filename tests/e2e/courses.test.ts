@@ -977,6 +977,22 @@ test("разделы курса совпадают во вкладках и бо
     await expect(tab).toHaveAttribute("aria-selected", "true");
   }
 
+  await page.getByRole("tab", { name: "Студенты" }).click();
+  await page.getByRole("button", { name: "Подгруппа 1", exact: true }).click();
+  await expect(page).toHaveURL(/students\?groupId=\d+$/);
+
+  await page.getByRole("tab", { name: "Преподаватели" }).click();
+  await expect(page).toHaveURL(base + "/teachers");
+  await page.goBack();
+  await expect(page.getByRole("button", { name: "Подгруппа 1", exact: true })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+
+  await page.getByRole("tab", { name: "О курсе" }).click();
+  await expect(page).toHaveURL(base);
+  await expect(page.getByText("Скрытый текст")).toBeVisible();
+
   await page.goto(base + "/unknown");
   await expect(page.getByText("Страница не найдена")).toBeVisible();
 });
@@ -990,6 +1006,15 @@ test("студент не видит черновик и разделы упра
 
   await expect(page.getByText("Скрытый текст")).toHaveCount(0);
   await expect(page.getByRole("tab")).toHaveCount(1);
+
+  const rosterRequests: string[] = [];
+
+  page.on("request", (request) => {
+    if (new URL(request.url()).pathname === "/rpc/courses/roster") {
+      rosterRequests.push(request.url());
+    }
+  });
+
   for (const [label, section] of [
     ["Студенты", "students"],
     ["Преподаватели", "teachers"],
@@ -999,6 +1024,8 @@ test("студент не видит черновик и разделы упра
     await page.goto("/courses/" + id + "/" + section);
     await expect(page.getByText("Нет доступа")).toBeVisible();
   }
+
+  expect(rosterRequests).toHaveLength(0);
 });
 
 test("удаление преподавателя и курса с повторным подтверждением", async ({ page }) => {

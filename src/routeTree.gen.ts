@@ -15,8 +15,13 @@ import { Route as AuthenticatedIndexRouteImport } from './routes/_authenticated.
 import { Route as HealthLiveRouteImport } from './routes/health/live'
 import { Route as HealthReadyRouteImport } from './routes/health/ready'
 import { Route as RpcSplatRouteImport } from './routes/rpc/$'
+import { Route as AuthenticatedCoursesCourseIdRouteImport } from './routes/_authenticated.courses.$courseId'
 import { Route as AuthenticatedCoursesNewRouteImport } from './routes/_authenticated.courses.new'
-import { Route as AuthenticatedCoursesCourseIdChar123SectionChar125RouteImport } from './routes/_authenticated.courses.$courseId.{-$section}'
+import { Route as AuthenticatedCoursesCourseIdIndexRouteImport } from './routes/_authenticated.courses.$courseId.index'
+import { Route as AuthenticatedCoursesCourseIdStaffRouteImport } from './routes/_authenticated.courses.$courseId._staff'
+import { Route as AuthenticatedCoursesCourseIdStaffSettingsRouteImport } from './routes/_authenticated.courses.$courseId._staff.settings'
+import { Route as AuthenticatedCoursesCourseIdStaffStudentsRouteImport } from './routes/_authenticated.courses.$courseId._staff.students'
+import { Route as AuthenticatedCoursesCourseIdStaffTeachersRouteImport } from './routes/_authenticated.courses.$courseId._staff.teachers'
 
 const AuthenticatedRoute = AuthenticatedRouteImport.update({
   id: '/_authenticated',
@@ -47,16 +52,45 @@ const RpcSplatRoute = RpcSplatRouteImport.update({
   path: '/rpc/$',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuthenticatedCoursesCourseIdRoute =
+  AuthenticatedCoursesCourseIdRouteImport.update({
+    id: '/courses/$courseId',
+    path: '/courses/$courseId',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
 const AuthenticatedCoursesNewRoute = AuthenticatedCoursesNewRouteImport.update({
   id: '/courses/new',
   path: '/courses/new',
   getParentRoute: () => AuthenticatedRoute,
 } as any)
-const AuthenticatedCoursesCourseIdChar123SectionChar125Route =
-  AuthenticatedCoursesCourseIdChar123SectionChar125RouteImport.update({
-    id: '/courses/$courseId/{-$section}',
-    path: '/courses/$courseId/{-$section}',
-    getParentRoute: () => AuthenticatedRoute,
+const AuthenticatedCoursesCourseIdIndexRoute =
+  AuthenticatedCoursesCourseIdIndexRouteImport.update({
+    id: '/',
+    path: '/',
+    getParentRoute: () => AuthenticatedCoursesCourseIdRoute,
+  } as any)
+const AuthenticatedCoursesCourseIdStaffRoute =
+  AuthenticatedCoursesCourseIdStaffRouteImport.update({
+    id: '/_staff',
+    getParentRoute: () => AuthenticatedCoursesCourseIdRoute,
+  } as any)
+const AuthenticatedCoursesCourseIdStaffSettingsRoute =
+  AuthenticatedCoursesCourseIdStaffSettingsRouteImport.update({
+    id: '/settings',
+    path: '/settings',
+    getParentRoute: () => AuthenticatedCoursesCourseIdStaffRoute,
+  } as any)
+const AuthenticatedCoursesCourseIdStaffStudentsRoute =
+  AuthenticatedCoursesCourseIdStaffStudentsRouteImport.update({
+    id: '/students',
+    path: '/students',
+    getParentRoute: () => AuthenticatedCoursesCourseIdStaffRoute,
+  } as any)
+const AuthenticatedCoursesCourseIdStaffTeachersRoute =
+  AuthenticatedCoursesCourseIdStaffTeachersRouteImport.update({
+    id: '/teachers',
+    path: '/teachers',
+    getParentRoute: () => AuthenticatedCoursesCourseIdStaffRoute,
   } as any)
 
 export interface FileRoutesByFullPath {
@@ -65,8 +99,12 @@ export interface FileRoutesByFullPath {
   '/health/live': typeof HealthLiveRoute
   '/health/ready': typeof HealthReadyRoute
   '/rpc/$': typeof RpcSplatRoute
+  '/courses/$courseId': typeof AuthenticatedCoursesCourseIdRouteWithChildren
   '/courses/new': typeof AuthenticatedCoursesNewRoute
-  '/courses/$courseId/{-$section}': typeof AuthenticatedCoursesCourseIdChar123SectionChar125Route
+  '/courses/$courseId/': typeof AuthenticatedCoursesCourseIdIndexRoute
+  '/courses/$courseId/settings': typeof AuthenticatedCoursesCourseIdStaffSettingsRoute
+  '/courses/$courseId/students': typeof AuthenticatedCoursesCourseIdStaffStudentsRoute
+  '/courses/$courseId/teachers': typeof AuthenticatedCoursesCourseIdStaffTeachersRoute
 }
 export interface FileRoutesByTo {
   '/login': typeof LoginRoute
@@ -75,7 +113,10 @@ export interface FileRoutesByTo {
   '/rpc/$': typeof RpcSplatRoute
   '/': typeof AuthenticatedIndexRoute
   '/courses/new': typeof AuthenticatedCoursesNewRoute
-  '/courses/$courseId/{-$section}': typeof AuthenticatedCoursesCourseIdChar123SectionChar125Route
+  '/courses/$courseId': typeof AuthenticatedCoursesCourseIdIndexRoute
+  '/courses/$courseId/settings': typeof AuthenticatedCoursesCourseIdStaffSettingsRoute
+  '/courses/$courseId/students': typeof AuthenticatedCoursesCourseIdStaffStudentsRoute
+  '/courses/$courseId/teachers': typeof AuthenticatedCoursesCourseIdStaffTeachersRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -85,8 +126,13 @@ export interface FileRoutesById {
   '/health/ready': typeof HealthReadyRoute
   '/rpc/$': typeof RpcSplatRoute
   '/_authenticated/': typeof AuthenticatedIndexRoute
+  '/_authenticated/courses/$courseId': typeof AuthenticatedCoursesCourseIdRouteWithChildren
   '/_authenticated/courses/new': typeof AuthenticatedCoursesNewRoute
-  '/_authenticated/courses/$courseId/{-$section}': typeof AuthenticatedCoursesCourseIdChar123SectionChar125Route
+  '/_authenticated/courses/$courseId/_staff': typeof AuthenticatedCoursesCourseIdStaffRouteWithChildren
+  '/_authenticated/courses/$courseId/': typeof AuthenticatedCoursesCourseIdIndexRoute
+  '/_authenticated/courses/$courseId/_staff/settings': typeof AuthenticatedCoursesCourseIdStaffSettingsRoute
+  '/_authenticated/courses/$courseId/_staff/students': typeof AuthenticatedCoursesCourseIdStaffStudentsRoute
+  '/_authenticated/courses/$courseId/_staff/teachers': typeof AuthenticatedCoursesCourseIdStaffTeachersRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -96,8 +142,12 @@ export interface FileRouteTypes {
     | '/health/live'
     | '/health/ready'
     | '/rpc/$'
+    | '/courses/$courseId'
     | '/courses/new'
-    | '/courses/$courseId/{-$section}'
+    | '/courses/$courseId/'
+    | '/courses/$courseId/settings'
+    | '/courses/$courseId/students'
+    | '/courses/$courseId/teachers'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/login'
@@ -106,7 +156,10 @@ export interface FileRouteTypes {
     | '/rpc/$'
     | '/'
     | '/courses/new'
-    | '/courses/$courseId/{-$section}'
+    | '/courses/$courseId'
+    | '/courses/$courseId/settings'
+    | '/courses/$courseId/students'
+    | '/courses/$courseId/teachers'
   id:
     | '__root__'
     | '/_authenticated'
@@ -115,8 +168,13 @@ export interface FileRouteTypes {
     | '/health/ready'
     | '/rpc/$'
     | '/_authenticated/'
+    | '/_authenticated/courses/$courseId'
     | '/_authenticated/courses/new'
-    | '/_authenticated/courses/$courseId/{-$section}'
+    | '/_authenticated/courses/$courseId/_staff'
+    | '/_authenticated/courses/$courseId/'
+    | '/_authenticated/courses/$courseId/_staff/settings'
+    | '/_authenticated/courses/$courseId/_staff/students'
+    | '/_authenticated/courses/$courseId/_staff/teachers'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -171,6 +229,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof RpcSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_authenticated/courses/$courseId': {
+      id: '/_authenticated/courses/$courseId'
+      path: '/courses/$courseId'
+      fullPath: '/courses/$courseId'
+      preLoaderRoute: typeof AuthenticatedCoursesCourseIdRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
     '/_authenticated/courses/new': {
       id: '/_authenticated/courses/new'
       path: '/courses/new'
@@ -178,27 +243,94 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedCoursesNewRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
-    '/_authenticated/courses/$courseId/{-$section}': {
-      id: '/_authenticated/courses/$courseId/{-$section}'
-      path: '/courses/$courseId/{-$section}'
-      fullPath: '/courses/$courseId/{-$section}'
-      preLoaderRoute: typeof AuthenticatedCoursesCourseIdChar123SectionChar125RouteImport
-      parentRoute: typeof AuthenticatedRoute
+    '/_authenticated/courses/$courseId/': {
+      id: '/_authenticated/courses/$courseId/'
+      path: '/'
+      fullPath: '/courses/$courseId/'
+      preLoaderRoute: typeof AuthenticatedCoursesCourseIdIndexRouteImport
+      parentRoute: typeof AuthenticatedCoursesCourseIdRoute
+    }
+    '/_authenticated/courses/$courseId/_staff': {
+      id: '/_authenticated/courses/$courseId/_staff'
+      path: ''
+      fullPath: '/courses/$courseId'
+      preLoaderRoute: typeof AuthenticatedCoursesCourseIdStaffRouteImport
+      parentRoute: typeof AuthenticatedCoursesCourseIdRoute
+    }
+    '/_authenticated/courses/$courseId/_staff/settings': {
+      id: '/_authenticated/courses/$courseId/_staff/settings'
+      path: '/settings'
+      fullPath: '/courses/$courseId/settings'
+      preLoaderRoute: typeof AuthenticatedCoursesCourseIdStaffSettingsRouteImport
+      parentRoute: typeof AuthenticatedCoursesCourseIdStaffRoute
+    }
+    '/_authenticated/courses/$courseId/_staff/students': {
+      id: '/_authenticated/courses/$courseId/_staff/students'
+      path: '/students'
+      fullPath: '/courses/$courseId/students'
+      preLoaderRoute: typeof AuthenticatedCoursesCourseIdStaffStudentsRouteImport
+      parentRoute: typeof AuthenticatedCoursesCourseIdStaffRoute
+    }
+    '/_authenticated/courses/$courseId/_staff/teachers': {
+      id: '/_authenticated/courses/$courseId/_staff/teachers'
+      path: '/teachers'
+      fullPath: '/courses/$courseId/teachers'
+      preLoaderRoute: typeof AuthenticatedCoursesCourseIdStaffTeachersRouteImport
+      parentRoute: typeof AuthenticatedCoursesCourseIdStaffRoute
     }
   }
 }
 
+interface AuthenticatedCoursesCourseIdStaffRouteChildren {
+  AuthenticatedCoursesCourseIdStaffSettingsRoute: typeof AuthenticatedCoursesCourseIdStaffSettingsRoute
+  AuthenticatedCoursesCourseIdStaffStudentsRoute: typeof AuthenticatedCoursesCourseIdStaffStudentsRoute
+  AuthenticatedCoursesCourseIdStaffTeachersRoute: typeof AuthenticatedCoursesCourseIdStaffTeachersRoute
+}
+
+const AuthenticatedCoursesCourseIdStaffRouteChildren: AuthenticatedCoursesCourseIdStaffRouteChildren =
+  {
+    AuthenticatedCoursesCourseIdStaffSettingsRoute:
+      AuthenticatedCoursesCourseIdStaffSettingsRoute,
+    AuthenticatedCoursesCourseIdStaffStudentsRoute:
+      AuthenticatedCoursesCourseIdStaffStudentsRoute,
+    AuthenticatedCoursesCourseIdStaffTeachersRoute:
+      AuthenticatedCoursesCourseIdStaffTeachersRoute,
+  }
+
+const AuthenticatedCoursesCourseIdStaffRouteWithChildren =
+  AuthenticatedCoursesCourseIdStaffRoute._addFileChildren(
+    AuthenticatedCoursesCourseIdStaffRouteChildren,
+  )
+
+interface AuthenticatedCoursesCourseIdRouteChildren {
+  AuthenticatedCoursesCourseIdStaffRoute: typeof AuthenticatedCoursesCourseIdStaffRouteWithChildren
+  AuthenticatedCoursesCourseIdIndexRoute: typeof AuthenticatedCoursesCourseIdIndexRoute
+}
+
+const AuthenticatedCoursesCourseIdRouteChildren: AuthenticatedCoursesCourseIdRouteChildren =
+  {
+    AuthenticatedCoursesCourseIdStaffRoute:
+      AuthenticatedCoursesCourseIdStaffRouteWithChildren,
+    AuthenticatedCoursesCourseIdIndexRoute:
+      AuthenticatedCoursesCourseIdIndexRoute,
+  }
+
+const AuthenticatedCoursesCourseIdRouteWithChildren =
+  AuthenticatedCoursesCourseIdRoute._addFileChildren(
+    AuthenticatedCoursesCourseIdRouteChildren,
+  )
+
 interface AuthenticatedRouteChildren {
   AuthenticatedIndexRoute: typeof AuthenticatedIndexRoute
+  AuthenticatedCoursesCourseIdRoute: typeof AuthenticatedCoursesCourseIdRouteWithChildren
   AuthenticatedCoursesNewRoute: typeof AuthenticatedCoursesNewRoute
-  AuthenticatedCoursesCourseIdChar123SectionChar125Route: typeof AuthenticatedCoursesCourseIdChar123SectionChar125Route
 }
 
 const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedIndexRoute: AuthenticatedIndexRoute,
+  AuthenticatedCoursesCourseIdRoute:
+    AuthenticatedCoursesCourseIdRouteWithChildren,
   AuthenticatedCoursesNewRoute: AuthenticatedCoursesNewRoute,
-  AuthenticatedCoursesCourseIdChar123SectionChar125Route:
-    AuthenticatedCoursesCourseIdChar123SectionChar125Route,
 }
 
 const AuthenticatedRouteWithChildren = AuthenticatedRoute._addFileChildren(

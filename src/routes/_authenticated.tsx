@@ -1,4 +1,4 @@
-import { Route as CourseRoute } from "./_authenticated.courses.$courseId.{-$section}.tsx";
+import { Route as CourseRoute } from "./_authenticated.courses.$courseId.tsx";
 import { Route as NewRoute } from "./_authenticated.courses.new.tsx";
 import { rpc, courseBreadcrumb, details } from "../presentation/courses/client.ui.ts";
 import { getCourseManagementSections } from "../presentation/courses/sections.ui.ts";
