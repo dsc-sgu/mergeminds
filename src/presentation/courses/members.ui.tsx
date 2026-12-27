@@ -24,7 +24,7 @@ import {
   type CourseOutputs,
   type StaffCourse,
 } from "./client.ui.ts";
-import { useStudentSelection } from "./student-selection.ui.ts";
+import { type GroupFilterValue, useStudentSelection } from "./student-selection.ui.ts";
 import { Groups } from "./groups.ui.tsx";
 
 type CourseRoster = CourseOutputs["roster"];
@@ -51,8 +51,8 @@ function MemberIdentity({ person }: { person: Teacher | StudentRows[number] }) {
 }
 
 type GroupFilter = {
-  groupId: bigint | null;
-  onGroupSelect: (groupId: bigint | null) => void;
+  groupId: GroupFilterValue;
+  onGroupSelect: (groupId: GroupFilterValue) => void;
 };
 
 export function Members({
@@ -73,7 +73,7 @@ export function Members({
   return (
     <Students
       key={course.id}
-      id={course.id}
+      courseId={course.id}
       roster={data}
       groupId={groupId}
       onGroupSelect={onGroupSelect}
@@ -139,11 +139,11 @@ function Teachers({ course, teachers }: { course: StaffCourse; teachers: Teacher
 }
 
 function Students({
-  id,
+  courseId,
   roster,
   groupId,
   onGroupSelect,
-}: GroupFilter & { id: bigint; roster: CourseRoster }) {
+}: GroupFilter & { courseId: bigint; roster: CourseRoster }) {
   const { moveStudents, removeStudents } = useStudentMutations();
   const isPending = moveStudents.isPending || removeStudents.isPending;
   const {
@@ -164,7 +164,7 @@ function Students({
     }
 
     moveStudents.mutate(
-      { courseId: id, students: items, targetGroupId: to },
+      { courseId, students: items, targetGroupId: to },
       {
         onSuccess: () => {
           clearSelection();
@@ -182,7 +182,7 @@ function Students({
     }
 
     removeStudents.mutate(
-      { courseId: id, students: items },
+      { courseId, students: items },
       {
         onSuccess: () => {
           clearSelection();
@@ -195,7 +195,12 @@ function Students({
 
   return (
     <Stack className="course-students" gap="lg">
-      <Groups id={id} roster={roster} activeGroupId={activeGroupId} onGroupSelect={onGroupSelect} />
+      <Groups
+        courseId={courseId}
+        roster={roster}
+        activeGroupId={activeGroupId}
+        onGroupSelect={onGroupSelect}
+      />
       <StudentTable
         {...table}
         groups={roster.groups}

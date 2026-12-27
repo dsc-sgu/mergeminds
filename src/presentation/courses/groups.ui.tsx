@@ -3,6 +3,7 @@ import { schemaResolver, useForm } from "@mantine/form";
 import { ActionIcon, Button, Group, Popover, TextInput, Tooltip } from "@mantine/core";
 import { PencilIcon, PlusIcon, TrashIcon } from "@phosphor-icons/react";
 import { renameGroupInput } from "./schemas.shared.ts";
+import type { GroupFilterValue } from "./student-selection.ui.ts";
 import type { CourseOutputs } from "./client.ui.ts";
 import {
   useAddGroup,
@@ -15,40 +16,45 @@ import { notifySuccess } from "./notices.ui.ts";
 type CourseRoster = CourseOutputs["roster"];
 type GroupData = CourseRoster["groups"][number];
 type Props = {
-  id: bigint;
+  courseId: bigint;
   roster: CourseRoster;
-  activeGroupId: bigint | null;
-  onGroupSelect: (value: bigint | null) => void;
+  activeGroupId: GroupFilterValue;
+  onGroupSelect: (value: GroupFilterValue) => void;
 };
-export function Groups({ id, roster, activeGroupId, onGroupSelect }: Props) {
-  const addGroup = useAddGroup(id);
-  const deleteGroup = useDeleteGroup(id);
-  const isPending = useIsGroupMutating(id);
+
+function whyCannotDelete(roster: CourseRoster, groupId: bigint) {
+  if (roster.groups.length === 1) {
+    return "Нельзя удалить последнюю подгруппу";
+  }
+
+  if (roster.students.some((student) => student.groupId === groupId)) {
+    return "В подгруппе есть студенты";
+  }
+
+  return null;
+}
+
+export function Groups({ courseId, roster, activeGroupId, onGroupSelect }: Props) {
+  const addGroup = useAddGroup(courseId);
+  const deleteGroup = useDeleteGroup(courseId);
+  const isPending = useIsGroupMutating(courseId);
 
   return (
     <Group gap="xs">
-      <Group gap={0} className="course-group" data-active={!activeGroupId}>
+      <Group gap={0} className="course-group" data-active={activeGroupId === "all"}>
         <Button
           variant="transparent"
           color="gray"
           size="compact-sm"
           h={34}
-          aria-pressed={!activeGroupId}
-          onClick={() => onGroupSelect(null)}
+          aria-pressed={activeGroupId === "all"}
+          onClick={() => onGroupSelect("all")}
         >
           Все подгруппы
         </Button>
       </Group>
       {roster.groups.map((group) => {
-        let reason = "";
-
-        if (roster.groups.length === 1) {
-          reason = "Нельзя удалить последнюю подгруппу";
-        }
-
-        if (roster.students.some((s) => s.groupId === group.id)) {
-          reason = "В подгруппе есть студенты";
-        }
+        const reason = whyCannotDelete(roster, group.id);
 
         return (
           <Group
@@ -68,8 +74,8 @@ export function Groups({ id, roster, activeGroupId, onGroupSelect }: Props) {
             >
               {group.name}
             </Button>
-            <Rename courseId={id} group={group} />
-            <Tooltip label={reason || "Удалить подгруппу"}>
+            <Rename courseId={courseId} group={group} />
+            <Tooltip label={reason ?? "Удалить подгруппу"}>
               <span style={{ display: "flex" }}>
                 <ActionIcon
                   color="gray"
@@ -79,14 +85,10 @@ export function Groups({ id, roster, activeGroupId, onGroupSelect }: Props) {
                   disabled={!!reason || isPending}
                   style={{ pointerEvents: reason ? "none" : undefined }}
                   onClick={() => {
-                    if (isPending) {
-                      return;
-                    }
-
                     deleteGroup.mutate(group.id, {
                       onSuccess: () => {
                         if (activeGroupId === group.id) {
-                          onGroupSelect(null);
+                          onGroupSelect("all");
                         }
 
                         notifySuccess("Подгруппа удалена");
@@ -106,13 +108,9 @@ export function Groups({ id, roster, activeGroupId, onGroupSelect }: Props) {
         leftSection={<PlusIcon size={16} />}
         disabled={isPending}
         loading={addGroup.isPending}
-        onClick={() => {
-          if (isPending) {
-            return;
-          }
-
-          addGroup.mutate(undefined, { onSuccess: () => notifySuccess("Подгруппа создана") });
-        }}
+        onClick={() =>
+          addGroup.mutate(undefined, { onSuccess: () => notifySuccess("Подгруппа создана") })
+        }
       >
         Добавить подгруппу
       </Button>
@@ -128,7 +126,6 @@ function Rename({ courseId, group }: { courseId: bigint; group: GroupData }) {
     mode: "uncontrolled",
     initialValues: { name: group.name },
     validate: schemaResolver(renameFields, { sync: true }),
-    transformValues: (values) => renameFields.parse(values),
   });
   const renameGroup = useRenameGroup(courseId, group.id, () => {
     form.setFieldError("name", "Подгруппа с таким названием уже есть");

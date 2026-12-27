@@ -234,6 +234,14 @@ test("подгруппы и выбор студентов", async ({ page, holdR
   const id = await fixture();
 
   await page.goto("/courses/" + id + "/students");
+  const trash = page.getByRole("button", { name: "Удалить Подгруппа 1" });
+
+  await expect(trash).toBeDisabled();
+  await trash.hover({ force: true });
+  await expect(
+    page.getByRole("tooltip", { name: "Нельзя удалить последнюю подгруппу" }),
+  ).toBeVisible();
+
   await page.getByRole("button", { name: "Добавить подгруппу" }).click();
   await page.getByRole("button", { name: "Переименовать Подгруппа 2" }).click();
   const field = page.getByLabel("Название подгруппы");
@@ -260,8 +268,6 @@ test("подгруппы и выбор студентов", async ({ page, holdR
 
   const row = page.getByRole("row").filter({ hasText: "ivan@example.test" });
   const position = await row.boundingBox();
-
-  const trash = page.getByRole("button", { name: "Удалить Подгруппа 1" });
 
   await expect(trash).toBeDisabled();
   await trash.hover({ force: true });

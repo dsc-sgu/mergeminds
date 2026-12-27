@@ -5,7 +5,7 @@ const ivan = { id: 11n, groupId: 1n, fullName: "Иван", email: "ivan@example.
 const olga = { id: 12n, groupId: 2n, fullName: "Ольга", email: "olga@example.test" };
 
 function prepareTransfer() {
-  const selected = selectionReducer(emptySelection(null), { type: "toggle", student: ivan });
+  const selected = selectionReducer(emptySelection("all"), { type: "toggle", student: ivan });
   const transfer = selectionReducer(selected, { type: "target", groupId: olga.groupId });
 
   return { selected, transfer };
@@ -37,7 +37,7 @@ it("заменяет выделение видимыми строками и с�
   expect(second.selection).toEqual(new Map([[12n, 2n]]));
   expect(second.targetGroupId).toBeNull();
   expect(selectionReducer(second, { type: "selectAll", students: [] })).toEqual(
-    emptySelection(null),
+    emptySelection("all"),
   );
 });
 

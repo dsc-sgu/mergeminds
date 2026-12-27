@@ -13,6 +13,7 @@ import {
 import { Draft } from "../presentation/courses/status.ui.tsx";
 import { Markdown } from "../modules/markdown/public.ui.ts";
 import { CourseSettings } from "../presentation/courses/settings.ui.tsx";
+import type { GroupFilterValue } from "../presentation/courses/student-selection.ui.ts";
 import { Members } from "../presentation/courses/members.ui.tsx";
 import "../presentation/courses/courses.css";
 
@@ -62,8 +63,8 @@ function Page() {
   const { data: course } = useSuspenseQuery(details(BigInt(courseId)));
   const base = courseBreadcrumb(course).href;
 
-  function selectGroup(value: bigint | null) {
-    if (value === null) {
+  function selectGroup(value: GroupFilterValue) {
+    if (value === "all") {
       void navigate({ search: {}, resetScroll: false });
 
       return;
@@ -112,7 +113,7 @@ function Page() {
         <Members
           course={course}
           section={section}
-          groupId={groupId === undefined ? null : BigInt(groupId)}
+          groupId={groupId === undefined ? "all" : BigInt(groupId)}
           onGroupSelect={selectGroup}
         />
       )}

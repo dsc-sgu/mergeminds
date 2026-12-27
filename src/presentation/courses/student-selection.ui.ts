@@ -5,14 +5,16 @@ import { notifySelectionCleared } from "./notices.ui.ts";
 type Roster = CourseOutputs["roster"];
 type Students = Roster["students"];
 
+export type GroupFilterValue = bigint | "all";
+
 type State = {
-  groupId: bigint | null;
+  groupId: GroupFilterValue;
   selection: ReadonlyMap<bigint, bigint>;
   targetGroupId: bigint | null;
   studentsToRemove?: Students;
 };
 
-export function emptySelection(groupId: bigint | null): State {
+export function emptySelection(groupId: GroupFilterValue): State {
   return { groupId, selection: new Map(), targetGroupId: null };
 }
 
@@ -21,7 +23,7 @@ type Action =
   | { type: "selectAll"; students: Students }
   | { type: "target"; groupId: bigint | null }
   | { type: "removal"; students?: Students }
-  | { type: "clear"; groupId: bigint | null };
+  | { type: "clear"; groupId: GroupFilterValue };
 
 export function selectionReducer(state: State, action: Action): State {
   switch (action.type) {
@@ -56,11 +58,11 @@ function withSelection(state: State, selection: Map<bigint, bigint>): State {
   return { ...state, selection, targetGroupId };
 }
 
-export function useStudentSelection(roster: Roster, groupId: bigint | null, isPending: boolean) {
+export function useStudentSelection(roster: Roster, groupId: GroupFilterValue, isPending: boolean) {
   const [state, dispatch] = useReducer(selectionReducer, groupId, emptySelection);
-  const activeGroupId = roster.groups.some((group) => group.id === groupId) ? groupId : null;
+  const activeGroupId = roster.groups.some((group) => group.id === groupId) ? groupId : "all";
   const visible = roster.students.filter(
-    (s) => activeGroupId === null || s.groupId === activeGroupId,
+    (s) => activeGroupId === "all" || s.groupId === activeGroupId,
   );
   const selected = visible.filter((s) => state.selection.has(s.id));
 
