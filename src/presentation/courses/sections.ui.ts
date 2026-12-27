@@ -11,7 +11,7 @@ export function isCourseSection(value: string) {
   return staffSections.some(({ id }) => id === value);
 }
 
-export function sections(course: Summary) {
+export function getCourseManagementSections(course: Summary) {
   if (course.role === "student") {
     return [];
   }
