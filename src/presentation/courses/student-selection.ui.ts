@@ -58,6 +58,13 @@ function withSelection(state: State, selection: Map<bigint, bigint>): State {
   return { ...state, selection, targetGroupId };
 }
 
+export function hasSelectionChanged(selection: State["selection"], selected: Students) {
+  return (
+    selected.length !== selection.size ||
+    selected.some((student) => selection.get(student.id) !== student.groupId)
+  );
+}
+
 export function useStudentSelection(roster: Roster, groupId: GroupFilterValue, isPending: boolean) {
   const [state, dispatch] = useReducer(selectionReducer, groupId, emptySelection);
   const activeGroupId = roster.groups.some((group) => group.id === groupId) ? groupId : "all";
@@ -70,10 +77,7 @@ export function useStudentSelection(roster: Roster, groupId: GroupFilterValue, i
 
   // Собственная мутация обновляет состав до вызова onSuccess.
   const isSelectionStale =
-    !isPending &&
-    !filterChanged &&
-    (selected.length !== state.selection.size ||
-      selected.some((s) => state.selection.get(s.id) !== s.groupId));
+    !isPending && !filterChanged && hasSelectionChanged(state.selection, selected);
 
   const reset = filterChanged || isSelectionStale;
 
