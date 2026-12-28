@@ -75,13 +75,24 @@ export function useCourseSettings(course: StaffCourse) {
     resetForm({ ...base, ...values, version });
   }
 
-  let conflict: CourseConflict | undefined;
+  function getConflict(): CourseConflict | undefined {
+    if (rejectedVersion === undefined) {
+      return undefined;
+    }
 
-  if (needsReload) {
-    conflict = { kind: "needsReload", reload, copyDraft: dirty ? copy : undefined };
-  } else if (rejectedVersion !== undefined) {
-    conflict = { kind: "alreadyUpdated", dismiss: () => setRejectedVersion(undefined) };
+    if (needsReload) {
+      return { kind: "needsReload", reload, copyDraft: dirty ? copy : undefined };
+    }
+
+    return { kind: "alreadyUpdated", dismiss: () => setRejectedVersion(undefined) };
   }
 
-  return { base, editor, conflict, onConflict: setRejectedVersion, settingsSaved, statusSaved };
+  return {
+    base,
+    editor,
+    conflict: getConflict(),
+    onConflict: setRejectedVersion,
+    settingsSaved,
+    statusSaved,
+  };
 }
