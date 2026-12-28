@@ -286,11 +286,11 @@ test("конфликт настроек сохраняет черновик пр
   await page.keyboard.press("Escape");
 
   await expect(name).toHaveValue("Черновик");
-  await page.getByRole("button", { name: "Сохранить изменения" }).click();
-  await expect(page.getByText("Другой преподаватель изменил курс")).toBeVisible();
+  await page.getByRole("button", { name: "Применить изменения" }).click();
+  await expect(page.getByText("Не удалось применить изменения")).toBeVisible();
   await expect(name).toHaveValue("Черновик");
 
-  await page.getByRole("button", { name: "Загрузить актуальную версию" }).click();
+  await page.getByRole("button", { name: "Загрузить новые настройки" }).click();
   await expect(name).toHaveValue("Внешняя правка");
   expect(await rpc.get(id)).toMatchObject({ description: "Новое описание", version: 4 });
 });
