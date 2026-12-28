@@ -20,6 +20,7 @@ import { useState } from "react";
 import { rosterQuery, type CourseOutputs } from "../src/presentation/courses/client.ui.ts";
 import { courses, generateStudents } from "./courses.browser.ts";
 import { configureNetwork, currentNetwork } from "./network.browser.ts";
+import { SettingsTools } from "./settings.browser.tsx";
 import { courseFromPath, MAX_STUDENTS, operations, type Operation } from "./protocol.ts";
 
 export function DevTools() {
@@ -44,17 +45,26 @@ export function DevTools() {
         position="right"
         title={`DevTools · курс #${courseId}`}
       >
-        {opened && <CourseTools key={String(courseId)} courseId={courseId} />}
+        {opened && (
+          <CourseTools
+            key={String(courseId)}
+            courseId={courseId}
+            initialTab={path.endsWith("/settings") ? "settings" : "students"}
+          />
+        )}
       </Drawer>
     </>
   );
 }
 
-function CourseTools({ courseId }: { courseId: bigint }) {
+function CourseTools({ courseId, initialTab }: { courseId: bigint; initialTab: string }) {
+  const [tab, setTab] = useState<string | null>(initialTab);
+  const showRoster = tab !== "settings";
   const { refetch: refreshCourseRoster } = useQuery({ ...rosterQuery(courseId), enabled: false });
   const roster = useQuery({
     queryKey: ["mm-devtools", String(courseId)],
     queryFn: () => courses.roster(courseId),
+    enabled: showRoster,
     retry: false,
   });
   const [busy, setBusy] = useState(false);
@@ -81,22 +91,25 @@ function CourseTools({ courseId }: { courseId: bigint }) {
 
   return (
     <Stack>
-      <Button
-        variant="light"
-        disabled={busy}
-        onClick={() => void run(() => refreshCourseRoster({ throwOnError: true }), false)}
-      >
-        Обновить состав курса
-      </Button>
-      {feedback && (
+      {showRoster && (
+        <Button
+          variant="light"
+          disabled={busy}
+          onClick={() => void run(() => refreshCourseRoster({ throwOnError: true }), false)}
+        >
+          Обновить состав курса
+        </Button>
+      )}
+      {showRoster && feedback && (
         <Alert role="status" color={feedback.error ? "red" : "green"}>
           {feedback.text}
         </Alert>
       )}
-      <Tabs defaultValue="students">
+      <Tabs value={tab} onChange={setTab}>
         <Tabs.List>
           <Tabs.Tab value="students">Студенты</Tabs.Tab>
           <Tabs.Tab value="groups">Подгруппы</Tabs.Tab>
+          <Tabs.Tab value="settings">Настройки</Tabs.Tab>
           <Tabs.Tab value="network">Сеть</Tabs.Tab>
         </Tabs.List>
         <Tabs.Panel value="students" pt="md">
@@ -109,12 +122,15 @@ function CourseTools({ courseId }: { courseId: bigint }) {
             <GroupTools courseId={courseId} roster={roster.data} run={run} busy={busy} />
           )}
         </Tabs.Panel>
+        <Tabs.Panel value="settings" pt="md">
+          {tab === "settings" && <SettingsTools courseId={courseId} />}
+        </Tabs.Panel>
         <Tabs.Panel value="network" pt="md">
           <NetworkTools courseId={courseId} />
         </Tabs.Panel>
       </Tabs>
-      {roster.isPending && <Text>Загрузка состава…</Text>}
-      {roster.isError && <Alert color="red">{roster.error.message}</Alert>}
+      {showRoster && roster.isPending && <Text>Загрузка состава…</Text>}
+      {showRoster && roster.isError && <Alert color="red">{roster.error.message}</Alert>}
     </Stack>
   );
 }

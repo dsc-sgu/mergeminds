@@ -49,7 +49,7 @@ test("ручное обновление состава до открытия с�
     }
   });
 
-  await page.getByRole("button", { name: "DevTools" }).click();
+  await page.getByRole("button", { name: "DevTools", exact: true }).click();
   const panel = page.getByRole("dialog");
   const refresh = panel.getByRole("button", { name: "Обновить состав курса" });
 
@@ -233,3 +233,64 @@ test("конкурентные изменения, обновление сост
 function generationPath(course: bigint, group: bigint) {
   return `${GENERATE_PATH}?courseId=${course}&groupId=${group}&amount=2`;
 }
+
+test("конфликт настроек сохраняет черновик при внешней правке и обновлении кэша", async ({
+  page,
+}) => {
+  await page.goto("/login");
+  await page.getByRole("button", { name: "Анна Иванова", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Мои курсы" })).toBeVisible();
+  const rpc = client(page);
+  const id = await rpc.create({ name: "Исходный курс", description: "Текст", emoji: "📚" });
+
+  await page.goto(`/courses/${id}/settings`);
+  const name = page.getByRole("textbox", { name: "Название курса", exact: true });
+  const panel = page.getByRole("dialog");
+  const tool = (label: string) => panel.getByRole("button", { name: label });
+
+  await name.fill("Черновик");
+  await page.getByRole("button", { name: "DevTools", exact: true }).click();
+  await expect(panel.getByRole("tab", { name: "Настройки" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  await tool("Только повысить версию").click();
+  await expect(panel.getByText("Сервер · v2")).toBeVisible();
+  expect(await rpc.get(id)).toMatchObject({
+    name: "Исходный курс",
+    description: "Текст",
+    emoji: "📚",
+    version: 2,
+  });
+
+  await rpc.saveSettings({
+    courseId: id,
+    expectedVersion: 2,
+    settings: { name: "Параллельная правка", description: "Текст", emoji: "📚" },
+  });
+  await tool("Только повысить версию").click();
+  await expect(
+    panel.getByText("Курс уже изменился. Перечитайте настройки с сервера."),
+  ).toBeVisible();
+  await tool("Перечитать настройки с сервера").click();
+  await expect(panel.getByLabel("Название на сервере")).toHaveValue("Параллельная правка");
+
+  await panel.getByLabel("Название на сервере").fill("Внешняя правка");
+  await panel.getByLabel("Описание на сервере").fill("Новое описание");
+  await tool("Сохранить на сервере").click();
+  await expect(panel.getByText("Сервер · v4")).toBeVisible();
+  await expect(panel.getByText("Кэш приложения · v1")).toBeVisible();
+
+  await tool("Обновить кэш приложения").click();
+  await expect(panel.getByText("Кэш приложения · v4")).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  await expect(name).toHaveValue("Черновик");
+  await page.getByRole("button", { name: "Сохранить изменения" }).click();
+  await expect(page.getByText("Другой преподаватель изменил курс")).toBeVisible();
+  await expect(name).toHaveValue("Черновик");
+
+  await page.getByRole("button", { name: "Загрузить актуальную версию" }).click();
+  await expect(name).toHaveValue("Внешняя правка");
+  expect(await rpc.get(id)).toMatchObject({ description: "Новое описание", version: 4 });
+});
