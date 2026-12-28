@@ -900,6 +900,9 @@ test("обновление формы под диалогом сохраняет
     await expect(dialog).toBeHidden();
     await expect(page.getByText("Другой преподаватель изменил курс")).toBeVisible();
     await expect(page.getByText("Загрузить актуальную версию")).toHaveCount(0);
+
+    await page.getByRole("button", { name: "Скрыть предупреждение об изменении курса" }).click();
+    await expect(page.getByText("Другой преподаватель изменил курс")).toHaveCount(0);
     await expect(page).toHaveURL(path);
   } finally {
     await other.close();
@@ -953,6 +956,7 @@ test("смена статуса и удаление конфликтуют с п
     await deleteDialog.getByRole("button", { name: "Удалить курс" }).click();
     await expect(page.getByText("Другой преподаватель изменил курс")).toBeVisible();
     await expect(page).toHaveURL(path);
+    await expect(page.getByText("Скопировать мои изменения")).toHaveCount(0);
 
     await page.getByRole("button", { name: "Загрузить актуальную версию" }).click();
     await expectMarkdown(

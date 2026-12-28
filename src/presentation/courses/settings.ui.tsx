@@ -1,112 +1,29 @@
 import { useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
 import { Alert, Button, Divider, Group, Stack, Text, TextInput, Title } from "@mantine/core";
 import { ORPCError } from "@orpc/client";
-import { settings, type Settings, type ActiveStatus } from "../../domain/courses/course.shared.ts";
-import { details, type StaffCourse } from "./client.ui.ts";
-import { invalidateCourseList } from "./cache.ui.ts";
+import type { ActiveStatus } from "../../domain/courses/course.shared.ts";
+import type { StaffCourse } from "./client.ui.ts";
 import { CourseConfirmation } from "./confirmation.ui.tsx";
-import { CourseForm, useCourseEditor } from "./form.ui.tsx";
+import { CourseForm } from "./form.ui.tsx";
 import { useIsSettingsMutating, useSetStatus, useDeleteCourse } from "./mutations.ui.ts";
-import { notifyError, notifySuccess } from "./notices.ui.ts";
-
-function fields({ name, description, emoji }: StaffCourse): Settings {
-  return { name, description, emoji: settings.shape.emoji.parse(emoji) };
-}
+import { notifySuccess } from "./notices.ui.ts";
+import { useCourseSettings, type CourseConflict } from "./use-course-settings.ui.ts";
 
 export function CourseSettings({ course }: { course: StaffCourse }) {
-  const cache = useQueryClient();
-  const [base, setBase] = useState(course);
-  const [conflictVersion, setConflictVersion] = useState<number>();
-  const editor = useCourseEditor(fields(base));
-  const { form, dirty } = editor;
-
-  const isPending = useIsSettingsMutating(course.id);
-  const needsReload = conflictVersion === base.version;
+  const { base, editor, conflict, onConflict, settingsSaved, statusSaved } =
+    useCourseSettings(course);
+  const { dirty } = editor;
   const shared = {
     courseId: course.id,
     version: base.version,
-    isPending,
-    onConflict: setConflictVersion,
+    isPending: useIsSettingsMutating(course.id),
+    onConflict,
   };
-
-  function resetForm(next: StaffCourse) {
-    setBase(next);
-    editor.reset(fields(next));
-    setConflictVersion(undefined);
-  }
-
-  if (!dirty && !needsReload && course.version > base.version) {
-    resetForm(course);
-  }
-
-  async function reload() {
-    try {
-      const latest = await cache.query(details(course.id));
-
-      if (latest.role === "student") {
-        throw new Error();
-      }
-
-      resetForm(latest);
-      void invalidateCourseList(cache);
-    } catch (error) {
-      if (error instanceof ORPCError && error.code === "NOT_FOUND") {
-        notifyError("Курс не найден");
-
-        return;
-      }
-
-      notifyError("Не удалось загрузить актуальную версию курса");
-    }
-  }
-
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(
-        `Название курса: ${form.values.name}\nЭмодзи: ${form.values.emoji}\nОписание курса:\n${form.values.description}`,
-      );
-      notifySuccess("Изменения скопированы");
-    } catch {
-      notifyError("Не удалось скопировать изменения");
-    }
-  }
-
-  function statusSaved(status: ActiveStatus, version: number) {
-    setBase((current) => (current.version > version ? current : { ...current, status, version }));
-    setConflictVersion(undefined);
-  }
 
   return (
     <Stack gap="md">
-      {conflictVersion !== undefined && !needsReload && (
-        <Alert
-          color="orange"
-          title="Другой преподаватель изменил курс"
-          withCloseButton
-          onClose={() => setConflictVersion(undefined)}
-        >
-          Действие не выполнено. В форме уже показана новая версия курса.
-        </Alert>
-      )}
-      {needsReload && (
-        <Alert color="orange" title="Другой преподаватель изменил курс">
-          {dirty
-            ? "Ваше действие не применено, а несохранённые правки сохранены в форме. Скопируйте их перед загрузкой актуальной версии."
-            : "Ваше действие не применено, потому что курс был обновлён. Загрузите актуальную версию и повторите при необходимости."}
-          <Group mt="sm">
-            {dirty && <Button onClick={() => void copy()}>Скопировать мои изменения</Button>}
-            <Button variant={dirty ? "default" : "filled"} onClick={() => void reload()}>
-              Загрузить актуальную версию
-            </Button>
-          </Group>
-        </Alert>
-      )}
-      <CourseForm
-        {...shared}
-        editor={editor}
-        onSaved={(values, version) => resetForm({ ...base, ...values, version })}
-      />
+      {conflict && <CourseConflictAlert conflict={conflict} />}
+      <CourseForm {...shared} editor={editor} onSaved={settingsSaved} />
       <Divider />
       <CourseStatusSection
         {...shared}
@@ -127,6 +44,38 @@ export function CourseSettings({ course }: { course: StaffCourse }) {
         </>
       )}
     </Stack>
+  );
+}
+
+function CourseConflictAlert({ conflict }: { conflict: CourseConflict }) {
+  if (conflict.kind === "alreadyUpdated") {
+    return (
+      <Alert
+        color="orange"
+        title="Другой преподаватель изменил курс"
+        withCloseButton
+        closeButtonLabel="Скрыть предупреждение об изменении курса"
+        onClose={conflict.dismiss}
+      >
+        Действие не выполнено. В форме уже показана новая версия курса.
+      </Alert>
+    );
+  }
+
+  const { copyDraft, reload } = conflict;
+
+  return (
+    <Alert color="orange" title="Другой преподаватель изменил курс">
+      {copyDraft
+        ? "Ваше действие не применено, а несохранённые правки сохранены в форме. Скопируйте их перед загрузкой актуальной версии."
+        : "Ваше действие не применено, потому что курс был обновлён. Загрузите актуальную версию и повторите при необходимости."}
+      <Group mt="sm">
+        {copyDraft && <Button onClick={() => void copyDraft()}>Скопировать мои изменения</Button>}
+        <Button variant={copyDraft ? "default" : "filled"} onClick={() => void reload()}>
+          Загрузить актуальную версию
+        </Button>
+      </Group>
+    </Alert>
   );
 }
 
