@@ -14,7 +14,7 @@ import {
   TextInput,
 } from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { useRouterState } from "@tanstack/react-router";
 import { useState } from "react";
 import { rosterQuery, type CourseOutputs } from "../src/presentation/courses/client.ui.ts";
@@ -51,7 +51,7 @@ export function DevTools() {
 }
 
 function CourseTools({ courseId }: { courseId: bigint }) {
-  const cache = useQueryClient();
+  const { refetch: refreshCourseRoster } = useQuery({ ...rosterQuery(courseId), enabled: false });
   const roster = useQuery({
     queryKey: ["mm-devtools", String(courseId)],
     queryFn: () => courses.roster(courseId),
@@ -84,11 +84,7 @@ function CourseTools({ courseId }: { courseId: bigint }) {
       <Button
         variant="light"
         disabled={busy}
-        onClick={() =>
-          void run(async () => {
-            await cache.fetchQuery(rosterQuery(courseId));
-          }, false)
-        }
+        onClick={() => void run(() => refreshCourseRoster({ throwOnError: true }), false)}
       >
         Обновить состав курса
       </Button>
