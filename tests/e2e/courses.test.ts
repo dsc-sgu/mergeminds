@@ -789,7 +789,17 @@ test("конфликт настроек сохраняет Markdown до явн�
     await expect(other.getByText("Изменения скопированы")).toBeVisible();
     expect(await other.evaluate(() => navigator.clipboard.readText())).toContain(markdown);
     await expectMarkdown(source, markdown);
-    await other.getByText("Загрузить актуальную версию").click();
+    const reload = other.getByRole("button", { name: "Загрузить актуальную версию" });
+
+    await other.route("**/rpc/courses/get", (route) => route.fulfill({ status: 500 }), {
+      times: 1,
+    });
+    await reload.click();
+    await expect(other.getByText("Не удалось загрузить актуальную версию курса")).toBeVisible();
+    await expectMarkdown(source, markdown);
+    await expect(reload).toBeEnabled();
+
+    await reload.click();
     await expectMarkdown(source, "Скрытый текст");
 
     await expect(other.getByLabel("Выбрать эмодзи")).toContainText("💻");
@@ -832,7 +842,70 @@ test("сохранение настроек блокирует смену ста
   await expect(remove).toBeEnabled();
 });
 
-test("обновление формы под диалогом сохраняет версию и название для подтверждения", async ({
+test("фоновое обновление не меняет исходные настройки и версию для сохранения", async ({
+  page,
+  holdRequest,
+}) => {
+  const id = await fixture();
+
+  await page.clock.install();
+  await login(page);
+  await page.goto("/courses/" + id + "/settings");
+
+  const name = page.getByRole("textbox", { name: "Название курса", exact: true });
+  const original = await name.inputValue();
+  const description = page.getByRole("textbox", { name: "Описание курса" });
+  const { pool } = database();
+
+  async function renameAndRefresh(next: string) {
+    await pool.query("update courses set name=$1, version=version+1 where id=$2", [next, id]);
+    await page.clock.fastForward(1100);
+    await page.evaluate(() =>
+      document.dispatchEvent(new Event("visibilitychange", { bubbles: true })),
+    );
+    await expect(page.getByRole("heading", { name: next, exact: true })).toBeVisible();
+  }
+
+  try {
+    await renameAndRefresh("Первая правка коллеги");
+    await expect(name).toHaveValue(original);
+
+    await description.fill("Мой черновик");
+    await renameAndRefresh("Вторая правка коллеги");
+    await expectMarkdown(description, "Мой черновик");
+    await page.getByRole("button", { name: "Отмена", exact: true }).click();
+    await expectMarkdown(description, "Скрытый текст");
+    await expect(name).toHaveValue(original);
+
+    await name.fill("Временное название");
+    await name.fill(original);
+    await expect(page.getByRole("button", { name: "Открыть курс" })).toBeEnabled();
+    await expect(page.getByText("Другой преподаватель изменил курс")).toHaveCount(0);
+
+    await page.getByRole("button", { name: "Сохранить изменения" }).click();
+    await expect(page.getByText("Другой преподаватель изменил курс")).toBeVisible();
+    await expect(page.getByText("Скопировать мои изменения")).toHaveCount(0);
+    await expect(name).toHaveValue(original);
+
+    const request = await holdRequest("**/rpc/courses/get");
+
+    try {
+      await page.getByRole("button", { name: "Загрузить актуальную версию" }).click();
+      await request.requested;
+      await expect(page.getByRole("button", { name: "Открыть курс" })).toBeDisabled();
+      await expect(page.getByRole("button", { name: "Удалить курс" })).toBeDisabled();
+    } finally {
+      request.release();
+    }
+
+    await expect(name).toHaveValue("Вторая правка коллеги");
+    await expect(page.getByText("Другой преподаватель изменил курс")).toHaveCount(0);
+  } finally {
+    await pool.end();
+  }
+});
+
+test("фоновое обновление под диалогом не меняет версию для открытия и удаления курса", async ({
   page,
   browser,
 }) => {
@@ -851,7 +924,9 @@ test("обновление формы под диалогом сохраняет
     const dialog = page.getByRole("dialog");
     const name = page.getByRole("textbox", { name: "Название курса", exact: true });
     const original = await name.inputValue();
-    const saveAndRefresh = async () => {
+    const reload = page.getByRole("button", { name: "Загрузить актуальную версию" });
+    const rename = async (next: string) => {
+      await other.getByRole("textbox", { name: "Название курса", exact: true }).fill(next);
       const saved = other.waitForResponse("**/rpc/courses/saveSettings");
 
       await other.getByRole("button", { name: "Сохранить изменения" }).click();
@@ -860,11 +935,10 @@ test("обновление формы под диалогом сохраняет
       await page.evaluate(() =>
         document.dispatchEvent(new Event("visibilitychange", { bubbles: true })),
       );
-    };
-    const rename = async (next: string) => {
-      await other.getByRole("textbox", { name: "Название курса", exact: true }).fill(next);
-      await saveAndRefresh();
-      await expect(name).toHaveValue(next);
+      // Фоновый запрос уже обновил заголовок за модалкой.
+      await expect(
+        page.getByRole("heading", { includeHidden: true }).filter({ hasText: next }),
+      ).toHaveText(next);
     };
 
     await page.getByRole("button", { name: "Открыть курс" }).click();
@@ -872,9 +946,10 @@ test("обновление формы под диалогом сохраняет
     await dialog.getByRole("button", { name: "Открыть курс" }).click();
 
     await expect(dialog).toBeHidden();
+    await expect(name).toHaveValue(original);
     await expect(page.getByText("Другой преподаватель изменил курс")).toBeVisible();
-    await expect(page.getByText("Загрузить актуальную версию")).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "Открыть курс" })).toBeEnabled();
+    await reload.click();
+    await expect(name).toHaveValue(original + " 2");
 
     await page.getByRole("button", { name: "Удалить курс" }).click();
     await rename(original + " 3");
@@ -882,28 +957,16 @@ test("обновление формы под диалогом сохраняет
     await dialog.getByRole("textbox").fill(original + " 2");
     await dialog.getByRole("button", { name: "Удалить курс" }).click();
 
+    await expect(dialog).toBeHidden();
+    await expect(page).toHaveURL(path);
     await expect(
       page.getByText("Название курса изменилось. Проверьте новое название."),
     ).toBeVisible();
-    await expect(dialog).toBeHidden();
-    await expect(page).toHaveURL(path);
-    await expect(name).toHaveValue(original + " 3");
 
-    await page.getByRole("button", { name: "Удалить курс" }).click();
-    await other.getByRole("textbox", { name: "Описание курса" }).fill("Новый текст");
-    await saveAndRefresh();
-    await expectMarkdown(page.getByRole("textbox", { name: "Описание курса" }), "Новый текст");
-    await expect(page.getByText("Другой преподаватель изменил курс")).toHaveCount(0);
-
-    await dialog.getByRole("textbox").fill(original + " 3");
-    await dialog.getByRole("button", { name: "Удалить курс" }).click();
-    await expect(dialog).toBeHidden();
+    await expect(name).toHaveValue(original + " 2");
     await expect(page.getByText("Другой преподаватель изменил курс")).toBeVisible();
-    await expect(page.getByText("Загрузить актуальную версию")).toHaveCount(0);
-
-    await page.getByRole("button", { name: "Скрыть предупреждение об изменении курса" }).click();
-    await expect(page.getByText("Другой преподаватель изменил курс")).toHaveCount(0);
-    await expect(page).toHaveURL(path);
+    await reload.click();
+    await expect(name).toHaveValue(original + " 3");
   } finally {
     await other.close();
   }

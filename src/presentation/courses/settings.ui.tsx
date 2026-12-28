@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useDisclosure } from "@mantine/hooks";
 import { Alert, Button, Divider, Group, Stack, Text, TextInput, Title } from "@mantine/core";
 import { ORPCError } from "@orpc/client";
 import type { ActiveStatus } from "../../domain/courses/course.shared.ts";
@@ -7,22 +8,23 @@ import { CourseConfirmation } from "./confirmation.ui.tsx";
 import { CourseForm } from "./form.ui.tsx";
 import { useIsSettingsMutating, useSetStatus, useDeleteCourse } from "./mutations.ui.ts";
 import { notifySuccess } from "./notices.ui.ts";
-import { useCourseSettings, type CourseConflict } from "./use-course-settings.ui.ts";
+import { useCourseSettings } from "./use-course-settings.ui.ts";
 
 export function CourseSettings({ course }: { course: ManageableCourse }) {
   const { base, editor, conflict, onConflict, settingsSaved, statusSaved } =
     useCourseSettings(course);
   const { dirty } = editor;
+  const isPending = useIsSettingsMutating(course.id);
   const shared = {
     courseId: course.id,
     version: base.version,
-    isPending: useIsSettingsMutating(course.id),
+    isPending: isPending || Boolean(conflict?.isReloading),
     onConflict,
   };
 
   return (
     <Stack gap="md">
-      {conflict && <CourseConflictAlert conflict={conflict} />}
+      {conflict && <CourseConflictAlert {...conflict} isPending={isPending} />}
       <CourseForm {...shared} editor={editor} onSaved={settingsSaved} />
       <Divider />
       <CourseStatusSection
@@ -35,35 +37,24 @@ export function CourseSettings({ course }: { course: ManageableCourse }) {
       {course.role === "owner" && (
         <>
           <Divider />
-          <CourseDeletionSection
-            {...shared}
-            name={base.name}
-            dirty={dirty}
-            beforeLeave={editor.allowLeave}
-          />
+          <CourseDeletionSection {...shared} name={base.name} beforeLeave={editor.allowLeave} />
         </>
       )}
     </Stack>
   );
 }
 
-function CourseConflictAlert({ conflict }: { conflict: CourseConflict }) {
-  if (conflict.kind === "alreadyUpdated") {
-    return (
-      <Alert
-        color="orange"
-        title="Другой преподаватель изменил курс"
-        withCloseButton
-        closeButtonLabel="Скрыть предупреждение об изменении курса"
-        onClose={conflict.dismiss}
-      >
-        Действие не выполнено. В форме уже показана новая версия курса.
-      </Alert>
-    );
-  }
-
-  const { copyDraft, reload } = conflict;
-
+function CourseConflictAlert({
+  reload,
+  copyDraft,
+  isPending,
+  isReloading,
+}: {
+  reload: () => Promise<void>;
+  copyDraft?: () => Promise<void>;
+  isPending: boolean;
+  isReloading: boolean;
+}) {
   return (
     <Alert color="orange" title="Другой преподаватель изменил курс">
       {copyDraft
@@ -71,7 +62,12 @@ function CourseConflictAlert({ conflict }: { conflict: CourseConflict }) {
         : "Ваше действие не применено, потому что курс был обновлён. Загрузите актуальную версию и повторите при необходимости."}
       <Group mt="sm">
         {copyDraft && <Button onClick={() => void copyDraft()}>Скопировать мои изменения</Button>}
-        <Button variant={copyDraft ? "default" : "filled"} onClick={() => void reload()}>
+        <Button
+          variant={copyDraft ? "default" : "filled"}
+          loading={isReloading}
+          disabled={isPending}
+          onClick={() => void reload()}
+        >
           Загрузить актуальную версию
         </Button>
       </Group>
@@ -82,9 +78,8 @@ function CourseConflictAlert({ conflict }: { conflict: CourseConflict }) {
 type SectionProps = {
   courseId: bigint;
   version: number;
-  dirty: boolean;
   isPending: boolean;
-  onConflict: (version: number) => void;
+  onConflict: () => void;
 };
 
 function CourseStatusSection({
@@ -99,28 +94,29 @@ function CourseStatusSection({
 }: SectionProps & {
   status: ActiveStatus;
   hasStudents: boolean;
+  dirty: boolean;
   onSaved: (status: ActiveStatus, version: number) => void;
 }) {
   const setStatus = useSetStatus(courseId);
-  const [openingVersion, setOpeningVersion] = useState<number>();
+  const [opened, { open, close }] = useDisclosure();
 
-  function changeStatus(next: ActiveStatus, expectedVersion: number) {
+  function changeStatus(next: ActiveStatus) {
     if (isPending) {
       return;
     }
 
     setStatus.mutate(
-      { status: next, expectedVersion },
+      { status: next, expectedVersion: version },
       {
         onSuccess: (result) => {
-          setOpeningVersion(undefined);
+          close();
           onSaved(next, result.version);
           notifySuccess(next === "draft" ? "Курс возвращён в подготовку" : "Курс открыт");
         },
         onError: (error) => {
-          setOpeningVersion(undefined);
+          close();
           if (error instanceof ORPCError && error.code === "STALE_COURSE") {
-            onConflict(expectedVersion);
+            onConflict();
           }
         },
       },
@@ -133,7 +129,7 @@ function CourseStatusSection({
         <Title order={3}>Состояние курса</Title>
         {status === "draft" ? (
           <>
-            <Button disabled={dirty || isPending} onClick={() => setOpeningVersion(version)}>
+            <Button disabled={dirty || isPending} onClick={open}>
               Открыть курс
             </Button>
             {dirty && (
@@ -146,7 +142,7 @@ function CourseStatusSection({
               variant="default"
               disabled={hasStudents || isPending}
               loading={setStatus.isPending}
-              onClick={() => changeStatus("draft", version)}
+              onClick={() => changeStatus("draft")}
             >
               Вернуть в подготовку
             </Button>
@@ -156,14 +152,14 @@ function CourseStatusSection({
           </>
         )}
       </Stack>
-      {openingVersion !== undefined && (
+      {opened && (
         <CourseConfirmation
           title="Открыть курс"
           opening
           delayMs={3000}
           isPending={isPending}
-          cancel={() => setOpeningVersion(undefined)}
-          confirm={() => changeStatus("open", openingVersion)}
+          cancel={close}
+          confirm={() => changeStatus("open")}
         >
           Студенты получат доступ к содержимому курса
         </CourseConfirmation>
@@ -176,7 +172,6 @@ function CourseDeletionSection({
   courseId,
   name,
   version,
-  dirty,
   isPending,
   beforeLeave,
   onConflict,
@@ -185,25 +180,27 @@ function CourseDeletionSection({
   beforeLeave: () => void;
 }) {
   const deleteCourse = useDeleteCourse(courseId, beforeLeave);
-  const [snapshot, setSnapshot] = useState<{ name: string; version: number }>();
   const [confirmationName, setConfirmationName] = useState("");
+  const [opened, { open, close }] = useDisclosure(false, {
+    onClose: () => setConfirmationName(""),
+  });
   const trimmedName = confirmationName.trim();
 
   function remove() {
-    if (isPending || !snapshot) {
+    if (isPending) {
       return;
     }
 
     deleteCourse.mutate(
-      { name: trimmedName, expectedVersion: snapshot.version },
+      { name: trimmedName, expectedVersion: version },
       {
         onError: (error) => {
-          setSnapshot(undefined);
+          close();
           if (
             error instanceof ORPCError &&
-            (error.code === "STALE_COURSE" || (error.code === "NAME_CHANGED" && dirty))
+            (error.code === "STALE_COURSE" || error.code === "NAME_CHANGED")
           ) {
-            onConflict(snapshot.version);
+            onConflict();
           }
         },
       },
@@ -214,28 +211,21 @@ function CourseDeletionSection({
     <>
       <Stack gap="xs" align="start">
         <Title order={3}>Удаление курса</Title>
-        <Button
-          color="red"
-          disabled={isPending}
-          onClick={() => {
-            setConfirmationName("");
-            setSnapshot({ name, version });
-          }}
-        >
+        <Button color="red" disabled={isPending} onClick={open}>
           Удалить курс
         </Button>
       </Stack>
-      {snapshot && (
+      {opened && (
         <CourseConfirmation
           title="Удалить курс"
           showCountdown={false}
-          disabled={trimmedName.toLowerCase() !== snapshot.name.toLowerCase()}
+          disabled={trimmedName.toLowerCase() !== name.toLowerCase()}
           isPending={isPending}
-          cancel={() => setSnapshot(undefined)}
+          cancel={close}
           confirm={remove}
         >
           Все участники потеряют доступ. Восстановить курс нельзя. Введите название{" "}
-          <strong>{snapshot.name}</strong>.
+          <strong>{name}</strong>.
           <TextInput
             mt="md"
             data-autofocus
