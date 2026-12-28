@@ -97,7 +97,7 @@ export function CourseForm({
       {
         onSuccess: (result) => {
           onSaved(input, result.version);
-          notifySuccess("Изменения сохранены");
+          notifySuccess("Изменения применены");
         },
         onError: (error) => {
           if (error instanceof ORPCError && error.code === "STALE_COURSE") {
@@ -112,7 +112,7 @@ export function CourseForm({
     <CourseFields
       editor={editor}
       isPending={isPending}
-      submitLabel="Сохранить изменения"
+      submitLabel="Применить изменения"
       onSubmit={submit}
       onCancel={() => editor.reset()}
     />

@@ -7,6 +7,8 @@ import { invalidateCourseList } from "./cache.ui.ts";
 import { useCourseEditor } from "./form.ui.tsx";
 import { notifyError, notifySuccess } from "./notices.ui.ts";
 
+export type ConflictAction = "apply" | "delete" | ActiveStatus;
+
 function fields({ name, description, emoji }: ManageableCourse): Settings {
   return { name, description, emoji: settings.shape.emoji.parse(emoji) };
 }
@@ -14,7 +16,7 @@ function fields({ name, description, emoji }: ManageableCourse): Settings {
 export function useCourseSettings(course: ManageableCourse) {
   const cache = useQueryClient();
   const [base, setBase] = useState(course);
-  const [hasConflict, setHasConflict] = useState(false);
+  const [conflictAction, setConflictAction] = useState<ConflictAction>();
   const [isReloading, setIsReloading] = useState(false);
   const editor = useCourseEditor(fields(base));
   const { form } = editor;
@@ -22,7 +24,7 @@ export function useCourseSettings(course: ManageableCourse) {
   function resetForm(next: ManageableCourse) {
     setBase(next);
     editor.reset(fields(next));
-    setHasConflict(false);
+    setConflictAction(undefined);
   }
 
   async function reload() {
@@ -47,7 +49,7 @@ export function useCourseSettings(course: ManageableCourse) {
         return;
       }
 
-      notifyError("Не удалось загрузить актуальную версию курса");
+      notifyError("Не удалось загрузить новые настройки");
     } finally {
       setIsReloading(false);
     }
@@ -66,7 +68,7 @@ export function useCourseSettings(course: ManageableCourse) {
 
   function statusSaved(status: ActiveStatus, version: number) {
     setBase({ ...base, status, version });
-    setHasConflict(false);
+    setConflictAction(undefined);
   }
 
   function settingsSaved(values: Settings, version: number) {
@@ -76,8 +78,10 @@ export function useCourseSettings(course: ManageableCourse) {
   return {
     base,
     editor,
-    conflict: hasConflict ? { reload, copyDraft, isReloading } : undefined,
-    onConflict: () => setHasConflict(true),
+    conflict: conflictAction
+      ? { action: conflictAction, reload, copyDraft, isReloading }
+      : undefined,
+    onConflict: setConflictAction,
     settingsSaved,
     statusSaved,
   };
