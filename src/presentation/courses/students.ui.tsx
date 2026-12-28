@@ -15,7 +15,7 @@ import { DotsThreeIcon } from "@phosphor-icons/react";
 import { CourseConfirmation } from "./confirmation.ui.tsx";
 import { useStudentMutations } from "./roster-mutations.ui.ts";
 import { notifySuccess } from "./notices.ui.ts";
-import { rosterQuery, type CourseInputs, type CourseOutputs } from "./client.ui.ts";
+import { rosterQuery, type CourseOutputs } from "./client.ui.ts";
 import { type GroupFilterValue, useStudentSelection } from "./student-selection.ui.ts";
 import { MemberIdentity } from "./member-identity.ui.tsx";
 import { Groups } from "./groups.ui.tsx";
@@ -23,12 +23,8 @@ import { Groups } from "./groups.ui.tsx";
 type CourseRoster = CourseOutputs["roster"];
 type StudentRows = CourseRoster["students"];
 
-type StudentRefs = CourseInputs["moveStudents"]["students"];
-
-function studentRefs(rows: StudentRows): StudentRefs | null {
-  const [first, ...rest] = rows.map(({ id, groupId }) => ({ id, groupId }));
-
-  return first ? [first, ...rest] : null;
+function studentRefs(rows: StudentRows) {
+  return rows.map(({ id, groupId }) => ({ id, groupId }));
 }
 
 type GroupFilter = {
@@ -45,7 +41,7 @@ export function Students({ courseId, groupId, onGroupSelect }: GroupFilter & { c
   function move(rows: StudentRows, to: bigint, clearSelection: () => void) {
     const items = studentRefs(rows);
 
-    if (!items || isPending) {
+    if (!items.length || isPending) {
       return;
     }
 
@@ -63,7 +59,7 @@ export function Students({ courseId, groupId, onGroupSelect }: GroupFilter & { c
   function remove(rows: StudentRows, clearSelection: () => void, closeDialog: () => void) {
     const items = studentRefs(rows);
 
-    if (!items || isPending) {
+    if (!items.length || isPending) {
       return;
     }
 
