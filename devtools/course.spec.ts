@@ -28,6 +28,49 @@ function client(page: Page) {
   });
 }
 
+test("ручное обновление состава до открытия студентов сообщает об ошибке и допускает повтор", async ({
+  page,
+}) => {
+  await page.goto("/login");
+  await page.getByRole("button", { name: "Анна Иванова", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Мои курсы" })).toBeVisible();
+  const course = await client(page).create({
+    name: "Обновление состава",
+    description: "Проверка пустого кэша",
+    emoji: "📚",
+  });
+
+  await page.goto(`/courses/${course}`);
+  let rosterRequests = 0;
+
+  page.on("request", (request) => {
+    if (new URL(request.url()).pathname === "/rpc/courses/roster") {
+      rosterRequests++;
+    }
+  });
+
+  await page.getByRole("button", { name: "DevTools" }).click();
+  const panel = page.getByRole("dialog");
+  const refresh = panel.getByRole("button", { name: "Обновить состав курса" });
+
+  await expect(panel.getByLabel("Количество")).toBeVisible();
+  // При открытии панели загружается только её собственный состав.
+  expect(rosterRequests).toBe(1);
+
+  await panel.getByRole("tab", { name: "Сеть" }).click();
+  await panel.getByLabel("RPC приложения").click();
+  await page.getByRole("option", { name: "roster" }).click();
+  await panel.getByLabel("Ответить ошибкой HTTP 500").check();
+  await panel.getByRole("button", { name: "Применить" }).click();
+
+  await refresh.click();
+  await expect(panel.getByText("Ошибка DevTools")).toBeVisible();
+  await panel.getByRole("button", { name: "Сбросить" }).click();
+  await refresh.click();
+  await expect(panel.getByText("Готово")).toBeVisible();
+  expect(rosterRequests).toBe(2);
+});
+
 test("конкурентные изменения, обновление состава и ошибка RPC", async ({
   page,
   browser,
