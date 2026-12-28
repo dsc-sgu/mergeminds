@@ -784,11 +784,21 @@ test("конфликт настроек сохраняет Markdown до явн�
     await expect(other.getByRole("button", { name: "Открыть курс" })).toBeDisabled();
     await other.getByText("Сохранить изменения", { exact: true }).click();
     await expect(other.getByText("Другой преподаватель изменил курс")).toBeVisible();
+    await expect(
+      other.getByText(
+        "Ваши изменения остались в форме. Скопируйте их перед загрузкой актуальной версии.",
+      ),
+    ).toBeVisible();
 
-    await other.getByText("Скопировать мои изменения").click();
+    const copyDraft = other.getByRole("button", { name: "Скопировать мои изменения" });
+
+    await expect(copyDraft).toBeVisible();
+    await copyDraft.click();
+
     await expect(other.getByText("Изменения скопированы")).toBeVisible();
     expect(await other.evaluate(() => navigator.clipboard.readText())).toContain(markdown);
     await expectMarkdown(source, markdown);
+
     const reload = other.getByRole("button", { name: "Загрузить актуальную версию" });
 
     await other.route("**/rpc/courses/get", (route) => route.fulfill({ status: 500 }), {
@@ -884,6 +894,9 @@ test("фоновое обновление не меняет исходные н�
 
     await page.getByRole("button", { name: "Сохранить изменения" }).click();
     await expect(page.getByText("Другой преподаватель изменил курс")).toBeVisible();
+    await expect(
+      page.getByText("Загрузите актуальную версию и повторите при необходимости."),
+    ).toBeVisible();
     await expect(page.getByText("Скопировать мои изменения")).toHaveCount(0);
     await expect(name).toHaveValue(original);
 

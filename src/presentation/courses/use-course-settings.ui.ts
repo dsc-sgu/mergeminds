@@ -50,7 +50,7 @@ export function useCourseSettings(course: ManageableCourse) {
     }
   }
 
-  async function copy() {
+  async function copyDraft() {
     try {
       await navigator.clipboard.writeText(
         `Название курса: ${form.values.name}\nЭмодзи: ${form.values.emoji}\nОписание курса:\n${form.values.description}`,
@@ -69,8 +69,6 @@ export function useCourseSettings(course: ManageableCourse) {
   function settingsSaved(values: Settings, version: number) {
     resetForm({ ...base, ...values, version });
   }
-
-  const copyDraft = editor.dirty ? copy : undefined;
 
   return {
     base,
