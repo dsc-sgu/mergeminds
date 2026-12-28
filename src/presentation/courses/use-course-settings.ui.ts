@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { ORPCError } from "@orpc/client";
 import { settings, type Settings, type ActiveStatus } from "../../domain/courses/course.shared.ts";
-import { details, type StaffCourse } from "./client.ui.ts";
+import { details, type ManageableCourse } from "./client.ui.ts";
 import { invalidateCourseList } from "./cache.ui.ts";
 import { useCourseEditor } from "./form.ui.tsx";
 import { notifyError, notifySuccess } from "./notices.ui.ts";
@@ -11,11 +11,11 @@ export type CourseConflict =
   | { kind: "alreadyUpdated"; dismiss: () => void }
   | { kind: "needsReload"; reload: () => Promise<void>; copyDraft?: () => Promise<void> };
 
-function fields({ name, description, emoji }: StaffCourse): Settings {
+function fields({ name, description, emoji }: ManageableCourse): Settings {
   return { name, description, emoji: settings.shape.emoji.parse(emoji) };
 }
 
-export function useCourseSettings(course: StaffCourse) {
+export function useCourseSettings(course: ManageableCourse) {
   const cache = useQueryClient();
   const [base, setBase] = useState(course);
   const [rejectedVersion, setRejectedVersion] = useState<number>();
@@ -24,7 +24,7 @@ export function useCourseSettings(course: StaffCourse) {
 
   const needsReload = rejectedVersion === base.version;
 
-  function resetForm(next: StaffCourse) {
+  function resetForm(next: ManageableCourse) {
     setBase(next);
     editor.reset(fields(next));
     setRejectedVersion(undefined);

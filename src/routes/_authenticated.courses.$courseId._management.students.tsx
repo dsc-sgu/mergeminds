@@ -5,9 +5,9 @@ import { urlId } from "../presentation/url-id.ui.ts";
 import type { GroupFilterValue } from "../presentation/courses/student-selection.ui.ts";
 import { Students } from "../presentation/courses/students.ui.tsx";
 import { handleCourseLoadError } from "./_authenticated.courses.$courseId.tsx";
-import { useStaffCourse } from "./_authenticated.courses.$courseId._staff.tsx";
+import { useManageableCourse } from "./_authenticated.courses.$courseId._management.tsx";
 
-export const Route = createFileRoute("/_authenticated/courses/$courseId/_staff/students")({
+export const Route = createFileRoute("/_authenticated/courses/$courseId/_management/students")({
   validateSearch: z.object({
     groupId: urlId.optional().catch(undefined),
   }),
@@ -17,7 +17,7 @@ export const Route = createFileRoute("/_authenticated/courses/$courseId/_staff/s
 });
 
 function StudentsPage() {
-  const course = useStaffCourse();
+  const course = useManageableCourse();
   const navigate = Route.useNavigate();
   const { groupId } = Route.useSearch();
 

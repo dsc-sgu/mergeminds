@@ -5,7 +5,7 @@ import type { Breadcrumb } from "../../modules/navigation/public.shared.ts";
 
 export type CourseInputs = InferContractRouterInputs<typeof coursesContract>;
 export type CourseOutputs = InferContractRouterOutputs<typeof coursesContract>;
-export type StaffCourse = Exclude<CourseOutputs["get"], { role: "student" }>;
+export type ManageableCourse = Exclude<CourseOutputs["get"], { role: "student" }>;
 export type Summary = CourseOutputs["list"][number];
 
 export const rpc = createRpcClient<typeof coursesContract>("courses");
