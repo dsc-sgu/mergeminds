@@ -2,14 +2,14 @@ import { useState } from "react";
 import { Alert, Button, Divider, Group, Stack, Text, TextInput, Title } from "@mantine/core";
 import { ORPCError } from "@orpc/client";
 import type { ActiveStatus } from "../../domain/courses/course.shared.ts";
-import type { StaffCourse } from "./client.ui.ts";
+import type { ManageableCourse } from "./client.ui.ts";
 import { CourseConfirmation } from "./confirmation.ui.tsx";
 import { CourseForm } from "./form.ui.tsx";
 import { useIsSettingsMutating, useSetStatus, useDeleteCourse } from "./mutations.ui.ts";
 import { notifySuccess } from "./notices.ui.ts";
 import { useCourseSettings, type CourseConflict } from "./use-course-settings.ui.ts";
 
-export function CourseSettings({ course }: { course: StaffCourse }) {
+export function CourseSettings({ course }: { course: ManageableCourse }) {
   const { base, editor, conflict, onConflict, settingsSaved, statusSaved } =
     useCourseSettings(course);
   const { dirty } = editor;

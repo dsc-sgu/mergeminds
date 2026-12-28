@@ -3,7 +3,7 @@ import { ORPCError } from "@orpc/client";
 import type { CourseOutputs } from "../presentation/courses/client.ui.ts";
 import { useCourse } from "./_authenticated.courses.$courseId.tsx";
 
-function requireStaff(course: CourseOutputs["get"]) {
+function requireCourseManagementAccess(course: CourseOutputs["get"]) {
   if (course.role === "student") {
     throw new ORPCError("FORBIDDEN");
   }
@@ -11,10 +11,10 @@ function requireStaff(course: CourseOutputs["get"]) {
   return course;
 }
 
-export const Route = createFileRoute("/_authenticated/courses/$courseId/_staff")({
-  beforeLoad: ({ context }) => ({ course: requireStaff(context.course) }),
+export const Route = createFileRoute("/_authenticated/courses/$courseId/_management")({
+  beforeLoad: ({ context }) => ({ course: requireCourseManagementAccess(context.course) }),
 });
 
-export function useStaffCourse() {
-  return requireStaff(useCourse());
+export function useManageableCourse() {
+  return requireCourseManagementAccess(useCourse());
 }

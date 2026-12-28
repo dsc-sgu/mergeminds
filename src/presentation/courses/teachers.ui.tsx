@@ -5,12 +5,12 @@ import { TrashIcon } from "@phosphor-icons/react";
 import { CourseConfirmation } from "./confirmation.ui.tsx";
 import { useRemoveTeacher } from "./roster-mutations.ui.ts";
 import { notifySuccess } from "./notices.ui.ts";
-import { rosterQuery, type CourseOutputs, type StaffCourse } from "./client.ui.ts";
+import { rosterQuery, type CourseOutputs, type ManageableCourse } from "./client.ui.ts";
 import { MemberIdentity } from "./member-identity.ui.tsx";
 
 type Teacher = CourseOutputs["roster"]["teachers"][number];
 
-export function Teachers({ course }: { course: StaffCourse }) {
+export function Teachers({ course }: { course: ManageableCourse }) {
   const {
     data: { teachers },
   } = useSuspenseQuery(rosterQuery(course.id));
