@@ -3,6 +3,10 @@ export const MAX_STUDENTS = 500;
 
 export const operations = [
   "roster",
+  "get",
+  "saveSettings",
+  "setStatus",
+  "deleteCourse",
   "moveStudents",
   "removeStudents",
   "addGroup",
