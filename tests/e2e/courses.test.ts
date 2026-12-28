@@ -352,10 +352,7 @@ async function openRosterInTwoTabs(page: Page, id: string) {
 }
 
 async function refreshRosterOnFocus(page: Page) {
-  // В режиме Suspense TanStack Query считает данные свежими минимум секунду.
-  await page.clock.fastForward(1001);
-
-  const refreshed = page.waitForResponse("**/rpc/courses/roster");
+  const refreshed = page.waitForResponse("**/rpc/courses/roster", { timeout: 5000 });
 
   await page.evaluate(() =>
     document.dispatchEvent(new Event("visibilitychange", { bubbles: true })),
@@ -586,7 +583,6 @@ test("массовый перевод исключает все исходные
       [id, email],
     );
 
-    await page.clock.install();
     await login(page);
     await page.goto("/courses/" + id + "/students");
     await page.getByRole("button", { name: "Добавить подгруппу" }).click();
@@ -858,7 +854,6 @@ test("фоновое обновление не меняет исходные н�
 }) => {
   const id = await fixture();
 
-  await page.clock.install();
   await login(page);
   await page.goto("/courses/" + id + "/settings");
 
@@ -869,7 +864,6 @@ test("фоновое обновление не меняет исходные н�
 
   async function renameAndRefresh(next: string) {
     await pool.query("update courses set name=$1, version=version+1 where id=$2", [next, id]);
-    await page.clock.fastForward(1100);
     await page.evaluate(() =>
       document.dispatchEvent(new Event("visibilitychange", { bubbles: true })),
     );
@@ -1042,6 +1036,34 @@ test("смена статуса и удаление конфликтуют с п
   } finally {
     await other.close();
   }
+});
+
+test("вкладки и фильтр подгруппы используют свежие данные курса и состава без повторных запросов", async ({
+  page,
+}) => {
+  const id = await fixture();
+  const requests: string[] = [];
+
+  await login(page);
+  page.on("request", (request) => {
+    const { pathname } = new URL(request.url());
+
+    if (pathname === "/rpc/courses/get" || pathname === "/rpc/courses/roster") {
+      requests.push(pathname);
+    }
+  });
+
+  await page.goto(`/courses/${id}/students`);
+  const group = page.getByRole("button", { name: "Подгруппа 1", exact: true });
+
+  await group.click();
+  await expect(group).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("tab", { name: "Преподаватели" }).click();
+  await expect(page.getByRole("heading", { name: "Преподаватели" })).toBeVisible();
+  await page.getByRole("tab", { name: "Студенты" }).click();
+  await expect(group).toHaveAttribute("aria-pressed", "false");
+
+  expect(requests).toEqual(["/rpc/courses/get", "/rpc/courses/roster"]);
 });
 
 test("разделы курса совпадают во вкладках и боковом меню", async ({ page }) => {

@@ -29,7 +29,10 @@ export function useCourseSettings(course: ManageableCourse) {
     setIsReloading(true);
 
     try {
-      const latest = await cache.query(details(course.id));
+      const query = details(course.id);
+
+      await cache.invalidateQueries({ queryKey: query.queryKey, exact: true, refetchType: "none" });
+      const latest = await cache.query(query);
 
       if (latest.role === "student") {
         throw new Error();
