@@ -19,12 +19,12 @@ export const rosterKey = (courseId: bigint) => [...rpc.roster.key(), String(cour
 export const details = (input: bigint) => ({
   ...rpc.get.queryOptions({ input, queryKey: [...rpc.get.key(), String(input)] }),
   retry: false,
-  staleTime: 0,
+  refetchOnWindowFocus: "always" as const,
 });
 export const rosterQuery = (input: bigint) => ({
   ...rpc.roster.queryOptions({ input, queryKey: rosterKey(input) }),
   retry: false,
-  staleTime: 0,
+  refetchOnWindowFocus: "always" as const,
 });
 export function courseBreadcrumb(course: Summary): Breadcrumb {
   return { label: course.name, href: "/courses/" + course.id };

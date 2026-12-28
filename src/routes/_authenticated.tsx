@@ -37,7 +37,7 @@ const navigationRoutes = [
   routeNavigation(CourseRoute, {
     breadcrumbs: (c) => [courseBreadcrumb(c)],
     courseId: (c) => String(c.id),
-    query: (c) => ({ ...details(c.id), staleTime: 30000 }),
+    query: (c) => details(c.id),
   }),
 ];
 
