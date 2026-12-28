@@ -746,9 +746,9 @@ test("отзыв прав при сохранении не вызывает ко
     await pool.end();
   }
 
-  await page.getByRole("button", { name: "Сохранить изменения" }).click();
+  await page.getByRole("button", { name: "Применить изменения" }).click();
   await expect(page.getByRole("alert").filter({ hasText: "Нет доступа" })).toBeVisible();
-  await expect(page.getByText("Загрузить актуальную версию")).toHaveCount(0);
+  await expect(page.getByText("Загрузить новые настройки")).toHaveCount(0);
   await expectMarkdown(description, "Мои правки");
 });
 
@@ -771,18 +771,24 @@ test("конфликт настроек сохраняет Markdown до явн�
     await page.getByLabel("Выбрать эмодзи").click();
     await expect(page.getByRole("button", { name: /^Эмодзи / })).toHaveCount(16);
     await page.getByLabel("Эмодзи 💻").click();
-    await page.getByText("Сохранить изменения", { exact: true }).click();
-    await expect(page.getByText("Изменения сохранены")).toBeVisible();
+    await page.getByText("Применить изменения", { exact: true }).click();
+    await expect(page.getByText("Изменения применены")).toBeVisible();
 
     const markdown = "## Урок\nНовая **тема**";
 
     await source.fill(markdown);
     await expect(other.getByRole("button", { name: "Открыть курс" })).toBeDisabled();
-    await other.getByText("Сохранить изменения", { exact: true }).click();
-    await expect(other.getByText("Другой преподаватель изменил курс")).toBeVisible();
+    await other.getByText("Применить изменения", { exact: true }).click();
+    await expect(other.getByText("Не удалось применить изменения")).toBeVisible();
     await expect(
       other.getByText(
-        "Ваши изменения остались в форме. Скопируйте их перед загрузкой актуальной версии.",
+        "Скопируйте свои изменения перед загрузкой новых настроек, иначе они будут потеряны.",
+      ),
+    ).toBeVisible();
+
+    await expect(
+      other.getByText(
+        "Другой преподаватель изменил настройки курса. Чтобы не перезаписать его правки, мы не применили ваши.",
       ),
     ).toBeVisible();
 
@@ -795,13 +801,13 @@ test("конфликт настроек сохраняет Markdown до явн�
     expect(await other.evaluate(() => navigator.clipboard.readText())).toContain(markdown);
     await expectMarkdown(source, markdown);
 
-    const reload = other.getByRole("button", { name: "Загрузить актуальную версию" });
+    const reload = other.getByRole("button", { name: "Загрузить новые настройки" });
 
     await other.route("**/rpc/courses/get", (route) => route.fulfill({ status: 500 }), {
       times: 1,
     });
     await reload.click();
-    await expect(other.getByText("Не удалось загрузить актуальную версию курса")).toBeVisible();
+    await expect(other.getByText("Не удалось загрузить новые настройки")).toBeVisible();
     await expectMarkdown(source, markdown);
     await expect(reload).toBeEnabled();
 
@@ -810,8 +816,8 @@ test("конфликт настроек сохраняет Markdown до явн�
 
     await expect(other.getByLabel("Выбрать эмодзи")).toContainText("💻");
     await source.fill(markdown);
-    await other.getByText("Сохранить изменения", { exact: true }).click();
-    await expect(other.getByText("Изменения сохранены")).toBeVisible();
+    await other.getByText("Применить изменения", { exact: true }).click();
+    await expect(other.getByText("Изменения применены")).toBeVisible();
     await other.getByRole("tab", { name: "О курсе" }).click();
     await expect(other.locator("main strong")).toHaveText("тема");
   } finally {
@@ -828,7 +834,7 @@ test("сохранение настроек блокирует смену ста
   await login(page);
   await page.goto("/courses/" + id + "/settings");
   const button = (name: string) => page.getByRole("button", { name, exact: true });
-  const save = button("Сохранить изменения");
+  const save = button("Применить изменения");
   const open = button("Открыть курс");
   const remove = button("Удалить курс");
 
@@ -884,12 +890,14 @@ test("фоновое обновление не меняет исходные н�
     await name.fill("Временное название");
     await name.fill(original);
     await expect(page.getByRole("button", { name: "Открыть курс" })).toBeEnabled();
-    await expect(page.getByText("Другой преподаватель изменил курс")).toHaveCount(0);
+    await expect(page.getByText("Не удалось применить изменения")).toHaveCount(0);
 
-    await page.getByRole("button", { name: "Сохранить изменения" }).click();
-    await expect(page.getByText("Другой преподаватель изменил курс")).toBeVisible();
+    await page.getByRole("button", { name: "Применить изменения" }).click();
+    await expect(page.getByText("Не удалось применить изменения")).toBeVisible();
     await expect(
-      page.getByText("Загрузите актуальную версию и повторите при необходимости."),
+      page.getByText(
+        "Другой преподаватель изменил настройки курса. Загрузите новые настройки и попробуйте снова.",
+      ),
     ).toBeVisible();
     await expect(page.getByText("Скопировать мои изменения")).toHaveCount(0);
     await expect(name).toHaveValue(original);
@@ -897,7 +905,7 @@ test("фоновое обновление не меняет исходные н�
     const request = await holdRequest("**/rpc/courses/get");
 
     try {
-      await page.getByRole("button", { name: "Загрузить актуальную версию" }).click();
+      await page.getByRole("button", { name: "Загрузить новые настройки" }).click();
       await request.requested;
       await expect(page.getByRole("button", { name: "Открыть курс" })).toBeDisabled();
       await expect(page.getByRole("button", { name: "Удалить курс" })).toBeDisabled();
@@ -906,7 +914,7 @@ test("фоновое обновление не меняет исходные н�
     }
 
     await expect(name).toHaveValue("Вторая правка коллеги");
-    await expect(page.getByText("Другой преподаватель изменил курс")).toHaveCount(0);
+    await expect(page.getByText("Не удалось применить изменения")).toHaveCount(0);
   } finally {
     await pool.end();
   }
@@ -931,12 +939,12 @@ test("фоновое обновление под диалогом не меня�
     const dialog = page.getByRole("dialog");
     const name = page.getByRole("textbox", { name: "Название курса", exact: true });
     const original = await name.inputValue();
-    const reload = page.getByRole("button", { name: "Загрузить актуальную версию" });
+    const reload = page.getByRole("button", { name: "Загрузить новые настройки" });
     const rename = async (next: string) => {
       await other.getByRole("textbox", { name: "Название курса", exact: true }).fill(next);
       const saved = other.waitForResponse("**/rpc/courses/saveSettings");
 
-      await other.getByRole("button", { name: "Сохранить изменения" }).click();
+      await other.getByRole("button", { name: "Применить изменения" }).click();
       await saved;
       await page.clock.fastForward(3100);
       await page.evaluate(() =>
@@ -954,7 +962,7 @@ test("фоновое обновление под диалогом не меня�
 
     await expect(dialog).toBeHidden();
     await expect(name).toHaveValue(original);
-    await expect(page.getByText("Другой преподаватель изменил курс")).toBeVisible();
+    await expect(page.getByText("Не удалось открыть курс")).toBeVisible();
     await reload.click();
     await expect(name).toHaveValue(original + " 2");
 
@@ -971,7 +979,7 @@ test("фоновое обновление под диалогом не меня�
     ).toBeVisible();
 
     await expect(name).toHaveValue(original + " 2");
-    await expect(page.getByText("Другой преподаватель изменил курс")).toBeVisible();
+    await expect(page.getByText("Не удалось удалить курс")).toBeVisible();
     await reload.click();
     await expect(name).toHaveValue(original + " 3");
   } finally {
@@ -1004,11 +1012,11 @@ test("смена статуса и удаление конфликтуют с п
     await expect(page.getByRole("button", { name: "Вернуть в подготовку" })).toBeVisible();
 
     // Сохранение настроек у коллеги отклоняется, черновик сохраняется до явной загрузки.
-    await other.getByRole("button", { name: "Сохранить изменения", exact: true }).click();
-    await expect(other.getByText("Другой преподаватель изменил курс")).toBeVisible();
+    await other.getByRole("button", { name: "Применить изменения", exact: true }).click();
+    await expect(other.getByText("Не удалось применить изменения")).toBeVisible();
     await expectMarkdown(otherDescription, "Черновик коллеги");
 
-    await other.getByRole("button", { name: "Загрузить актуальную версию" }).click();
+    await other.getByRole("button", { name: "Загрузить новые настройки" }).click();
     await expectMarkdown(otherDescription, "Скрытый текст");
     await expect(other.getByRole("button", { name: "Вернуть в подготовку" })).toBeVisible();
 
@@ -1018,17 +1026,23 @@ test("смена статуса и удаление конфликтуют с п
     const courseName = await deleteDialog.locator("strong").innerText();
 
     await otherDescription.fill("Обновлённое описание");
-    await other.getByRole("button", { name: "Сохранить изменения", exact: true }).click();
-    await expect(other.getByText("Изменения сохранены")).toBeVisible();
+    await other.getByRole("button", { name: "Применить изменения", exact: true }).click();
+    await expect(other.getByText("Изменения применены")).toBeVisible();
 
     // Подтверждение в уже открытой модалке отправляет исходную версию и получает конфликт.
     await deleteDialog.getByRole("textbox").fill(courseName);
     await deleteDialog.getByRole("button", { name: "Удалить курс" }).click();
-    await expect(page.getByText("Другой преподаватель изменил курс")).toBeVisible();
+    await expect(page.getByText("Не удалось удалить курс")).toBeVisible();
     await expect(page).toHaveURL(path);
     await expect(page.getByText("Скопировать мои изменения")).toHaveCount(0);
 
-    await page.getByRole("button", { name: "Загрузить актуальную версию" }).click();
+    await page.getByRole("textbox", { name: "Описание курса" }).fill("Мой черновик");
+    await page.getByRole("button", { name: "Вернуть в подготовку" }).click();
+    await expect(page.getByText("Не удалось вернуть курс в подготовку")).toBeVisible();
+    await expect(page.getByText("Загрузите новые настройки и попробуйте снова.")).toBeVisible();
+
+    await expect(page.getByRole("button", { name: "Скопировать мои изменения" })).toBeVisible();
+    await page.getByRole("button", { name: "Загрузить новые настройки" }).click();
     await expectMarkdown(
       page.getByRole("textbox", { name: "Описание курса" }),
       "Обновлённое описание",
@@ -1408,8 +1422,8 @@ test("после сохранения остаются вкладка и ист�
   await field.press("Control+a");
   await page.getByRole("button", { name: "Жирный" }).click();
   await preview.click();
-  await page.getByRole("button", { name: "Сохранить изменения" }).click();
-  await expect(page.getByText("Изменения сохранены")).toBeVisible();
+  await page.getByRole("button", { name: "Применить изменения" }).click();
+  await expect(page.getByText("Изменения применены")).toBeVisible();
   await expect(preview).toHaveAttribute("aria-selected", "true");
 
   await page.getByRole("tab", { name: "Редактирование" }).click();

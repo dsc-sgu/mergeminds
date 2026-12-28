@@ -8,7 +8,7 @@ import { CourseConfirmation } from "./confirmation.ui.tsx";
 import { CourseForm } from "./form.ui.tsx";
 import { useIsSettingsMutating, useSetStatus, useDeleteCourse } from "./mutations.ui.ts";
 import { notifySuccess } from "./notices.ui.ts";
-import { useCourseSettings } from "./use-course-settings.ui.ts";
+import { useCourseSettings, type ConflictAction } from "./use-course-settings.ui.ts";
 
 export function CourseSettings({ course }: { course: ManageableCourse }) {
   const { base, editor, conflict, onConflict, settingsSaved, statusSaved } =
@@ -19,16 +19,21 @@ export function CourseSettings({ course }: { course: ManageableCourse }) {
     courseId: course.id,
     version: base.version,
     isPending: isPending || Boolean(conflict?.isReloading),
-    onConflict,
   };
 
   return (
     <Stack gap="md">
       {conflict && <CourseConflictAlert {...conflict} dirty={dirty} isPending={isPending} />}
-      <CourseForm {...shared} editor={editor} onSaved={settingsSaved} />
+      <CourseForm
+        {...shared}
+        onConflict={() => onConflict("apply")}
+        editor={editor}
+        onSaved={settingsSaved}
+      />
       <Divider />
       <CourseStatusSection
         {...shared}
+        onConflict={onConflict}
         status={base.status}
         hasStudents={course.hasStudents}
         dirty={dirty}
@@ -37,20 +42,34 @@ export function CourseSettings({ course }: { course: ManageableCourse }) {
       {course.role === "owner" && (
         <>
           <Divider />
-          <CourseDeletionSection {...shared} name={base.name} beforeLeave={editor.allowLeave} />
+          <CourseDeletionSection
+            {...shared}
+            onConflict={() => onConflict("delete")}
+            name={base.name}
+            beforeLeave={editor.allowLeave}
+          />
         </>
       )}
     </Stack>
   );
 }
 
+const conflictTitles: Record<ConflictAction, string> = {
+  apply: "Не удалось применить изменения",
+  open: "Не удалось открыть курс",
+  draft: "Не удалось вернуть курс в подготовку",
+  delete: "Не удалось удалить курс",
+};
+
 function CourseConflictAlert({
+  action,
   reload,
   copyDraft,
   dirty,
   isPending,
   isReloading,
 }: {
+  action: ConflictAction;
   reload: () => Promise<void>;
   copyDraft: () => Promise<void>;
   dirty: boolean;
@@ -58,10 +77,18 @@ function CourseConflictAlert({
   isReloading: boolean;
 }) {
   return (
-    <Alert color="orange" title="Другой преподаватель изменил курс">
-      {dirty
-        ? "Ваши изменения остались в форме. Скопируйте их перед загрузкой актуальной версии."
-        : "Ваше действие не применено, потому что курс был обновлён. Загрузите актуальную версию и повторите при необходимости."}
+    <Alert color="orange" title={conflictTitles[action]}>
+      <Text size="sm">
+        Другой преподаватель изменил настройки курса.{" "}
+        {dirty && action === "apply"
+          ? "Чтобы не перезаписать его правки, мы не применили ваши."
+          : "Загрузите новые настройки и попробуйте снова."}
+      </Text>
+      {dirty && (
+        <Text size="sm" mt="xs">
+          Скопируйте свои изменения перед загрузкой новых настроек, иначе они будут потеряны.
+        </Text>
+      )}
       <Group mt="sm">
         {dirty && <Button onClick={() => void copyDraft()}>Скопировать мои изменения</Button>}
         <Button
@@ -70,7 +97,7 @@ function CourseConflictAlert({
           disabled={isPending}
           onClick={() => void reload()}
         >
-          Загрузить актуальную версию
+          Загрузить новые настройки
         </Button>
       </Group>
     </Alert>
@@ -81,7 +108,6 @@ type SectionProps = {
   courseId: bigint;
   version: number;
   isPending: boolean;
-  onConflict: () => void;
 };
 
 function CourseStatusSection({
@@ -94,6 +120,7 @@ function CourseStatusSection({
   onSaved,
   onConflict,
 }: SectionProps & {
+  onConflict: (next: ActiveStatus) => void;
   status: ActiveStatus;
   hasStudents: boolean;
   dirty: boolean;
@@ -118,7 +145,7 @@ function CourseStatusSection({
         onError: (error) => {
           close();
           if (error instanceof ORPCError && error.code === "STALE_COURSE") {
-            onConflict();
+            onConflict(next);
           }
         },
       },
@@ -135,7 +162,7 @@ function CourseStatusSection({
               Открыть курс
             </Button>
             {dirty && (
-              <Text size="sm">Сохраните или отмените изменения перед открытием курса.</Text>
+              <Text size="sm">Примените или отмените изменения перед открытием курса.</Text>
             )}
           </>
         ) : (
@@ -179,6 +206,7 @@ function CourseDeletionSection({
   onConflict,
 }: SectionProps & {
   name: string;
+  onConflict: () => void;
   beforeLeave: () => void;
 }) {
   const deleteCourse = useDeleteCourse(courseId, beforeLeave);
