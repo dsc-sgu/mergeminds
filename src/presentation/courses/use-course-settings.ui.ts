@@ -7,10 +7,6 @@ import { invalidateCourseList } from "./cache.ui.ts";
 import { useCourseEditor } from "./form.ui.tsx";
 import { notifyError, notifySuccess } from "./notices.ui.ts";
 
-export type CourseConflict =
-  | { kind: "alreadyUpdated"; dismiss: () => void }
-  | { kind: "needsReload"; reload: () => Promise<void>; copyDraft?: () => Promise<void> };
-
 function fields({ name, description, emoji }: ManageableCourse): Settings {
   return { name, description, emoji: settings.shape.emoji.parse(emoji) };
 }
@@ -18,23 +14,20 @@ function fields({ name, description, emoji }: ManageableCourse): Settings {
 export function useCourseSettings(course: ManageableCourse) {
   const cache = useQueryClient();
   const [base, setBase] = useState(course);
-  const [rejectedVersion, setRejectedVersion] = useState<number>();
+  const [hasConflict, setHasConflict] = useState(false);
+  const [isReloading, setIsReloading] = useState(false);
   const editor = useCourseEditor(fields(base));
-  const { form, dirty } = editor;
-
-  const needsReload = rejectedVersion === base.version;
+  const { form } = editor;
 
   function resetForm(next: ManageableCourse) {
     setBase(next);
     editor.reset(fields(next));
-    setRejectedVersion(undefined);
-  }
-
-  if (!dirty && !needsReload && course.version > base.version) {
-    resetForm(course);
+    setHasConflict(false);
   }
 
   async function reload() {
+    setIsReloading(true);
+
     try {
       const latest = await cache.query(details(course.id));
 
@@ -52,6 +45,8 @@ export function useCourseSettings(course: ManageableCourse) {
       }
 
       notifyError("Не удалось загрузить актуальную версию курса");
+    } finally {
+      setIsReloading(false);
     }
   }
 
@@ -67,31 +62,21 @@ export function useCourseSettings(course: ManageableCourse) {
   }
 
   function statusSaved(status: ActiveStatus, version: number) {
-    setBase((current) => (current.version > version ? current : { ...current, status, version }));
-    setRejectedVersion(undefined);
+    setBase({ ...base, status, version });
+    setHasConflict(false);
   }
 
   function settingsSaved(values: Settings, version: number) {
     resetForm({ ...base, ...values, version });
   }
 
-  function getConflict(): CourseConflict | undefined {
-    if (rejectedVersion === undefined) {
-      return undefined;
-    }
-
-    if (needsReload) {
-      return { kind: "needsReload", reload, copyDraft: dirty ? copy : undefined };
-    }
-
-    return { kind: "alreadyUpdated", dismiss: () => setRejectedVersion(undefined) };
-  }
+  const copyDraft = editor.dirty ? copy : undefined;
 
   return {
     base,
     editor,
-    conflict: getConflict(),
-    onConflict: setRejectedVersion,
+    conflict: hasConflict ? { reload, copyDraft, isReloading } : undefined,
+    onConflict: () => setHasConflict(true),
     settingsSaved,
     statusSaved,
   };

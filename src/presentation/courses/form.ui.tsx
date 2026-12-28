@@ -87,7 +87,7 @@ export function CourseForm({
   editor: Editor;
   isPending: boolean;
   onSaved: (values: Settings, version: number) => void;
-  onConflict: (version: number) => void;
+  onConflict: () => void;
 }) {
   const saveSettings = useSaveSettings(courseId);
 
@@ -101,7 +101,7 @@ export function CourseForm({
         },
         onError: (error) => {
           if (error instanceof ORPCError && error.code === "STALE_COURSE") {
-            onConflict(version);
+            onConflict();
           }
         },
       },
