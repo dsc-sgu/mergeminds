@@ -23,7 +23,7 @@ import { Groups } from "./groups.ui.tsx";
 type CourseRoster = CourseOutputs["roster"];
 type StudentRows = CourseRoster["students"];
 
-function studentRefs(rows: StudentRows) {
+function getStudentGroupPairs(rows: StudentRows) {
   return rows.map(({ id, groupId }) => ({ id, groupId }));
 }
 
@@ -39,7 +39,7 @@ export function Students({ courseId, groupId, onGroupSelect }: GroupFilter & { c
   const activeGroupId = roster.groups.some((group) => group.id === groupId) ? groupId : "all";
 
   function move(rows: StudentRows, to: bigint, clearSelection: () => void) {
-    const items = studentRefs(rows);
+    const items = getStudentGroupPairs(rows);
 
     if (!items.length || isPending) {
       return;
@@ -57,7 +57,7 @@ export function Students({ courseId, groupId, onGroupSelect }: GroupFilter & { c
   }
 
   function remove(rows: StudentRows, clearSelection: () => void, closeDialog: () => void) {
-    const items = studentRefs(rows);
+    const items = getStudentGroupPairs(rows);
 
     if (!items.length || isPending) {
       return;
