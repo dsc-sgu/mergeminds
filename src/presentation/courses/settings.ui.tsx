@@ -24,7 +24,7 @@ export function CourseSettings({ course }: { course: ManageableCourse }) {
 
   return (
     <Stack gap="md">
-      {conflict && <CourseConflictAlert {...conflict} isPending={isPending} />}
+      {conflict && <CourseConflictAlert {...conflict} dirty={dirty} isPending={isPending} />}
       <CourseForm {...shared} editor={editor} onSaved={settingsSaved} />
       <Divider />
       <CourseStatusSection
@@ -47,23 +47,25 @@ export function CourseSettings({ course }: { course: ManageableCourse }) {
 function CourseConflictAlert({
   reload,
   copyDraft,
+  dirty,
   isPending,
   isReloading,
 }: {
   reload: () => Promise<void>;
-  copyDraft?: () => Promise<void>;
+  copyDraft: () => Promise<void>;
+  dirty: boolean;
   isPending: boolean;
   isReloading: boolean;
 }) {
   return (
     <Alert color="orange" title="Другой преподаватель изменил курс">
-      {copyDraft
-        ? "Ваше действие не применено, а несохранённые правки сохранены в форме. Скопируйте их перед загрузкой актуальной версии."
+      {dirty
+        ? "Ваши изменения остались в форме. Скопируйте их перед загрузкой актуальной версии."
         : "Ваше действие не применено, потому что курс был обновлён. Загрузите актуальную версию и повторите при необходимости."}
       <Group mt="sm">
-        {copyDraft && <Button onClick={() => void copyDraft()}>Скопировать мои изменения</Button>}
+        {dirty && <Button onClick={() => void copyDraft()}>Скопировать мои изменения</Button>}
         <Button
-          variant={copyDraft ? "default" : "filled"}
+          variant={dirty ? "default" : "filled"}
           loading={isReloading}
           disabled={isPending}
           onClick={() => void reload()}

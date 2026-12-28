@@ -170,7 +170,7 @@ Stryker запускает всю выбранную группу тестов �
 
 ```sh
 MUTATION_GREP='при переходах остаются|ранее свёрнутую' pnpm test:mutation:browser --mutate 'src/modules/navigation/sidebar.ui.tsx:44-44'
-MUTATION_GREP='фоновое обновление не меняет|конфликт настроек сохраняет' pnpm test:mutation:e2e --mutate 'src/presentation/courses/use-course-settings.ui.ts:73-73'
+MUTATION_GREP='фоновое обновление не меняет|конфликт настроек сохраняет' pnpm test:mutation:e2e --mutate 'src/presentation/courses/settings.ui.tsx:62-64'
 ```
 
 Тесты импортируют `test` из `tests/helpers/network.ts`. Для дополнительной страницы,
