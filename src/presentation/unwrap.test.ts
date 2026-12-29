@@ -11,11 +11,11 @@ it("возвращает успешное значение, даже если о
 });
 
 it("выбрасывает исключение для кода ошибки", () => {
-  expect(() => unwrap(err("NOT_FOUND"), errors)).toThrow("Курс не найден");
+  expect(() => unwrap(err({ code: "NOT_FOUND" }), errors)).toThrow("Курс не найден");
 });
 
 it("сохраняет типы успешных значений и требует обработать все ошибки", () => {
-  function read(result: Result<string | bigint, "NOT_FOUND" | "FORBIDDEN">) {
+  function read(result: Result<string | bigint, { code: "NOT_FOUND" } | { code: "FORBIDDEN" }>) {
     // @ts-expect-error Не хватает фабрики FORBIDDEN.
     unwrap(result, errors);
 

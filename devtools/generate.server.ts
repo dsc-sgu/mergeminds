@@ -33,7 +33,7 @@ export async function generate(
         const courseGroups = await listGroups(tx, courseId);
 
         if (!courseGroups.some((group) => group.id === groupId)) {
-          return err("ROSTER_CHANGED");
+          return err({ code: "ROSTER_CHANGED" });
         }
 
         const [usage] = await tx
@@ -42,7 +42,7 @@ export async function generate(
           .where(eq(members.courseId, courseId));
 
         if (usage.total + amount > 5000) {
-          return err("COURSE_LIMIT");
+          return err({ code: "COURSE_LIMIT" });
         }
 
         // Резервируем ID сразу для всей партии, чтобы адреса не повторялись между курсами.
@@ -83,7 +83,9 @@ export async function generate(
 
     const status = { NOT_FOUND: 404, FORBIDDEN: 403, ROSTER_CHANGED: 409, COURSE_LIMIT: 409 };
 
-    return { status: status[result.error], code: result.error };
+    const { code } = result.error;
+
+    return { status: status[code], code };
   } finally {
     await pool.end();
   }

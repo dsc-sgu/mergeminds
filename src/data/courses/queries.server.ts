@@ -23,7 +23,7 @@ import {
   MEMBER_GROUP_FK_CONSTRAINT,
 } from "./schema.server.ts";
 
-type InsertMemberResult = Result<{ membershipId: bigint }, "ALREADY_MEMBER">;
+type InsertMemberResult = Result<{ membershipId: bigint }, { code: "ALREADY_MEMBER" }>;
 
 export function isMemberGroupForeignKeyError(error: unknown) {
   return isPostgresError(error, "23503", MEMBER_GROUP_FK_CONSTRAINT);
@@ -74,7 +74,7 @@ export async function insertMember(
     .returning({ id: members.id });
 
   if (!row) {
-    return err("ALREADY_MEMBER");
+    return err({ code: "ALREADY_MEMBER" });
   }
 
   return ok({ membershipId: row.id });

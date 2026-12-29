@@ -3,7 +3,7 @@ import { and, eq, type ColumnType } from "drizzle-orm";
 import type { PgColumn, PgColumnBaseConfig, PgTable, PgUpdateSetSource } from "drizzle-orm/pg-core";
 import type { Transaction } from "../modules/postgres/public.server.ts";
 
-export type VersionedUpdateResult = Result<{ version: number }, "VERSION_CONFLICT">;
+export type VersionedUpdateResult = Result<{ version: number }, { code: "VERSION_CONFLICT" }>;
 
 type TypedPgColumn<TData> = PgColumn<
   ColumnType,
@@ -43,7 +43,7 @@ export async function updateVersioned<TTable extends VersionedTable>(
     .returning({ version: table.version });
 
   if (!saved || saved.version === null) {
-    return err("VERSION_CONFLICT");
+    return err({ code: "VERSION_CONFLICT" });
   }
 
   return ok({ version: saved.version });

@@ -7,7 +7,7 @@ export function saveSettings(
   withCourse: WithCourseForUpdate,
   userId: bigint,
   input: { courseId: bigint; settings: Settings; expectedVersion: number },
-): Promise<Result<{ version: number }, CourseAccessError | "STALE_COURSE">> {
+): Promise<Result<{ version: number }, CourseAccessError | { code: "STALE_COURSE" }>> {
   return withCourse(input.courseId, userId, "teacher", async ({ tx, update }) => {
     const updated = await data.saveSettings(
       tx,
@@ -17,6 +17,6 @@ export function saveSettings(
       update,
     );
 
-    return updated.success ? updated : err("STALE_COURSE");
+    return updated.success ? updated : err({ code: "STALE_COURSE" });
   });
 }

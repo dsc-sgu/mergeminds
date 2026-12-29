@@ -28,6 +28,11 @@ Single-context: one `GLOSSARY.md` and `docs/adr/` at the repo root. Documentatio
 из `UseCases` в `src/app/bind-use-cases.server.ts`. Схемы RPC держать в
 `presentation`, предметные правила — в `domain`.
 
+В `Result<T, E>` передавать ошибки объектами со строковым полем `code`,
+например `err({ code: "STALE_COURSE" })`. Для успеха без данных использовать
+`Result<void, E>` и `ok()`. Если контракт требует `{ ok: true }`, формировать
+ответ в RPC-обработчике после `unwrap`.
+
 ## Аудит записей в БД
 
 Для каждой таблицы определять, могут ли её строки изменяться после создания.

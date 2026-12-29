@@ -7,16 +7,18 @@ export function setStatus(
   withCourse: WithCourseForUpdate,
   userId: bigint,
   input: { courseId: bigint; status: ActiveStatus; expectedVersion: number },
-): Promise<Result<{ version: number }, CourseAccessError | "STALE_COURSE" | "HAS_STUDENTS">> {
+): Promise<
+  Result<{ version: number }, CourseAccessError | { code: "STALE_COURSE" | "HAS_STUDENTS" }>
+> {
   return withCourse(input.courseId, userId, "teacher", async ({ tx, course, update }) => {
     if (input.status === course.status) {
       return input.expectedVersion === course.version
         ? ok({ version: course.version })
-        : err("STALE_COURSE");
+        : err({ code: "STALE_COURSE" });
     }
 
     if (input.status === "draft" && (await data.hasStudents(tx, input.courseId))) {
-      return err("HAS_STUDENTS");
+      return err({ code: "HAS_STUDENTS" });
     }
 
     const updated = await data.setStatus(
@@ -27,6 +29,6 @@ export function setStatus(
       update,
     );
 
-    return updated.success ? updated : err("STALE_COURSE");
+    return updated.success ? updated : err({ code: "STALE_COURSE" });
   });
 }
