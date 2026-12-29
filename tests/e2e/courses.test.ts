@@ -1318,15 +1318,56 @@ test("панель действий остаётся видимой и не ос
 
     const position = () => root.evaluate((el) => [el.scrollTop, el.scrollHeight]);
 
+    const waitForMeasurements = async () => {
+      let previous: number[] = [];
+
+      await expect
+        .poll(async () => {
+          const current = await rows.evaluateAll((elements) => [
+            elements.length,
+            elements[0].getBoundingClientRect().top,
+            elements[elements.length - 1].getBoundingClientRect().bottom,
+          ]);
+          const stable = current.every((value, i) => previous[i] === value);
+
+          previous = current;
+
+          return stable;
+        })
+        .toBe(true);
+    };
+
+    // Меняем высоту блока над таблицей, оставляя размер окна прежним.
+    const groups = page.locator(".course-students > :first-child");
+    const first = page.locator('.course-student-row[data-index="0"]');
+
+    await expect(first).toBeVisible();
+    await waitForMeasurements();
+    await groups.evaluate((el) => (el.style.paddingBottom = "1800px"));
+    await waitForMeasurements();
+    await expect(page.locator('.course-student-row[data-index="10"]')).toHaveCount(0);
+
+    await page.locator("tbody").evaluate((el) => el.scrollIntoView());
+    await waitForMeasurements();
+
+    await groups.evaluate((el) => (el.style.paddingBottom = "1850px"));
+    await waitForMeasurements();
+    await expect(first).toBeInViewport();
+
+    await groups.evaluate((el) => el.style.removeProperty("padding-bottom"));
+    await root.evaluate((el) => el.scrollTo(0, 0));
+
     for (const width of [1280, 390]) {
       await page.setViewportSize({ width, height: 800 });
       await expect(rows.first()).toBeVisible();
       await expect(last).toHaveCount(0);
+      await waitForMeasurements();
 
       await root.evaluate((el) => el.scrollTo(0, el.scrollHeight));
       await expect(last).toBeInViewport();
-      // После прокрутки виртуализатор уточняет высоту строк по ResizeObserver.
+      // После первого замера ResizeObserver виртуализатор меняет набор строк.
       await last.getByRole("checkbox").check({ trial: true });
+      await waitForMeasurements();
 
       const before = await position();
       const row = (await last.boundingBox())!;

@@ -158,6 +158,69 @@ function StudentList({
   );
 }
 
+function useVirtualStudentRows(visible: StudentRows) {
+  const body = useRef<HTMLTableSectionElement>(null);
+  const [margin, setMargin] = useState(0);
+  // oxlint-disable-next-line react/incompatible-library -- React Compiler не используется. При его подключении пересмотреть.
+  const virtual = useVirtualizer({
+    count: visible.length,
+    getScrollElement: () => body.current?.closest<HTMLElement>(".mm-root") ?? null,
+    // До замера учитываем возможный перенос имени и почты на несколько строк.
+    estimateSize: () => 110,
+    getItemKey: (i) => String(visible[i].id),
+    overscan: 5,
+    scrollMargin: margin,
+    initialRect: { width: window.innerWidth, height: window.innerHeight },
+  });
+
+  useLayoutEffect(() => {
+    const el = body.current;
+    const scroll = el?.closest<HTMLElement>(".mm-root");
+
+    if (!el || !scroll) {
+      return;
+    }
+
+    let width = el.offsetWidth;
+    const measure = () => {
+      if (el.offsetWidth !== width) {
+        width = el.offsetWidth;
+        virtual.measure();
+      }
+
+      setMargin(
+        el.getBoundingClientRect().top - scroll.getBoundingClientRect().top + scroll.scrollTop,
+      );
+    };
+
+    measure();
+
+    // Блоки над таблицей могут перенестись на новую строку без изменения окна.
+    let frame: number;
+    const observer = new ResizeObserver(() => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(measure);
+    });
+    const page = el.closest(".course-page");
+
+    observer.observe(el);
+    if (page) {
+      observer.observe(page);
+    }
+
+    return () => {
+      observer.disconnect();
+      cancelAnimationFrame(frame);
+    };
+  }, [visible.length, virtual]);
+
+  const items = virtual.getVirtualItems();
+  const top = (items[0]?.start ?? margin) - margin;
+  const bottom = virtual.getTotalSize() - ((items.at(-1)?.end ?? margin) - margin);
+
+  return { body, items, top, bottom, measureElement: virtual.measureElement };
+}
+
 function StudentTable({
   visible,
   groups,
@@ -177,47 +240,7 @@ function StudentTable({
   move: (students: StudentRows, groupId: bigint) => void;
   onRemove: (students: StudentRows) => void;
 }) {
-  const body = useRef<HTMLTableSectionElement>(null);
-  const [margin, setMargin] = useState(0);
-  const virtual = useVirtualizer({
-    count: visible.length,
-    getScrollElement: () => body.current?.closest<HTMLElement>(".mm-root") ?? null,
-    // На узком экране имя и почта переносятся на несколько строк.
-    estimateSize: () => (window.innerWidth < 600 ? 110 : 58),
-    useAnimationFrameWithResizeObserver: true,
-    getItemKey: (i) => String(visible[i].id),
-    overscan: 5,
-    scrollMargin: margin,
-    initialRect: { width: window.innerWidth, height: window.innerHeight },
-  });
-
-  useLayoutEffect(() => {
-    const el = body.current;
-    const scroll = el?.closest<HTMLElement>(".mm-root");
-
-    if (!el || !scroll) {
-      return;
-    }
-
-    const measure = () =>
-      setMargin(
-        el.getBoundingClientRect().top - scroll.getBoundingClientRect().top + scroll.scrollTop,
-      );
-
-    const resize = () => {
-      virtual.measure();
-      measure();
-    };
-
-    measure();
-    window.addEventListener("resize", resize);
-
-    return () => window.removeEventListener("resize", resize);
-  }, [visible.length, virtual]);
-
-  const items = virtual.getVirtualItems();
-  const top = (items[0]?.start ?? margin) - margin;
-  const bottom = virtual.getTotalSize() - ((items.at(-1)?.end ?? margin) - margin);
+  const { body, items, top, bottom, measureElement } = useVirtualStudentRows(visible);
   const names = new Map(groups.map((group) => [group.id, group.name]));
 
   return visible.length === 0 ? (
@@ -248,7 +271,7 @@ function StudentTable({
             return (
               <Table.Tr
                 data-index={index}
-                ref={virtual.measureElement}
+                ref={measureElement}
                 key={student.id}
                 className="course-student-row"
                 onClick={() => toggle(student)}
