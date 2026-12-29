@@ -147,4 +147,4 @@ rules:
   tooling: { may_depend_on: [config, logging, postgres, app] }
 strict: true
 no_cycles: true
-exclude: [".agents/**", ".claude/**", ".codex/**", "generators/**"]
+exclude: [".agents/**", ".claude/**", ".codex/**"]

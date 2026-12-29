@@ -4,50 +4,50 @@ import { spawnSync } from "node:child_process";
 
 const probes = [
   {
-    file: "src/presentation/fixture/guard-probe.shared.tsx",
+    file: "src/presentation/courses/guard-probe.shared.tsx",
     command: ["oxlint"],
     source: "export const value = 1;",
     expected: "Файл модуля должен иметь суффикс",
   },
   {
-    file: "src/presentation/fixture/guard-probe.ts",
+    file: "src/presentation/courses/guard-probe.ts",
     command: ["oxlint"],
     source: "export function run() { const value = 1; return value; }",
     expected: "padding-line-between-statements",
   },
   {
-    file: "src/presentation/fixture/guard-probe.ts",
+    file: "src/presentation/courses/guard-probe.ts",
     command: ["oxlint"],
     source: "export function run() { if (true) return 1; }",
     expected: "curly",
   },
   {
-    file: "src/presentation/fixture/guard-probe.ts",
+    file: "src/presentation/courses/guard-probe.ts",
     command: ["oxlint"],
     source: "export const value = true ? 1 : false ? 2 : 3;",
     expected: "no-nested-ternary",
   },
   {
-    file: "src/presentation/fixture/guard-probe.ts",
+    file: "src/presentation/courses/guard-probe.ts",
     command: ["oxlint"],
     source:
       "export function run() { console.log(1); console.log(2); console.log(3); console.log(4); console.log(5); console.log(6); console.log(7); }",
     expected: "max-unseparated-statements",
   },
   {
-    file: "src/presentation/fixture/guard-probe.ts",
+    file: "src/presentation/courses/guard-probe.ts",
     command: ["oxlint"],
     source: 'import { sql } from "drizzle-orm"; export const query = sql`DELETE FROM other_table`;',
     expected: "module-boundaries",
   },
   {
-    file: "src/presentation/fixture/guard-probe.ts",
+    file: "src/presentation/courses/guard-probe.ts",
     command: ["oxlint", "--type-aware", "--type-check"],
     source: 'export const wrong: number = "bad";',
     expected: "TS2322",
   },
   {
-    file: "src/presentation/fixture/guard-probe.ts",
+    file: "src/presentation/courses/guard-probe.ts",
     command: ["oxlint", "--type-aware", "--type-check"],
     source:
       'export function incomplete(value: "one" | "two") { switch(value) { case "one": return 1; } }',
@@ -56,11 +56,11 @@ const probes = [
   {
     file: "src/modules/postgres/guard-probe.server.ts",
     command: ["easement", "check"],
-    source: 'export { api } from "../../presentation/fixture/api.server.ts";',
+    source: 'export { coursesApi } from "../../presentation/courses/api.server.ts";',
     expected: "dependency",
   },
   {
-    file: "src/presentation/fixture/guard-probe.ts",
+    file: "src/presentation/courses/guard-probe.ts",
     command: ["easement", "check"],
     source: 'export { clock } from "../../../tests/helpers/clock";',
     expected: "dependency",
@@ -72,19 +72,19 @@ const probes = [
     expected: "privacy",
   },
   {
-    file: "src/presentation/fixture/guard-probe.server.ts",
+    file: "src/presentation/courses/guard-probe.server.ts",
     command: ["easement", "check"],
-    source: 'export { selectEntries } from "../../data/fixture/queries.server.ts";',
+    source: 'export { listCourses } from "../../data/courses/queries.server.ts";',
     expected: "presentation -> data",
   },
   {
     file: "src/routes/guard-probe.ts",
     command: ["easement", "check"],
-    source: 'export { selectEntries } from "../data/fixture/queries.server.ts";',
+    source: 'export { listCourses } from "../data/courses/queries.server.ts";',
     expected: "routes -> data",
   },
   {
-    file: "src/presentation/fixture/guard-probe.server.ts",
+    file: "src/presentation/courses/guard-probe.server.ts",
     command: ["easement", "check"],
     source: `import { os } from "@orpc/server";
 import type { ContextWithDatabase } from "../../app/request-context.server.ts";
@@ -114,10 +114,10 @@ export const loader = (context: ContextWithDatabase, source: Source) => context.
     expected: "routes must not use drizzle-orm.BasePgAsyncDatabase.$count",
   },
   {
-    file: "src/use-cases/fixture/guard-probe.server.ts",
+    file: "src/use-cases/courses/guard-probe.server.ts",
     command: ["easement", "check"],
     source:
-      'import { run } from "./list.server.ts";\n\nexport const read = (...args: Parameters<typeof run>) => run(...args);',
+      'import { listCourses } from "./list.server.ts";\n\nexport const read = (...args: Parameters<typeof listCourses>) => listCourses(...args);',
     expected: "isolation",
   },
   {

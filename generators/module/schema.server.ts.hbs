@@ -1,7 +1,0 @@
-import { defineTable } from "../define-table.server.ts";
-
-export const {{camelCase name}} = defineTable(
-  "{{snakeCase name}}",
-  { create: "system"{{#if updatedAt}}, update: "{{#if updatedBy}}user{{else}}system{{/if}}"{{/if}} },
-  {},
-);

@@ -93,4 +93,4 @@ rules:
       must_not_reach: [server, browser, integration],
     }
   integration: { may_depend_on: [server, shared, browser, ui] }
-exclude: [".agents/**", ".claude/**", ".codex/**", "generators/**"]
+exclude: [".agents/**", ".claude/**", ".codex/**"]

@@ -1,9 +1,8 @@
 import { mkdtempSync, cpSync, symlinkSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { spawnSync } from "node:child_process";
 
-export function withFixture(run, options = {}) {
+export function withFixture(run) {
   const root = process.cwd();
   const directory = mkdtempSync(join(tmpdir(), "mm-fixture-"));
 
@@ -13,10 +12,9 @@ export function withFixture(run, options = {}) {
       "devtools",
       "tests",
       "scripts",
-      "generators",
       "migrations",
       "package.json",
-      "plopfile.js",
+      "commitlint.config.js",
       "drizzle.config.ts",
       "tsconfig.json",
       "vitest.config.ts",
@@ -31,21 +29,6 @@ export function withFixture(run, options = {}) {
 
     symlinkSync(join(root, "node_modules"), join(directory, "node_modules"), "dir");
     process.chdir(directory);
-    const result = spawnSync(
-      process.execPath,
-      [
-        join(directory, "scripts/generate.js"),
-        "module",
-        options.moduleName ?? "fixture",
-        ...(options.updatedAt ? ["--updatedAt"] : []),
-        ...(options.updatedBy ? ["--updatedBy"] : []),
-      ],
-      { stdio: "inherit" },
-    );
-
-    if (result.status !== 0) {
-      throw new Error("Не удалось сгенерировать тестовый модуль");
-    }
 
     run();
   } finally {

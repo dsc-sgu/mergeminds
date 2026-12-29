@@ -17,7 +17,6 @@ import { getCourseRoster } from "../use-cases/courses/roster.server.ts";
 import { saveSettings } from "../use-cases/courses/save-settings.server.ts";
 import { setStatus } from "../use-cases/courses/set-status.server.ts";
 import { createCourseUpdater } from "../use-cases/courses/support/course-access.server.ts";
-// plop:imports
 
 export function bindUseCases(db: Db, now: () => Date) {
   const withCourse = createCourseUpdater(db, now);
@@ -44,7 +43,6 @@ export function bindUseCases(db: Db, now: () => Date) {
       logout: logout.bind(null, db),
       logoutAll: logoutAll.bind(null, db),
     },
-    // plop:actions
   };
 }
 
