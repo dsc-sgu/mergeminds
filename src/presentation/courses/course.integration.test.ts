@@ -21,14 +21,23 @@ it("несуществующий курс недоступен для чтени
     });
   }));
 
-it("создатель получает черновик и первую подгруппу без потери точности ID", () =>
+it("HTTP-адаптер oRPC передаёт bigint за пределами точности Number в ответе и запросе", () =>
   rollbackTest(async ({ db }) => {
     const { owner } = await setup(db);
 
     await db.execute(sql`alter table courses alter column id restart with 9007199254740993`);
     const id = await owner.create(settings);
 
+    expect(id).toBeTypeOf("bigint");
     expect(id).toBe(9007199254740993n);
+    expect(await owner.get(id)).toMatchObject({ id, name: "Курс" });
+  }));
+
+it("создатель получает черновик и первую подгруппу", () =>
+  rollbackTest(async ({ db }) => {
+    const { owner } = await setup(db);
+
+    const id = await owner.create(settings);
 
     expect(await owner.list()).toEqual([
       { id, name: "Курс", emoji: "📚", role: "owner", status: "draft" },

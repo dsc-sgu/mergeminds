@@ -19,7 +19,7 @@ await test("публичные входы и транзитивные грани
 
     // Новый файл регистрации и предметный UI не требуют новых исключений.
     const routerProbe = "src/presentation/auth/router-probe.ui.ts";
-    const moduleRouterProbe = "src/presentation/fixture/router-probe.ui.ts";
+    const moduleRouterProbe = "src/presentation/courses/router-probe.ui.ts";
     const routeMetadata = "src/app/extra-route-metadata.ts";
 
     writeFileSync(
@@ -64,18 +64,18 @@ await test("публичные входы и транзитивные грани
       ["ui", "browser"],
       ["browser", "server"],
     ]) {
-      writeFileSync(`src/presentation/fixture/target.${target}.ts`, "export const value = 1;\n");
+      writeFileSync(`src/presentation/courses/target.${target}.ts`, "export const value = 1;\n");
       // Несуффиксный посредник не должен скрывать достижимость.
       writeFileSync(
         "src/app/middle.ts",
-        `export { value } from "../presentation/fixture/target.${target}.ts";\n`,
+        `export { value } from "../presentation/courses/target.${target}.ts";\n`,
       );
-      const probe = `src/presentation/fixture/probe.${source}.ts`;
+      const probe = `src/presentation/courses/probe.${source}.ts`;
 
       writeFileSync(probe, 'export { value } from "../../app/middle.ts";\n');
       run("easement.environments.yml", false, /reach/);
       unlinkSync(probe);
-      unlinkSync(`src/presentation/fixture/target.${target}.ts`);
+      unlinkSync(`src/presentation/courses/target.${target}.ts`);
       unlinkSync("src/app/middle.ts");
     }
 
@@ -92,8 +92,8 @@ await test("публичные входы и транзитивные грани
       "src/presentation/auth/api.server.ts",
       "src/presentation/auth/contract.shared.ts",
       "src/modules/navigation/public.shared.ts",
-      "src/presentation/fixture/api.server.ts",
-      "src/presentation/fixture/contract.shared.ts",
+      "src/presentation/courses/api.server.ts",
+      "src/presentation/courses/contract.shared.ts",
     ]) {
       const result = spawnSync(
         process.execPath,

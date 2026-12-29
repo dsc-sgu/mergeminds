@@ -29,7 +29,8 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: mise run check
       - run: pnpm test:guards
-      - run: pnpm test
+      - name: Check tooling, RPC types and audit migrations
+        run: pnpm test
       - run: pnpm test:unit
       - run: pnpm test:integration
       - run: pnpm db:migrate

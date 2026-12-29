@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "vite --host 0.0.0.0",
     "build": "vite build",
-    "test": "node --test tests/tooling/oxlint-plugin.test.js tests/tooling/environments.test.js tests/tooling/vitest-projects.test.js tests/tooling/type-style.test.js && node tests/tooling/test-generated.js",
+    "test": "node --test tests/tooling/oxlint-plugin.test.js tests/tooling/environments.test.js tests/tooling/vitest-projects.test.js tests/tooling/type-style.test.js tests/tooling/schema.test.js",
     "lint": "oxlint",
     "typecheck": "oxlint --type-aware --type-check",
     "format": "oxfmt --ignore-path .gitignore --ignore-path .oxfmtignore",
@@ -16,7 +16,6 @@
     "db:migrate": "node scripts/migrate.ts",
     "test:e2e": "playwright test",
     "boundaries": "easement check && easement check -c easement.environments.yml",
-    "generate": "node scripts/generate.js",
     "test:guards": "node tests/tooling/verify-guards.js",
     "db:generate": "drizzle-kit generate",
     "start": "node .output/server/index.mjs",
@@ -75,7 +74,6 @@
     "oxfmt": "0.83.0",
     "oxlint": "1.98.0",
     "oxlint-tsgolint": "7.1.2000",
-    "plop": "4.0.5",
     "typescript": "7.1.2",
     "vite": "8.4.4",
     "vitest": "5.1.2"
