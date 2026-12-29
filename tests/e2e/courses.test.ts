@@ -1325,6 +1325,9 @@ test("панель действий остаётся видимой и не ос
 
       await root.evaluate((el) => el.scrollTo(0, el.scrollHeight));
       await expect(last).toBeInViewport();
+      // После прокрутки виртуализатор уточняет высоту строк по ResizeObserver.
+      await last.getByRole("checkbox").check({ trial: true });
+
       const before = await position();
       const row = (await last.boundingBox())!;
 
