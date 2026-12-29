@@ -1301,7 +1301,7 @@ test("панель действий остаётся видимой и не ос
     await pool.query(
       `with students as (
         insert into users(full_name,email,created_at,updated_at)
-        select 'Студент ' || n, $2 || n || '@example.test', now(), now() from generate_series(1,20) n
+        select 'Студент ' || n, $2 || n || '@example.test', now(), now() from generate_series(1,60) n
         returning id
       )
       insert into memberships(course_id,user_id,role,group_id)
@@ -1311,7 +1311,8 @@ test("панель действий остаётся видимой и не ос
 
     await login(page);
     await page.goto("/courses/" + id + "/students");
-    const last = page.getByRole("row").last();
+    const rows = page.locator("tbody .course-student-row");
+    const last = page.locator('.course-student-row[data-index="60"]');
     const panel = page.locator(".course-bulk");
     const root = page.locator(".mm-root");
 
@@ -1319,6 +1320,9 @@ test("панель действий остаётся видимой и не ос
 
     for (const width of [1280, 390]) {
       await page.setViewportSize({ width, height: 800 });
+      await expect(rows.first()).toBeVisible();
+      await expect(last).toHaveCount(0);
+
       await root.evaluate((el) => el.scrollTo(0, el.scrollHeight));
       await expect(last).toBeInViewport();
       const before = await position();
@@ -1348,6 +1352,7 @@ test("панель действий остаётся видимой и не ос
       const all = page.getByRole("checkbox", { name: "Выбрать всех в списке" });
 
       await all.check();
+      await expect(panel).toContainText("Выбрано: 61");
       await expect(panel).toBeInViewport({ ratio: 1 });
       await all.uncheck();
     }

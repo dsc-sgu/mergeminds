@@ -1,3 +1,5 @@
+import { useLayoutEffect, useRef, useState } from "react";
+import { useVirtualizer } from "@tanstack/react-virtual";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import {
   ActionIcon,
@@ -175,6 +177,47 @@ function StudentTable({
   move: (students: StudentRows, groupId: bigint) => void;
   onRemove: (students: StudentRows) => void;
 }) {
+  const body = useRef<HTMLTableSectionElement>(null);
+  const [margin, setMargin] = useState(0);
+  const virtual = useVirtualizer({
+    count: visible.length,
+    getScrollElement: () => body.current?.closest<HTMLElement>(".mm-root") ?? null,
+    // На узком экране имя и почта переносятся на несколько строк.
+    estimateSize: () => (window.innerWidth < 600 ? 110 : 58),
+    useAnimationFrameWithResizeObserver: true,
+    getItemKey: (i) => String(visible[i].id),
+    overscan: 5,
+    scrollMargin: margin,
+    initialRect: { width: window.innerWidth, height: window.innerHeight },
+  });
+
+  useLayoutEffect(() => {
+    const el = body.current;
+    const scroll = el?.closest<HTMLElement>(".mm-root");
+
+    if (!el || !scroll) {
+      return;
+    }
+
+    const measure = () =>
+      setMargin(
+        el.getBoundingClientRect().top - scroll.getBoundingClientRect().top + scroll.scrollTop,
+      );
+
+    const resize = () => {
+      virtual.measure();
+      measure();
+    };
+
+    measure();
+    window.addEventListener("resize", resize);
+
+    return () => window.removeEventListener("resize", resize);
+  }, [visible.length, virtual]);
+
+  const items = virtual.getVirtualItems();
+  const top = (items[0]?.start ?? margin) - margin;
+  const bottom = virtual.getTotalSize() - ((items.at(-1)?.end ?? margin) - margin);
   const names = new Map(groups.map((group) => [group.id, group.name]));
 
   return visible.length === 0 ? (
@@ -197,58 +240,72 @@ function StudentTable({
             <Table.Th w={40} />
           </Table.Tr>
         </Table.Thead>
-        <Table.Tbody>
-          {visible.map((student) => (
-            <Table.Tr
-              key={student.id}
-              className="course-student-row"
-              onClick={() => toggle(student)}
-            >
-              <Table.Td>
-                <Checkbox
-                  aria-label={"Выбрать: " + student.fullName + " " + student.email}
-                  checked={selection.has(student.id)}
-                  onClick={(e) => e.stopPropagation()}
-                  onChange={() => toggle(student)}
-                />
-              </Table.Td>
-              <Table.Td>
-                <MemberIdentity person={student} />
-              </Table.Td>
-              <Table.Td style={{ overflowWrap: "anywhere" }}>{names.get(student.groupId)}</Table.Td>
-              <Table.Td>
-                <Menu position="bottom-end">
-                  <Menu.Target>
-                    <ActionIcon
-                      onClick={(e) => e.stopPropagation()}
-                      aria-label={"Действия: " + student.fullName + " " + student.email}
-                      variant="subtle"
-                      color="gray"
-                      disabled={isPending}
-                    >
-                      <DotsThreeIcon size={20} />
-                    </ActionIcon>
-                  </Menu.Target>
-                  <Menu.Dropdown onClick={(e) => e.stopPropagation()}>
-                    {groups
-                      .filter((g) => g.id !== student.groupId)
-                      .map((g) => (
-                        <Menu.Item
-                          key={g.id}
-                          disabled={isPending}
-                          onClick={() => move([student], g.id)}
-                        >
-                          Перевести в «{g.name}»
-                        </Menu.Item>
-                      ))}
-                    <Menu.Item color="red" disabled={isPending} onClick={() => onRemove([student])}>
-                      Исключить из курса
-                    </Menu.Item>
-                  </Menu.Dropdown>
-                </Menu>
-              </Table.Td>
-            </Table.Tr>
-          ))}
+        <Table.Tbody ref={body}>
+          {top > 0 && <tr aria-hidden="true" style={{ height: top }} />}
+          {items.map(({ index }) => {
+            const student = visible[index];
+
+            return (
+              <Table.Tr
+                data-index={index}
+                ref={virtual.measureElement}
+                key={student.id}
+                className="course-student-row"
+                onClick={() => toggle(student)}
+              >
+                <Table.Td>
+                  <Checkbox
+                    aria-label={"Выбрать: " + student.fullName + " " + student.email}
+                    checked={selection.has(student.id)}
+                    onClick={(e) => e.stopPropagation()}
+                    onChange={() => toggle(student)}
+                  />
+                </Table.Td>
+                <Table.Td>
+                  <MemberIdentity person={student} />
+                </Table.Td>
+                <Table.Td style={{ overflowWrap: "anywhere" }}>
+                  {names.get(student.groupId)}
+                </Table.Td>
+                <Table.Td>
+                  <Menu position="bottom-end">
+                    <Menu.Target>
+                      <ActionIcon
+                        onClick={(e) => e.stopPropagation()}
+                        aria-label={"Действия: " + student.fullName + " " + student.email}
+                        variant="subtle"
+                        color="gray"
+                        disabled={isPending}
+                      >
+                        <DotsThreeIcon size={20} />
+                      </ActionIcon>
+                    </Menu.Target>
+                    <Menu.Dropdown onClick={(e) => e.stopPropagation()}>
+                      {groups
+                        .filter((g) => g.id !== student.groupId)
+                        .map((g) => (
+                          <Menu.Item
+                            key={g.id}
+                            disabled={isPending}
+                            onClick={() => move([student], g.id)}
+                          >
+                            Перевести в «{g.name}»
+                          </Menu.Item>
+                        ))}
+                      <Menu.Item
+                        color="red"
+                        disabled={isPending}
+                        onClick={() => onRemove([student])}
+                      >
+                        Исключить из курса
+                      </Menu.Item>
+                    </Menu.Dropdown>
+                  </Menu>
+                </Table.Td>
+              </Table.Tr>
+            );
+          })}
+          {bottom > 0 && <tr aria-hidden="true" style={{ height: bottom }} />}
         </Table.Tbody>
       </Table>
     </Table.ScrollContainer>
