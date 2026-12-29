@@ -8,7 +8,7 @@ export async function moveStudents(
   withCourse: WithCourseForUpdate,
   userId: bigint,
   input: { courseId: bigint; students: { id: bigint; groupId: bigint }[]; targetGroupId: bigint },
-): Promise<Result<{ ok: true }, CourseAccessError | "ROSTER_CHANGED">> {
+): Promise<Result<void, CourseAccessError | { code: "ROSTER_CHANGED" }>> {
   const { courseId, students, targetGroupId } = input;
 
   try {
@@ -20,11 +20,11 @@ export async function moveStudents(
         throw new RosterChanged();
       }
 
-      return ok({ ok: true });
+      return ok();
     });
   } catch (error) {
     if (error instanceof RosterChanged || data.isMemberGroupForeignKeyError(error)) {
-      return err("ROSTER_CHANGED");
+      return err({ code: "ROSTER_CHANGED" });
     }
 
     throw error;

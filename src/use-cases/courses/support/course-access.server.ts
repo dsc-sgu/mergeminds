@@ -1,4 +1,4 @@
-import { err, type Result } from "../../../domain/result.shared.ts";
+import { err, type Result, type ResultError, type Failure } from "../../../domain/result.shared.ts";
 import type { ActiveStatus } from "../../../domain/courses/course.shared.ts";
 import {
   inTransaction,
@@ -8,7 +8,7 @@ import {
 import type { CreationAudit, UpdateAudit } from "../../../data/audit.server.ts";
 import * as data from "../../../data/courses/queries.server.ts";
 
-export type CourseAccessError = "NOT_FOUND" | "FORBIDDEN";
+export type CourseAccessError = { code: "NOT_FOUND" | "FORBIDDEN" };
 export type WithCourseForUpdate = ReturnType<typeof createCourseUpdater>;
 
 type CourseMutationContext = {
@@ -19,29 +19,29 @@ type CourseMutationContext = {
 };
 
 export function createCourseUpdater(db: Db, now: () => Date) {
-  return function withCourseForUpdate<T, E = never>(
+  return function withCourseForUpdate<R extends Result<unknown, ResultError>>(
     courseId: bigint,
     userId: bigint,
     minRole: "teacher" | "owner",
-    run: (context: CourseMutationContext) => Promise<Result<T, E>>,
-  ): Promise<Result<T, E | CourseAccessError>> {
-    return inTransaction(db, async (tx): Promise<Result<T, E | CourseAccessError>> => {
+    run: (context: CourseMutationContext) => Promise<R>,
+  ): Promise<R | Failure<CourseAccessError>> {
+    return inTransaction(db, async (tx): Promise<R | Failure<CourseAccessError>> => {
       const course = await data.findCourseForUpdate(tx, courseId);
 
       if (!course || course.status === "deleted") {
-        return err("NOT_FOUND");
+        return err({ code: "NOT_FOUND" });
       }
 
       const member = await data.findMembership(tx, courseId, userId);
 
       if (!member) {
-        return err("FORBIDDEN");
+        return err({ code: "FORBIDDEN" });
       }
 
       const allowed = member.role === "owner" || member.role === minRole;
 
       if (!allowed) {
-        return err("FORBIDDEN");
+        return err({ code: "FORBIDDEN" });
       }
 
       const at = now();

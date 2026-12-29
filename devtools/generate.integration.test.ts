@@ -22,7 +22,7 @@ it("генерирует студентов атомарно с аудитом �
     const roster = await courses.roster(owner.id, courseId);
 
     if (!roster.success) {
-      throw new Error(roster.error);
+      throw new Error(roster.error.code);
     }
 
     const groupId = roster.value.groups[0].id;

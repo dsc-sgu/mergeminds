@@ -9,11 +9,11 @@ export function getCourseRoster(db: Db, userId: bigint, courseId: bigint) {
       const row = await data.findCourseWithMembership(tx, courseId, userId);
 
       if (!row || row.course.status === "deleted") {
-        return err("NOT_FOUND");
+        return err({ code: "NOT_FOUND" });
       }
 
       if (!row.member || row.member.role === "student") {
-        return err("FORBIDDEN");
+        return err({ code: "FORBIDDEN" });
       }
 
       return ok(await data.readRoster(tx, courseId));

@@ -7,25 +7,25 @@ export function deleteGroup(
   userId: bigint,
   input: { courseId: bigint; groupId: bigint },
 ): Promise<
-  Result<{ ok: true }, CourseAccessError | "ROSTER_CHANGED" | "LAST_GROUP" | "HAS_STUDENTS">
+  Result<void, CourseAccessError | { code: "ROSTER_CHANGED" | "LAST_GROUP" | "HAS_STUDENTS" }>
 > {
   return withCourse(input.courseId, userId, "teacher", async ({ tx }) => {
     const group = await data.findGroup(tx, input.courseId, input.groupId);
 
     if (!group) {
-      return err("ROSTER_CHANGED");
+      return err({ code: "ROSTER_CHANGED" });
     }
 
     if (!(await data.hasOtherGroup(tx, input.courseId, group.id))) {
-      return err("LAST_GROUP");
+      return err({ code: "LAST_GROUP" });
     }
 
     if (await data.hasStudents(tx, input.courseId, group.id)) {
-      return err("HAS_STUDENTS");
+      return err({ code: "HAS_STUDENTS" });
     }
 
     await data.deleteGroup(tx, input.courseId, group.id);
 
-    return ok({ ok: true });
+    return ok();
   });
 }
