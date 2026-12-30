@@ -1,3 +1,4 @@
+import { err, ok } from "../../../src/domain/result.shared.ts";
 import { expect, it } from "vitest";
 import { sql } from "drizzle-orm";
 import { joinCourse } from "../../../src/use-cases/courses/join.server.ts";
@@ -13,8 +14,8 @@ async function setupStudents(db: Db) {
   const join = (i: number) =>
     joinCourse(db, courseId, users[i].id, { role: "student", groupId: first.id }, now);
 
-  await join(1);
-  await join(2);
+  expect(await join(1)).toStrictEqual(ok());
+  expect(await join(2)).toStrictEqual(ok());
   const { students } = await owner.roster(courseId);
 
   return { owner, courseId, first, last, join, students };
@@ -131,7 +132,7 @@ it("повторное вступление делает выбор устаре
     const updated = (await owner.roster(courseId)).students;
 
     await owner.removeStudents({ courseId, students: [updated[1]] });
-    await join(2);
+    expect(await join(2)).toStrictEqual(ok());
     await expect(
       owner.moveStudents({ courseId, students, targetGroupId: last.id }),
     ).rejects.toMatchObject({ code: "ROSTER_CHANGED", status: 409 });
@@ -178,7 +179,7 @@ it.each(["другая", "удалённая", "чужая"])(
           { role: "student", groupId: firstGroup.id },
           now,
         ),
-      ).toBe("JOINED");
+      ).toStrictEqual(ok());
 
       if (kind === "удалённая") {
         await owner.deleteGroup({ courseId, groupId: secondGroup.id });
@@ -186,9 +187,9 @@ it.each(["другая", "удалённая", "чужая"])(
 
       const groupId = kind === "чужая" ? foreignGroup.id : secondGroup.id;
 
-      expect(await joinCourse(db, courseId, users[1].id, { role: "student", groupId }, now)).toBe(
-        "ALREADY_MEMBER",
-      );
+      expect(
+        await joinCourse(db, courseId, users[1].id, { role: "student", groupId }, now),
+      ).toStrictEqual(err({ code: "ALREADY_MEMBER" }));
       expect(await other.get(courseId)).toMatchObject({ role: "student" });
       expect((await owner.roster(courseId)).students).toMatchObject([{ groupId: firstGroup.id }]);
       expect((await owner.roster(courseId)).teachers).toMatchObject([{ role: "owner" }]);
@@ -202,9 +203,9 @@ it("повторное вступление не меняет роль студ�
 
     expect(
       await joinCourse(db, courseId, users[1].id, { role: "student", groupId: firstGroup.id }, now),
-    ).toBe("JOINED");
-    expect(await joinCourse(db, courseId, users[1].id, { role: "teacher" }, now)).toBe(
-      "ALREADY_MEMBER",
+    ).toStrictEqual(ok());
+    expect(await joinCourse(db, courseId, users[1].id, { role: "teacher" }, now)).toStrictEqual(
+      err({ code: "ALREADY_MEMBER" }),
     );
     expect(await other.get(courseId)).toMatchObject({ role: "student" });
   }));
@@ -225,7 +226,7 @@ it("участие владельца имеет приоритет над ош�
         { role: "student", groupId: secondGroup.id },
         now,
       ),
-    ).toBe("ALREADY_MEMBER");
+    ).toStrictEqual(err({ code: "ALREADY_MEMBER" }));
     expect((await owner.roster(courseId)).teachers).toMatchObject([{ role: "owner" }]);
   }));
 
@@ -238,7 +239,7 @@ it("после отказа из-за чужой подгруппы студен
 
     expect(
       await joinCourse(db, courseId, users[1].id, { role: "student", groupId: firstGroup.id }, now),
-    ).toBe("JOINED");
+    ).toStrictEqual(ok());
     expect(
       await joinCourse(
         db,
@@ -247,7 +248,7 @@ it("после отказа из-за чужой подгруппы студен
         { role: "student", groupId: firstGroup.id },
         now,
       ),
-    ).toBe("ROSTER_CHANGED");
+    ).toStrictEqual(err({ code: "ROSTER_CHANGED" }));
     expect(
       await joinCourse(
         db,
@@ -256,33 +257,40 @@ it("после отказа из-за чужой подгруппы студен
         { role: "student", groupId: foreignGroup.id },
         now,
       ),
-    ).toBe("JOINED");
+    ).toStrictEqual(ok());
   }));
 
-it("вступление не скрывает нарушение внешнего ключа пользователя", () =>
-  rollbackTest("repeatable read", async ({ db }) => {
-    const { courseId } = await setupCourse(db);
+it.each(["teacher", "student"] as const)(
+  "вступление %s не скрывает нарушение внешнего ключа пользователя",
+  (role) =>
+    rollbackTest("repeatable read", async ({ db }) => {
+      const { courseId, owner } = await setupCourse(db);
+      const [group] = (await owner.roster(courseId)).groups;
+      const participation = role === "student" ? { role, groupId: group.id } : { role };
 
-    await expect(
-      joinCourse(db, courseId, 999999999n, { role: "teacher" }, now),
-    ).rejects.toMatchObject({
-      cause: {
-        code: "23503",
-        constraint: expect.stringMatching(/^memberships_(?:user_id|created_by)_users_id_fkey$/),
-      },
-    });
-  }));
+      await expect(joinCourse(db, courseId, 999999999n, participation, now)).rejects.toMatchObject({
+        cause: {
+          code: "23503",
+          constraint: expect.stringMatching(/^memberships_(?:user_id|created_by)_users_id_fkey$/),
+        },
+      });
+    }),
+);
 
 it("после исключения студент может заново вступить преподавателем", () =>
   rollbackTest("repeatable read", async ({ db }) => {
     const { owner, other, users, courseId } = await setupCourse(db);
     const [group] = (await owner.roster(courseId)).groups;
 
-    await joinCourse(db, courseId, users[1].id, { role: "student", groupId: group.id }, now);
+    expect(
+      await joinCourse(db, courseId, users[1].id, { role: "student", groupId: group.id }, now),
+    ).toStrictEqual(ok());
     const { students } = await owner.roster(courseId);
 
     await owner.removeStudents({ courseId, students });
 
-    expect(await joinCourse(db, courseId, users[1].id, { role: "teacher" }, now)).toBe("JOINED");
+    expect(await joinCourse(db, courseId, users[1].id, { role: "teacher" }, now)).toStrictEqual(
+      ok(),
+    );
     expect(await other.get(courseId)).toMatchObject({ role: "teacher" });
   }));

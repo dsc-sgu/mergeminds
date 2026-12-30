@@ -1,3 +1,4 @@
+import { err, ok } from "../../../src/domain/result.shared.ts";
 import { expect, it } from "vitest";
 import { joinCourse } from "../../../src/use-cases/courses/join.server.ts";
 import { isolatedDatabase } from "../../helpers/database";
@@ -100,7 +101,7 @@ it("вступление и возврат в подготовку учитыв�
       second.setStatus({ courseId, status: "draft", expectedVersion: 2 }),
     ]);
 
-    expect(joined).toMatchObject({ value: "JOINED" });
+    expect(joined).toStrictEqual({ status: "fulfilled", value: ok() });
     if (returned.status === "rejected") {
       expect(returned.reason).toMatchObject({ code: "HAS_STUDENTS" });
     }
@@ -124,7 +125,8 @@ it("параллельное вступление с разными ролями
       joinCourse(database.db, courseId, users[1].id, { role: "teacher" }, now),
     ]);
 
-    expect(joinResults.toSorted()).toEqual(["ALREADY_MEMBER", "JOINED"]);
+    expect(joinResults).toContainEqual(ok());
+    expect(joinResults).toContainEqual(err({ code: "ALREADY_MEMBER" }));
     const membershipRows = await database.pool.query(
       "select role, group_id from memberships where course_id = $1 and user_id = $2",
       [courseId, users[1].id],
@@ -174,7 +176,9 @@ it("после ожидания блокировки снятый препода
     const { other, users, courseId } = await setupCourse(database.db);
     const { other: otherSecond } = await setup(database.db);
 
-    await joinCourse(database.db, courseId, users[1].id, { role: "teacher" }, now);
+    expect(
+      await joinCourse(database.db, courseId, users[1].id, { role: "teacher" }, now),
+    ).toStrictEqual(ok());
     await expect(
       whileLocked(
         database,
@@ -222,13 +226,15 @@ it("состав и подгруппы читаются из одного сни
 
     const [first, second] = (await owner.roster(courseId)).groups;
 
-    await joinCourse(
-      database.db,
-      courseId,
-      users[1].id,
-      { role: "student", groupId: first.id },
-      now,
-    );
+    expect(
+      await joinCourse(
+        database.db,
+        courseId,
+        users[1].id,
+        { role: "student", groupId: first.id },
+        now,
+      ),
+    ).toStrictEqual(ok());
 
     // Чтение участников завершится, пока запрос подгрупп ждёт блокировку.
     const roster = await whileLocked(
