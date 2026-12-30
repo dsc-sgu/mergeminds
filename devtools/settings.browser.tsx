@@ -4,7 +4,7 @@ import { ORPCError } from "@orpc/client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { settings, type Settings } from "../src/domain/courses/course.shared.ts";
 import {
-  details,
+  courseQuery,
   type CourseInputs,
   type ManageableCourse,
 } from "../src/presentation/courses/client.ui.ts";
@@ -20,7 +20,7 @@ export function SettingsTools({ courseId }: { courseId: bigint }) {
     refetchOnMount: "always",
     refetchOnWindowFocus: false,
   });
-  const app = useQuery({ ...details(courseId), enabled: false });
+  const app = useQuery({ ...courseQuery(courseId), enabled: false });
   const save = useMutation({
     mutationFn: (input: CourseInputs["saveSettings"]) => courses.saveSettings(input),
     onSuccess: () => cache.invalidateQueries({ queryKey }),

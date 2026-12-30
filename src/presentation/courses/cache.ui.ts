@@ -1,12 +1,12 @@
 import type { QueryClient } from "@tanstack/react-query";
-import { details, rosterKey, rpc } from "./client.ui.ts";
+import { courseQuery, rosterQuery, rpc } from "./client.ui.ts";
 
 export function invalidateCourseList(cache: QueryClient) {
   return cache.invalidateQueries({ queryKey: rpc.list.key() });
 }
 
 function invalidateCourseDetails(cache: QueryClient, courseId: bigint) {
-  return cache.invalidateQueries({ queryKey: details(courseId).queryKey, exact: true });
+  return cache.invalidateQueries({ queryKey: courseQuery(courseId).queryKey, exact: true });
 }
 
 export async function invalidateCourse(cache: QueryClient, courseId: bigint) {
@@ -14,7 +14,7 @@ export async function invalidateCourse(cache: QueryClient, courseId: bigint) {
 }
 
 export function invalidateRoster(cache: QueryClient, courseId: bigint) {
-  return cache.invalidateQueries({ queryKey: rosterKey(courseId), exact: true });
+  return cache.invalidateQueries({ queryKey: rosterQuery(courseId).queryKey, exact: true });
 }
 
 export async function invalidateAfterStudentRemoval(cache: QueryClient, courseId: bigint) {
@@ -23,6 +23,6 @@ export async function invalidateAfterStudentRemoval(cache: QueryClient, courseId
 }
 
 export function removeCourse(cache: QueryClient, courseId: bigint) {
-  cache.removeQueries({ queryKey: details(courseId).queryKey, exact: true });
-  cache.removeQueries({ queryKey: rosterKey(courseId), exact: true });
+  cache.removeQueries({ queryKey: courseQuery(courseId).queryKey, exact: true });
+  cache.removeQueries({ queryKey: rosterQuery(courseId).queryKey, exact: true });
 }

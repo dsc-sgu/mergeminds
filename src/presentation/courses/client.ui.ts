@@ -15,17 +15,11 @@ export const settingsMutationKey = (courseId: bigint) =>
 export const groupMutationKey = (courseId: bigint) =>
   ["courses", String(courseId), "groups"] as const;
 
-export const rosterKey = (courseId: bigint) => [...rpc.roster.key(), String(courseId)];
-export const details = (input: bigint) => ({
-  ...rpc.get.queryOptions({ input, queryKey: [...rpc.get.key(), String(input)] }),
-  retry: false,
-  refetchOnWindowFocus: "always" as const,
-});
-export const rosterQuery = (input: bigint) => ({
-  ...rpc.roster.queryOptions({ input, queryKey: rosterKey(input) }),
-  retry: false,
-  refetchOnWindowFocus: "always" as const,
-});
+const courseOptions = { retry: false, refetchOnWindowFocus: "always" } as const;
+
+export const courseQuery = (input: bigint) => rpc.get.queryOptions({ input, ...courseOptions });
+export const rosterQuery = (input: bigint) => rpc.roster.queryOptions({ input, ...courseOptions });
+
 export function courseBreadcrumb(course: Summary): Breadcrumb {
   return { label: course.name, href: "/courses/" + course.id };
 }

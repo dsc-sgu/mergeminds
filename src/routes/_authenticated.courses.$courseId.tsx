@@ -4,7 +4,7 @@ import { ORPCError } from "@orpc/client";
 import { Alert, Group, Stack, Tabs, Title, Text } from "@mantine/core";
 import { BookOpenIcon } from "@phosphor-icons/react";
 import { urlId } from "../presentation/url-id.ui.ts";
-import { details, courseBreadcrumb } from "../presentation/courses/client.ui.ts";
+import { courseQuery, courseBreadcrumb } from "../presentation/courses/client.ui.ts";
 import { getCourseManagementSections } from "../presentation/courses/sections.ui.ts";
 import { Draft } from "../presentation/courses/status.ui.tsx";
 import "../presentation/courses/courses.css";
@@ -15,7 +15,9 @@ export const Route = createFileRoute("/_authenticated/courses/$courseId")({
       throw notFound();
     }
 
-    const course = await queryClient.query(details(BigInt(courseId))).catch(handleCourseLoadError);
+    const course = await queryClient
+      .query(courseQuery(BigInt(courseId)))
+      .catch(handleCourseLoadError);
 
     return { course };
   },
@@ -41,7 +43,7 @@ export function handleCourseLoadError(error: unknown): never {
 export function useCourse() {
   const { course } = Route.useRouteContext();
 
-  return useSuspenseQuery({ ...details(course.id), refetchOnMount: false }).data;
+  return useSuspenseQuery({ ...courseQuery(course.id), refetchOnMount: false }).data;
 }
 
 function CourseLayout() {
