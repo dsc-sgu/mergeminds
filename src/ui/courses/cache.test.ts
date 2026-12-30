@@ -76,10 +76,7 @@ describe("Инвалидация и удаление данных курсов",
   it("явная загрузка отменяет только чтение карточки выбранного курса", async () => {
     const cache = createQueryClient();
     const keys = [course, roster, ...untouched];
-    let release!: (value: string) => void;
-    const response = new Promise<string>((resolve) => {
-      release = resolve;
-    });
+    const { promise: response, resolve: release } = Promise.withResolvers<string>();
 
     const reads = Promise.allSettled(
       keys.map((queryKey) => cache.query({ queryKey, queryFn: () => response })),

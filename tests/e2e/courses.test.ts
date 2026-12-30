@@ -873,10 +873,7 @@ test.describe("Загрузка настроек после конфликта �
 
     await name.fill("Мой черновик");
 
-    let intercept!: (route: Route) => void;
-    const background = new Promise<Route>((resolve) => {
-      intercept = resolve;
-    });
+    const { promise: background, resolve: intercept } = Promise.withResolvers<Route>();
 
     await page.route("**/rpc/courses/get", intercept, { times: 1 });
     await page.evaluate(() =>
