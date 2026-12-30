@@ -1,3 +1,4 @@
+import { resolve } from "node:path";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { writeFileSync, unlinkSync } from "node:fs";
@@ -99,7 +100,7 @@ await test("публичные входы и транзитивные грани
         process.execPath,
         [
           "--import",
-          "./scripts/register-src.ts",
+          resolve("scripts/register-src.ts"),
           "--input-type=module",
           "-e",
           `await import('./${entry}')`,
