@@ -2,13 +2,8 @@ import { expect, it } from "vitest";
 import { sql } from "drizzle-orm";
 import { joinCourse } from "../../../src/use-cases/courses/join.server.ts";
 import type { Db } from "../../../src/modules/postgres/public.server.ts";
-import {
-  now,
-  settings,
-  setupCourse,
-  setupCourseWithThreeUsers,
-  rollbackRepeatableRead,
-} from "../../fixtures/courses";
+import { rollbackRepeatableReadTest } from "../../helpers/database";
+import { now, settings, setupCourse, setupCourseWithThreeUsers } from "../../fixtures/courses";
 
 async function setupStudents(db: Db) {
   const { owner, users, courseId } = await setupCourseWithThreeUsers(db);
@@ -26,7 +21,7 @@ async function setupStudents(db: Db) {
 }
 
 it("перевод в ту же подгруппу сохраняет состав", () =>
-  rollbackRepeatableRead(async ({ db }) => {
+  rollbackRepeatableReadTest(async ({ db }) => {
     const { owner, courseId, students, first } = await setupStudents(db);
 
     await owner.moveStudents({ courseId, students, targetGroupId: first.id });
@@ -34,7 +29,7 @@ it("перевод в ту же подгруппу сохраняет соста
   }));
 
 it("посторонняя ошибка БД при переводе не превращается в ROSTER_CHANGED", () =>
-  rollbackRepeatableRead(async ({ db }) => {
+  rollbackRepeatableReadTest(async ({ db }) => {
     const { owner, courseId, students, last } = await setupStudents(db);
 
     // Ограничение действует только в этом тесте и нарушается при первом UPDATE.
@@ -54,7 +49,7 @@ it("посторонняя ошибка БД при переводе не пре
   }));
 
 it("исключение отклоняет повторяющийся ID участия и сохраняет весь состав", () =>
-  rollbackRepeatableRead(async ({ db }) => {
+  rollbackRepeatableReadTest(async ({ db }) => {
     const { owner, courseId, students } = await setupStudents(db);
 
     await expect(
@@ -64,7 +59,7 @@ it("исключение отклоняет повторяющийся ID уча
   }));
 
 it("нельзя исключить участников другого курса", () =>
-  rollbackRepeatableRead(async ({ db }) => {
+  rollbackRepeatableReadTest(async ({ db }) => {
     const { owner, students } = await setupStudents(db);
     const foreignCourseId = await owner.create(settings);
 
@@ -77,7 +72,7 @@ it("нельзя исключить участников другого курс
   }));
 
 it("нельзя удалить подгруппу со студентами", () =>
-  rollbackRepeatableRead(async ({ db }) => {
+  rollbackRepeatableReadTest(async ({ db }) => {
     const { owner, courseId, first } = await setupStudents(db);
 
     await expect(owner.deleteGroup({ courseId, groupId: first.id })).rejects.toMatchObject({
@@ -89,7 +84,7 @@ it("нельзя удалить подгруппу со студентами", (
 it.each(["перевод", "исключение"])(
   "%s отклоняет весь выбор после перемещения одного студента",
   (operation) =>
-    rollbackRepeatableRead(async ({ db }) => {
+    rollbackRepeatableReadTest(async ({ db }) => {
       const { owner, courseId, students, last } = await setupStudents(db);
 
       await owner.moveStudents({ courseId, students: [students[1]], targetGroupId: last.id });
@@ -108,7 +103,7 @@ it.each(["перевод", "исключение"])(
 );
 
 it.each(["перепутанные подгруппы", "дубликат участия"])("перевод отклоняет %s", (reason) =>
-  rollbackRepeatableRead(async ({ db }) => {
+  rollbackRepeatableReadTest(async ({ db }) => {
     const { owner, courseId, students, first, last } = await setupStudents(db);
 
     await owner.moveStudents({ courseId, students: [students[1]], targetGroupId: last.id });
@@ -129,7 +124,7 @@ it.each(["перепутанные подгруппы", "дубликат уча
 );
 
 it("повторное вступление делает выбор устаревшим для перевода и исключения", () =>
-  rollbackRepeatableRead(async ({ db }) => {
+  rollbackRepeatableReadTest(async ({ db }) => {
     const { owner, courseId, students, last, join } = await setupStudents(db);
 
     await owner.moveStudents({ courseId, students: [students[1]], targetGroupId: last.id });
@@ -152,7 +147,7 @@ it("повторное вступление делает выбор устаре
   }));
 
 it("перевод в удалённую подгруппу не меняет состав", () =>
-  rollbackRepeatableRead(async ({ db }) => {
+  rollbackRepeatableReadTest(async ({ db }) => {
     const { owner, courseId, students, last } = await setupStudents(db);
 
     await owner.deleteGroup({ courseId, groupId: last.id });
@@ -167,7 +162,7 @@ it("перевод в удалённую подгруппу не меняет с
 it.each(["другая", "удалённая", "чужая"])(
   "повторное вступление сохраняет роль и подгруппу, даже если указана %s подгруппа",
   (kind) =>
-    rollbackRepeatableRead(async ({ db }) => {
+    rollbackRepeatableReadTest(async ({ db }) => {
       const { owner, other, users, courseId } = await setupCourse(db);
       const foreignCourse = await owner.create({ ...settings, name: "Чужой курс" });
 
@@ -201,7 +196,7 @@ it.each(["другая", "удалённая", "чужая"])(
 );
 
 it("повторное вступление не меняет роль студента на преподавателя", () =>
-  rollbackRepeatableRead(async ({ db }) => {
+  rollbackRepeatableReadTest(async ({ db }) => {
     const { owner, other, users, courseId } = await setupCourse(db);
     const [firstGroup] = (await owner.roster(courseId)).groups;
 
@@ -215,7 +210,7 @@ it("повторное вступление не меняет роль студ�
   }));
 
 it("участие владельца имеет приоритет над ошибкой удалённой подгруппы", () =>
-  rollbackRepeatableRead(async ({ db }) => {
+  rollbackRepeatableReadTest(async ({ db }) => {
     const { owner, users, courseId } = await setupCourse(db);
 
     await owner.addGroup({ courseId });
@@ -235,7 +230,7 @@ it("участие владельца имеет приоритет над ош�
   }));
 
 it("после отказа из-за чужой подгруппы студент может вступить в свою", () =>
-  rollbackRepeatableRead(async ({ db }) => {
+  rollbackRepeatableReadTest(async ({ db }) => {
     const { owner, users, courseId } = await setupCourse(db);
     const foreignCourse = await owner.create({ ...settings, name: "Чужой курс" });
     const [firstGroup] = (await owner.roster(courseId)).groups;
@@ -265,7 +260,7 @@ it("после отказа из-за чужой подгруппы студен
   }));
 
 it("вступление не скрывает нарушение внешнего ключа пользователя", () =>
-  rollbackRepeatableRead(async ({ db }) => {
+  rollbackRepeatableReadTest(async ({ db }) => {
     const { courseId } = await setupCourse(db);
 
     await expect(
@@ -279,7 +274,7 @@ it("вступление не скрывает нарушение внешнег
   }));
 
 it("после исключения студент может заново вступить преподавателем", () =>
-  rollbackRepeatableRead(async ({ db }) => {
+  rollbackRepeatableReadTest(async ({ db }) => {
     const { owner, other, users, courseId } = await setupCourse(db);
     const [group] = (await owner.roster(courseId)).groups;
 

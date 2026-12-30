@@ -4,7 +4,7 @@ import type { RouterClient } from "@orpc/server";
 import { RPCHandler } from "@orpc/server/fetch";
 import { describe, expect, it, vi } from "vitest";
 import { clock } from "../../helpers/clock";
-import { isolatedDatabase, rollbackTest } from "../../helpers/database";
+import { isolatedDatabase, rollbackReadCommittedTest } from "../../helpers/database";
 import { api } from "../../../src/app/api.server.ts";
 import { createContext } from "../../../src/app/create-context.server.ts";
 import type { RequestContext } from "../../../src/app/request-context.server.ts";
@@ -66,7 +66,7 @@ function clientFor(context: { db: Db; now: () => Date }, options: ClientOptions 
 
 describe("auth: публичный API", () => {
   it("вход выдаёт сессию, выход отзывает доступ", () =>
-    rollbackTest(async (context) => {
+    rollbackReadCommittedTest(async (context) => {
       await seedUsers(context.db, context.now());
 
       const { client, cookies, setCookie } = clientFor(context);
@@ -108,7 +108,7 @@ describe("auth: публичный API", () => {
     }));
 
   it("повторный вход заменяет сессию и отзывает старый токен", () =>
-    rollbackTest(async (context) => {
+    rollbackReadCommittedTest(async (context) => {
       await seedUsers(context.db, context.now());
 
       const { client, cookies } = clientFor(context);
@@ -133,7 +133,7 @@ describe("auth: публичный API", () => {
     { requestUrl: "https://example.test/rpc", isProduction: false },
     { requestUrl: "http://internal:3000/rpc", isProduction: true },
   ])("включает secure при HTTPS или в production: %o", (options) =>
-    rollbackTest(async (context) => {
+    rollbackReadCommittedTest(async (context) => {
       await seedUsers(context.db, context.now());
 
       const { client, setCookie } = clientFor(context, options);
@@ -185,7 +185,7 @@ describe("auth: публичный API", () => {
   });
 
   it("истёкшая сессия больше не даёт доступ", () =>
-    rollbackTest(async (context) => {
+    rollbackReadCommittedTest(async (context) => {
       const time = clock();
 
       await seedUsers(context.db, time.now());
@@ -202,7 +202,7 @@ describe("auth: публичный API", () => {
     }));
 
   it("выход со всех устройств отзывает все сессии пользователя", () =>
-    rollbackTest(async (context) => {
+    rollbackReadCommittedTest(async (context) => {
       await seedUsers(context.db, context.now());
 
       const first = clientFor(context).client;
@@ -224,7 +224,7 @@ describe("auth: публичный API", () => {
     }));
 
   it.each(["forged", "x".repeat(43)])("поддельный токен не даёт доступ: %s", (token) =>
-    rollbackTest(async (context) => {
+    rollbackReadCommittedTest(async (context) => {
       const { client } = clientFor(context, { initialToken: token });
 
       await expect(client.me()).rejects.toMatchObject({ code: "UNAUTHORIZED" });
@@ -232,7 +232,7 @@ describe("auth: публичный API", () => {
   );
 
   it.each([-1n, 0n, 2n ** 63n])("вход отклоняет недопустимый ID пользователя %s", (userId) =>
-    rollbackTest(async (context) => {
+    rollbackReadCommittedTest(async (context) => {
       const { client } = clientFor(context);
 
       await expect(client.login({ userId })).rejects.toMatchObject({
@@ -243,7 +243,7 @@ describe("auth: публичный API", () => {
   );
 
   it("защищённый API отклоняет анонимного пользователя", () =>
-    rollbackTest(async (context) => {
+    rollbackReadCommittedTest(async (context) => {
       const { client } = clientFor(context);
 
       await expect(client.me()).rejects.toMatchObject({ code: "UNAUTHORIZED" });
