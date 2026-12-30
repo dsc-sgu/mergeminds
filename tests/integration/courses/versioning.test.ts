@@ -1,3 +1,4 @@
+import { ok } from "../../../src/domain/result.shared.ts";
 import { assert, expect, it } from "vitest";
 import { joinCourse } from "../../../src/use-cases/courses/join.server.ts";
 import { rollbackTest } from "../../helpers/database";
@@ -45,7 +46,9 @@ it("изменения подгрупп и состава не меняют ве
     expect(
       await owner.renameGroup({ courseId, groupId: secondGroup.id, name: "Практика" }),
     ).toEqual({ ok: true });
-    await joinCourse(db, courseId, users[1].id, { role: "student", groupId: firstGroup.id }, now);
+    expect(
+      await joinCourse(db, courseId, users[1].id, { role: "student", groupId: firstGroup.id }, now),
+    ).toStrictEqual(ok());
     const { students } = await owner.roster(courseId);
 
     expect(await owner.moveStudents({ courseId, students, targetGroupId: secondGroup.id })).toEqual(
@@ -62,8 +65,12 @@ it("устаревшее описание второго преподавате�
   rollbackTest("repeatable read", async ({ db }) => {
     const { other: first, third: second, users, courseId } = await setupCourseWithThreeUsers(db);
 
-    await joinCourse(db, courseId, users[1].id, { role: "teacher" }, now);
-    await joinCourse(db, courseId, users[2].id, { role: "teacher" }, now);
+    expect(await joinCourse(db, courseId, users[1].id, { role: "teacher" }, now)).toStrictEqual(
+      ok(),
+    );
+    expect(await joinCourse(db, courseId, users[2].id, { role: "teacher" }, now)).toStrictEqual(
+      ok(),
+    );
     const initial = await first.get(courseId);
     const stale = await second.get(courseId);
 

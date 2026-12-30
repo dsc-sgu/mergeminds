@@ -1,3 +1,4 @@
+import { unwrap } from "../unwrap.server.ts";
 import type { UseCases } from "../../app/bind-use-cases.server.ts";
 import { implement } from "@orpc/server";
 import type { User } from "../../domain/auth/user.shared.ts";
@@ -15,11 +16,10 @@ const os = implement(authContract).$context<AuthContext>();
 export const authApi = {
   users: os.users.handler(({ context }) => context.auth.listUsers()),
   login: os.login.handler(async ({ context, input, errors }) => {
-    const result = await context.auth.login(input.userId, context.sessionCookie.token);
-
-    if (!result) {
-      throw errors.NOT_FOUND();
-    }
+    const result = unwrap(
+      await context.auth.login(input.userId, context.sessionCookie.token),
+      errors,
+    );
 
     context.sessionCookie.set(result.token);
 

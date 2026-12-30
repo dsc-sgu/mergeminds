@@ -1,4 +1,4 @@
-import { err, ok, type Result } from "../../domain/result.shared.ts";
+import type { Result } from "../../domain/result.shared.ts";
 import type { WithCourseForUpdate, CourseAccessError } from "./support/course-access.server.ts";
 import * as data from "../../data/courses/queries.server.ts";
 
@@ -7,9 +7,7 @@ export function removeTeacher(
   userId: bigint,
   input: { courseId: bigint; membershipId: bigint },
 ): Promise<Result<void, CourseAccessError | { code: "ROSTER_CHANGED" }>> {
-  return withCourse(input.courseId, userId, "owner", async ({ tx }) => {
-    const removed = await data.removeTeacher(tx, input.courseId, input.membershipId);
-
-    return removed.length ? ok() : err({ code: "ROSTER_CHANGED" });
-  });
+  return withCourse(input.courseId, userId, "owner", ({ tx }) =>
+    data.removeTeacher(tx, input.courseId, input.membershipId),
+  );
 }

@@ -1,4 +1,5 @@
-import { expect, it } from "vitest";
+import { assert, expect, it } from "vitest";
+import { ok } from "../../../src/domain/result.shared.ts";
 import { seedUsers } from "../../../src/use-cases/auth/seed-users.server.ts";
 import { bindUseCases } from "../../../src/app/bind-use-cases.server.ts";
 import { joinCourse } from "../../../src/use-cases/courses/join.server.ts";
@@ -28,8 +29,17 @@ it("генерирует студентов атомарно с аудитом �
     const groupId = roster.value.groups[0].id;
 
     await courses.addGroup(owner.id, { courseId });
-    const ownerToken = (await auth.login(owner.id, undefined))?.token;
-    const otherToken = (await auth.login(other.id, undefined))?.token;
+
+    async function loginToken(userId: bigint) {
+      const result = await auth.login(userId, undefined);
+
+      assert(result.success);
+
+      return result.value.token;
+    }
+
+    const ownerToken = await loginToken(owner.id);
+    const otherToken = await loginToken(other.id);
 
     expect(await generate(url, undefined, courseId, groupId, 2)).toEqual({
       status: 401,
@@ -39,7 +49,9 @@ it("генерирует студентов атомарно с аудитом �
       status: 403,
       code: "FORBIDDEN",
     });
-    await joinCourse(db, courseId, other.id, { role: "student", groupId }, now);
+    expect(
+      await joinCourse(db, courseId, other.id, { role: "student", groupId }, now),
+    ).toStrictEqual(ok());
     expect(await generate(url, otherToken, courseId, groupId, 2)).toEqual({
       status: 403,
       code: "FORBIDDEN",

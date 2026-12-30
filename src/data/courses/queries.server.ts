@@ -80,13 +80,13 @@ export async function insertMember(
   return ok({ membershipId: row.id });
 }
 
-export function insertGroup(
+export async function insertGroup(
   tx: Transaction,
   courseId: bigint,
   name: string,
   creation: CreationAudit,
 ) {
-  return tx
+  await tx
     .insert(groups)
     .values({ ...creation, courseId, name, nameKey: normalizeGroupName(name) });
 }
@@ -103,7 +103,7 @@ export async function findCourseForUpdate(tx: Transaction, courseId: bigint) {
     .where(and(eq(courses.id, courseId), ne(courses.status, "deleted")))
     .for("update");
 
-  return row;
+  return row ?? null;
 }
 
 export async function findMembership(db: Db, courseId: bigint, userId: bigint) {
@@ -140,7 +140,7 @@ export async function findCourseWithMembership(db: Db, courseId: bigint, userId:
     .leftJoin(members, and(eq(members.courseId, courses.id), eq(members.userId, userId)))
     .where(and(eq(courses.id, courseId), ne(courses.status, "deleted")));
 
-  return row;
+  return row ?? null;
 }
 
 export async function findGroup(db: Db, courseId: bigint, groupId: bigint) {
@@ -149,7 +149,7 @@ export async function findGroup(db: Db, courseId: bigint, groupId: bigint) {
     .from(groups)
     .where(and(eq(groups.courseId, courseId), eq(groups.id, groupId)));
 
-  return row;
+  return row ?? null;
 }
 
 export async function hasOtherGroup(db: Db, courseId: bigint, excludedGroupId: bigint) {
@@ -259,21 +259,21 @@ export function markDeleted(
   });
 }
 
-export function renameGroup(
+export async function renameGroup(
   tx: Transaction,
   courseId: bigint,
   groupId: bigint,
   name: string,
   update: UpdateAudit,
 ) {
-  return tx
+  await tx
     .update(groups)
     .set({ name, nameKey: normalizeGroupName(name), ...update })
     .where(and(eq(groups.courseId, courseId), eq(groups.id, groupId)));
 }
 
-export function deleteGroup(tx: Transaction, courseId: bigint, groupId: bigint) {
-  return tx.delete(groups).where(and(eq(groups.courseId, courseId), eq(groups.id, groupId)));
+export async function deleteGroup(tx: Transaction, courseId: bigint, groupId: bigint) {
+  await tx.delete(groups).where(and(eq(groups.courseId, courseId), eq(groups.id, groupId)));
 }
 
 export function selectedStudents(tx: Transaction, courseId: bigint, membershipIds: bigint[]) {
@@ -313,12 +313,16 @@ export async function moveStudents(
   return result.rowCount;
 }
 
-export function removeMembers(tx: Transaction, membershipIds: bigint[]) {
-  return tx.delete(members).where(inArray(members.id, membershipIds));
+export async function removeMembers(tx: Transaction, membershipIds: bigint[]) {
+  await tx.delete(members).where(inArray(members.id, membershipIds));
 }
 
-export function removeTeacher(tx: Transaction, courseId: bigint, membershipId: bigint) {
-  return tx
+export async function removeTeacher(
+  tx: Transaction,
+  courseId: bigint,
+  membershipId: bigint,
+): Promise<Result<void, { code: "ROSTER_CHANGED" }>> {
+  const [removed] = await tx
     .delete(members)
     .where(
       and(
@@ -328,4 +332,6 @@ export function removeTeacher(tx: Transaction, courseId: bigint, membershipId: b
       ),
     )
     .returning({ id: members.id });
+
+  return removed ? ok() : err({ code: "ROSTER_CHANGED" });
 }

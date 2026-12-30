@@ -1,3 +1,4 @@
+import { err, ok } from "../../../src/domain/result.shared.ts";
 import { expect, it } from "vitest";
 import { joinCourse } from "../../../src/use-cases/courses/join.server.ts";
 import { rollbackTest } from "../../helpers/database";
@@ -34,8 +35,12 @@ it("студент видит описание только после откр�
     const { owner, other, users, courseId } = await setupCourse(db);
     const groupId = (await owner.roster(courseId)).groups[0].id;
 
-    await joinCourse(db, courseId, users[1].id, { role: "student", groupId }, now);
-    await joinCourse(db, courseId, users[1].id, { role: "teacher" }, now);
+    expect(
+      await joinCourse(db, courseId, users[1].id, { role: "student", groupId }, now),
+    ).toStrictEqual(ok());
+    expect(await joinCourse(db, courseId, users[1].id, { role: "teacher" }, now)).toStrictEqual(
+      err({ code: "ALREADY_MEMBER" }),
+    );
     expect(await other.get(courseId)).toEqual({
       id: courseId,
       name: "Курс",
@@ -52,7 +57,9 @@ it("студенту недоступны состав и изменение к�
     const { owner, other, users, courseId } = await setupCourse(db);
     const groupId = (await owner.roster(courseId)).groups[0].id;
 
-    await joinCourse(db, courseId, users[1].id, { role: "student", groupId }, now);
+    expect(
+      await joinCourse(db, courseId, users[1].id, { role: "student", groupId }, now),
+    ).toStrictEqual(ok());
     await expect(other.roster(courseId)).rejects.toMatchObject({ code: "FORBIDDEN", status: 403 });
     await expect(other.addGroup({ courseId })).rejects.toMatchObject({
       code: "FORBIDDEN",
@@ -71,7 +78,9 @@ it("курс со студентом нельзя вернуть в подгот
     const { owner, users, courseId } = await setupCourse(db);
     const groupId = (await owner.roster(courseId)).groups[0].id;
 
-    await joinCourse(db, courseId, users[1].id, { role: "student", groupId }, now);
+    expect(
+      await joinCourse(db, courseId, users[1].id, { role: "student", groupId }, now),
+    ).toStrictEqual(ok());
     await owner.setStatus({ courseId, status: "open", expectedVersion: 1 });
     await expect(
       owner.setStatus({ courseId, status: "draft", expectedVersion: 2 }),
@@ -85,7 +94,9 @@ it("преподаватель управляет настройками и по
   rollbackTest("repeatable read", async ({ db }) => {
     const { other, users, courseId } = await setupCourse(db);
 
-    await joinCourse(db, courseId, users[1].id, { role: "teacher" }, now);
+    expect(await joinCourse(db, courseId, users[1].id, { role: "teacher" }, now)).toStrictEqual(
+      ok(),
+    );
     await other.saveSettings({ courseId, settings, expectedVersion: 1 });
     await other.addGroup({ courseId });
     await other.setStatus({ courseId, status: "open", expectedVersion: 2 });
@@ -104,8 +115,12 @@ it.each(["перевод", "исключение"])("права преподав
     await owner.addGroup({ courseId });
     const [source, target] = (await owner.roster(courseId)).groups;
 
-    await joinCourse(db, courseId, users[1].id, { role: "teacher" }, now);
-    await joinCourse(db, courseId, users[2].id, { role: "student", groupId: source.id }, now);
+    expect(await joinCourse(db, courseId, users[1].id, { role: "teacher" }, now)).toStrictEqual(
+      ok(),
+    );
+    expect(
+      await joinCourse(db, courseId, users[2].id, { role: "student", groupId: source.id }, now),
+    ).toStrictEqual(ok());
     const { students } = await teacher.roster(courseId);
 
     expect(students).toHaveLength(1);
@@ -126,7 +141,9 @@ it("только владелец может снять преподавател
   rollbackTest("repeatable read", async ({ db }) => {
     const { owner, other, users, courseId } = await setupCourse(db);
 
-    await joinCourse(db, courseId, users[1].id, { role: "teacher" }, now);
+    expect(await joinCourse(db, courseId, users[1].id, { role: "teacher" }, now)).toStrictEqual(
+      ok(),
+    );
     const { teachers } = await other.roster(courseId);
 
     await expect(
@@ -167,8 +184,8 @@ it("нельзя вступить или перевести студента в 
     const join = (group: bigint) =>
       joinCourse(db, courseId, users[1].id, { role: "student", groupId: group }, now);
 
-    expect(await join(foreign)).toBe("ROSTER_CHANGED");
-    expect(await join(groupId)).toBe("JOINED");
+    expect(await join(foreign)).toStrictEqual(err({ code: "ROSTER_CHANGED" }));
+    expect(await join(groupId)).toStrictEqual(ok());
 
     await owner.setStatus({ courseId, status: "open", expectedVersion: 1 });
     const { students } = await owner.roster(courseId);
@@ -186,7 +203,7 @@ it("исключение закрывает доступ до нового вс�
     const join = (group: bigint) =>
       joinCourse(db, courseId, users[1].id, { role: "student", groupId: group }, now);
 
-    expect(await join(groupId)).toBe("JOINED");
+    expect(await join(groupId)).toStrictEqual(ok());
 
     await owner.setStatus({ courseId, status: "open", expectedVersion: 1 });
     const { students } = await owner.roster(courseId);
@@ -199,7 +216,7 @@ it("исключение закрывает доступ до нового вс�
 
     expect((await other.list()).map((c) => c.id)).toEqual([own]);
     await expect(other.get(courseId)).rejects.toMatchObject({ code: "FORBIDDEN", status: 403 });
-    expect(await join(groupId)).toBe("JOINED");
+    expect(await join(groupId)).toStrictEqual(ok());
     expect(await other.get(courseId)).toMatchObject({ role: "student", description: " текст " });
     expect((await owner.roster(courseId)).students[0].id).not.toBe(students[0].id);
   }));

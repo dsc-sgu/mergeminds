@@ -1,3 +1,4 @@
+import { err, ok, type Result } from "../../domain/result.shared.ts";
 import type { JoinParticipation } from "../../domain/courses/course.shared.ts";
 import { inTransaction, type Db } from "../../modules/postgres/public.server.ts";
 import {
@@ -13,11 +14,11 @@ export async function joinCourse(
   userId: bigint,
   participation: JoinParticipation,
   now: () => Date,
-) {
+): Promise<Result<void, { code: "NOT_FOUND" | "ALREADY_MEMBER" | "ROSTER_CHANGED" }>> {
   try {
     return await inTransaction(db, async (tx) => {
       if (!(await findCourseForUpdate(tx, courseId))) {
-        return "NOT_FOUND";
+        return err({ code: "NOT_FOUND" });
       }
 
       const inserted = await insertMember(tx, courseId, userId, participation, {
@@ -25,11 +26,11 @@ export async function joinCourse(
         createdBy: userId,
       });
 
-      return inserted.success ? "JOINED" : inserted.error.code;
+      return inserted.success ? ok() : inserted;
     });
   } catch (error) {
     if (participation.role === "student" && isMemberGroupForeignKeyError(error)) {
-      return "ROSTER_CHANGED";
+      return err({ code: "ROSTER_CHANGED" });
     }
 
     throw error;

@@ -1,3 +1,4 @@
+import { err, ok } from "../../../src/domain/result.shared.ts";
 import { expect, it } from "vitest";
 import { sql } from "drizzle-orm";
 import { joinCourse } from "../../../src/use-cases/courses/join.server.ts";
@@ -88,7 +89,9 @@ it("удаление сверяет текущее имя без учёта ре
   rollbackTest("repeatable read", async ({ db }) => {
     const { owner, other, users, courseId } = await setupCourse(db);
 
-    await joinCourse(db, courseId, users[1].id, { role: "teacher" }, now);
+    expect(await joinCourse(db, courseId, users[1].id, { role: "teacher" }, now)).toStrictEqual(
+      ok(),
+    );
     await other.saveSettings({
       courseId,
       expectedVersion: 1,
@@ -107,7 +110,9 @@ it("удаление сверяет текущее имя без учёта ре
 
     await expect(other.get(courseId)).rejects.toMatchObject({ code: "NOT_FOUND", status: 404 });
     expect(await other.list()).toEqual([]);
-    expect(await joinCourse(db, courseId, users[1].id, { role: "teacher" }, now)).toBe("NOT_FOUND");
+    expect(await joinCourse(db, courseId, users[1].id, { role: "teacher" }, now)).toStrictEqual(
+      err({ code: "NOT_FOUND" }),
+    );
   }));
 
 it("конфликт участия владельца откатывает создание всего курса", () =>

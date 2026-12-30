@@ -1,3 +1,4 @@
+import { ok } from "../../../src/domain/result.shared.ts";
 import { expect, it } from "vitest";
 import { sql } from "drizzle-orm";
 import { joinCourse } from "../../../src/use-cases/courses/join.server.ts";
@@ -43,7 +44,9 @@ it("изменения курса сохраняют автора создани
     time.set("2026-11-05T12:00:00Z");
     const teacher = users[1].id;
 
-    await joinCourse(database.db, courseId, teacher, { role: "teacher" }, time.now);
+    expect(
+      await joinCourse(database.db, courseId, teacher, { role: "teacher" }, time.now),
+    ).toStrictEqual(ok());
     const addedAt = time.now();
 
     await other.saveSettings({
@@ -88,7 +91,9 @@ it("переименование сохраняет автора создани�
     time.set("2026-11-05T12:00:00Z");
     const teacher = users[1].id;
 
-    await joinCourse(database.db, courseId, teacher, { role: "teacher" }, time.now);
+    expect(
+      await joinCourse(database.db, courseId, teacher, { role: "teacher" }, time.now),
+    ).toStrictEqual(ok());
     await other.addGroup({ courseId });
     const second = (await owner.roster(courseId)).groups[1].id;
     const addedAt = time.now();
@@ -117,7 +122,9 @@ it("каждый перевод обновляет аудит участия, в
     const student = users[1].id;
     const joined = time.now();
 
-    await joinCourse(db, courseId, student, { role: "student", groupId: first.id }, time.now);
+    expect(
+      await joinCourse(db, courseId, student, { role: "student", groupId: first.id }, time.now),
+    ).toStrictEqual(ok());
     const { students } = await owner.roster(courseId);
 
     async function checkAudit() {
@@ -157,13 +164,15 @@ it("мягкое удаление сохраняет состав и запис�
     const { owner, users, courseId } = await setupCourse(database.db);
     const [group] = (await owner.roster(courseId)).groups;
 
-    await joinCourse(
-      database.db,
-      courseId,
-      users[1].id,
-      { role: "student", groupId: group.id },
-      now,
-    );
+    expect(
+      await joinCourse(
+        database.db,
+        courseId,
+        users[1].id,
+        { role: "student", groupId: group.id },
+        now,
+      ),
+    ).toStrictEqual(ok());
 
     await owner.deleteCourse({ courseId, name: "Курс", expectedVersion: 1 });
     const audit = await database.pool.query(
