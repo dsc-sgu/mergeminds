@@ -3,7 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { ORPCError } from "@orpc/client";
 import { settings, type Settings, type ActiveStatus } from "@/domain/courses/course.shared.ts";
 import { courseQuery, type ManageableCourse } from "./client.ui.ts";
-import { invalidateCourseList } from "./cache.ui.ts";
+import { invalidateCourseForReload, invalidateCourseList } from "./cache.ui.ts";
 import { useCourseEditor } from "./form.ui.tsx";
 import { notifyError, notifySuccess } from "./notices.ui.ts";
 
@@ -31,10 +31,8 @@ export function useCourseSettings(course: ManageableCourse) {
     setIsReloading(true);
 
     try {
-      const query = courseQuery(course.id);
-
-      await cache.invalidateQueries({ queryKey: query.queryKey, exact: true, refetchType: "none" });
-      const latest = await cache.query(query);
+      await invalidateCourseForReload(cache, course.id);
+      const latest = await cache.query(courseQuery(course.id));
 
       if (latest.role === "student") {
         throw new Error();

@@ -1,6 +1,6 @@
 import { expectMarkdown, expectSelection } from "../helpers/markdown";
 import { connect } from "@/modules/postgres/public.server.ts";
-import type { Locator, Page } from "@playwright/test";
+import type { Locator, Page, Route } from "@playwright/test";
 import { activateMutation, test, expect } from "../helpers/network";
 
 function database() {
@@ -811,6 +811,12 @@ test("конфликт настроек сохраняет Markdown до явн�
     await expectMarkdown(source, markdown);
     await expect(reload).toBeEnabled();
 
+    const retry = other.waitForResponse("**/rpc/courses/saveSettings");
+
+    await other.getByText("Применить изменения", { exact: true }).click();
+    expect((await retry).status()).toBe(409);
+    await expectMarkdown(source, markdown);
+
     await reload.click();
     await expectMarkdown(source, "Скрытый текст");
 
@@ -852,6 +858,58 @@ test("сохранение настроек блокирует смену ста
 
   await expect(open).toBeEnabled();
   await expect(remove).toBeEnabled();
+});
+
+test.describe("Загрузка настроек после конфликта версий", () => {
+  test("запоздалый фоновый ответ не заменяет правку коллеги", async ({ page }) => {
+    const id = await fixture("teacher");
+
+    await login(page);
+    await page.goto("/courses/" + id + "/settings");
+
+    const name = page.getByRole("textbox", { name: "Название курса", exact: true });
+    const save = page.getByRole("button", { name: "Применить изменения" });
+    const reload = page.getByRole("button", { name: "Загрузить новые настройки" });
+
+    await name.fill("Мой черновик");
+
+    let intercept!: (route: Route) => void;
+    const background = new Promise<Route>((resolve) => {
+      intercept = resolve;
+    });
+
+    await page.route("**/rpc/courses/get", intercept, { times: 1 });
+    await page.evaluate(() =>
+      document.dispatchEvent(new Event("visibilitychange", { bubbles: true })),
+    );
+
+    const route = await background;
+    const response = await route.fetch();
+    const { pool } = database();
+
+    try {
+      expect(response.ok()).toBe(true);
+      await pool.query("update courses set name=$1, version=version+1 where id=$2", [
+        "Правка коллеги",
+        id,
+      ]);
+
+      await save.click();
+      await expect(reload).toBeVisible();
+      await expect(name).toHaveValue("Мой черновик");
+      await reload.click();
+    } finally {
+      await route.fulfill({ response });
+      await pool.end();
+    }
+
+    await expect(name).toHaveValue("Правка коллеги");
+    await expect(reload).toBeHidden();
+
+    await name.fill("Совместная правка");
+    await save.click();
+    await expect(page.getByText("Изменения применены")).toBeVisible();
+  });
 });
 
 test("фоновое обновление не меняет исходные настройки и версию для сохранения", async ({
