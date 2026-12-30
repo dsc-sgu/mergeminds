@@ -10,6 +10,8 @@ export default {
   symlinkNodeModules: false,
   buildCommand: "pnpm install --offline --frozen-lockfile --ignore-scripts",
   testRunner: "command",
+  plugins: ["./scripts/stryker-route-id.js"],
+  ignorers: ["route-id"],
   commandRunner: {
     command: `node node_modules/@playwright/test/cli.js test -c ${config} --workers=1 --max-failures=1 --reporter=list --grep "$MUTATION_GREP"`,
   },
@@ -22,19 +24,15 @@ export default {
     "mergeminds-stryker",
     suite,
   ),
-  mutate: browser
-    ? [
-        "src/modules/navigation/*.ui.tsx",
-        "src/modules/markdown/*.ui.tsx",
-        "src/modules/emoji-picker/*.ui.tsx",
-      ]
-    : [
-        "src/modules/markdown/*.ui.tsx",
-        "src/modules/emoji-picker/*.ui.tsx",
-        "src/presentation/courses/*.ui.ts",
-        "src/presentation/courses/*.ui.tsx",
-        "src/routes/_authenticated*.tsx",
-      ],
+  mutate: [
+    "src/modules/**/*.{ui,shared}.{ts,tsx}",
+    ...(!browser
+      ? ["src/{presentation,ui,api}/**/*.{ts,tsx}", "src/routes/_authenticated{,.*,/**/*}.tsx"]
+      : []),
+    "!src/**/*.{test,spec,d}.{ts,tsx}",
+    "!src/modules/**/public.*.ts",
+    "!src/modules/navigation/types.shared.ts",
+  ],
   reporters: ["clear-text", "html", "json"],
   htmlReporter: { fileName: `reports/mutation/${suite}.html` },
   jsonReporter: { fileName: `reports/mutation/${suite}.json` },
