@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
-import { joinCourse } from "../../use-cases/courses/join.server.ts";
-import { isolatedDatabase } from "../../../tests/helpers/database";
-import { now, setup, setupCourse, withDatabase } from "../../../tests/fixtures/courses";
+import { joinCourse } from "../../../src/use-cases/courses/join.server.ts";
+import { isolatedDatabase } from "../../helpers/database";
+import { now, setup, setupCourse, withDatabase } from "../../fixtures/courses";
 
 async function whileLocked<T>(
   database: Awaited<ReturnType<typeof isolatedDatabase>>,

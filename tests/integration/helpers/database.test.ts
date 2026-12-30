@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { isolatedDatabase } from "./database";
-import { connect } from "../../src/modules/postgres/public.server.ts";
+import { isolatedDatabase } from "../../helpers/database";
+import { connect } from "../../../src/modules/postgres/public.server.ts";
 
 describe("isolatedDatabase", () => {
   it("database.close() удаляет БД после закрытия дополнительных соединений", async () => {

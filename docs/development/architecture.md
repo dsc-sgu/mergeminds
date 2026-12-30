@@ -53,11 +53,15 @@ Postgres, логирование и навигация) остаются в `src
 | Чтение списка         | [Loader и UI](../../src/routes/login.tsx) → [обработчик `users`](../../src/presentation/auth/api.server.ts) → [юзкейс `listUsers`](../../src/use-cases/auth/list-users.server.ts) → [запрос Drizzle](../../src/data/auth/users.server.ts) |
 | Транзакционная запись | [Юзкейс `login`](../../src/use-cases/auth/login.server.ts) в `READ COMMITTED` проверяет пользователя, удаляет старую сессию и записывает хеш нового токена одной транзакцией. Обработчик выдаёт cookie только после успешного завершения. |
 | Ошибка                | `login` возвращает `null`, если пользователя нет, а [обработчик](../../src/presentation/auth/api.server.ts) переводит это в типизированную `NOT_FOUND`. При ошибке записи PostgreSQL откатывает замену, cookie не меняется.               |
-| Тесты                 | [Публичный oRPC API на PostgreSQL](../../src/presentation/auth/api.integration.test.ts) с управляемыми часами, [браузерный вход и выход](../../tests/e2e/auth.test.ts), [нарушения границ](../../tests/tooling/verify-guards.js).         |
+| Тесты                 | [Публичный oRPC API на PostgreSQL](../../tests/integration/auth/api.test.ts) с управляемыми часами, [браузерный вход и выход](../../tests/e2e/auth.test.ts), [нарушения границ](../../tests/tooling/verify-guards.js).                    |
 
-Обычные интеграционные тесты откатывают внешнюю транзакцию; там, где важны
-настоящий коммит, уровень изоляции или гонки, используйте отдельную тестовую
-БД и независимые подключения. Тестовый код не должен быть доступен приложению.
+[rollbackTest](../../tests/helpers/database.ts) по умолчанию откатывает внешнюю
+транзакцию с уровнем `READ COMMITTED`. Для чтения карточки и состава курса
+используйте [rollbackRepeatableRead](../../tests/fixtures/courses.ts).
+Вложенный юзкейс работает через savepoint и не может повысить уровень изоляции
+внешней транзакции до `REPEATABLE READ`. Для настоящего коммита и
+[гонок](../../tests/integration/courses/concurrency.test.ts) используйте отдельную
+тестовую БД и независимые подключения. Тестовый код не должен быть доступен приложению.
 
 ### Что меняется для следующих тикетов
 
@@ -172,8 +176,9 @@ Import protection TanStack Start настроена в `vite.config.ts`: фай�
 совместимый с SSR, `*.browser.ts` (или `.browser.tsx`) — код только браузера.
 UI при загрузке и SSR не обращается к `window`, `document` или browser-only библиотекам.
 Суффикс `.browser` не заменяет `.ui`: browser-only код запрещён в SSR-графе.
-Unit-тесты без внешней БД имеют суффикс `.test.ts`, тесты с настоящим Postgres —
-`.integration.test.ts`. Оба суффикса исключены из требований к суффиксам среды; маршруты и связывающий код приложения следуют
+Unit-тесты лежат рядом с реализацией, тесты с настоящим PostgreSQL — в
+`tests/integration/<область>`. Для обоих проектов Vitest достаточно суффикса
+`.test.ts` без суффикса среды. Маршруты и связывающий код приложения следуют
 именам TanStack/Nitro. Oxlint проверяет суффиксы в `src/modules`, `src/presentation`, `src/use-cases`,
 `src/domain` и `src/data`. Tooling импортирует полные пути с `.ts`, чтобы
 встроенное удаление типов Node не требовало TSX или Vite.

@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
-import { isolatedDatabase, rollbackTest } from "../../../tests/helpers/database";
-import { inTransaction } from "./public.server.ts";
+import { isolatedDatabase, rollbackTest } from "../../helpers/database";
+import { inTransaction } from "../../../src/modules/postgres/public.server.ts";
 
 it("новая транзакция применяет режим чтения независимо от изоляции", async () => {
   const database = await isolatedDatabase("tx");

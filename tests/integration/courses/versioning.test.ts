@@ -1,17 +1,17 @@
 import { assert, expect, it } from "vitest";
-import { joinCourse } from "../../use-cases/courses/join.server.ts";
+import { joinCourse } from "../../../src/use-cases/courses/join.server.ts";
 import {
   now,
   settings,
   setupCourse,
   setupCourseWithThreeUsers,
-  rollbackTest,
-} from "../../../tests/fixtures/courses";
+  rollbackRepeatableRead,
+} from "../../fixtures/courses";
 
 const staleCourse = { code: "STALE_COURSE", status: 409 };
 
 it("повторная установка текущего статуса не меняет версию", () =>
-  rollbackTest(async ({ db }) => {
+  rollbackRepeatableRead(async ({ db }) => {
     const { owner, courseId } = await setupCourse(db);
 
     expect(await owner.setStatus({ courseId, status: "draft", expectedVersion: 1 })).toEqual({
@@ -21,7 +21,7 @@ it("повторная установка текущего статуса не �
   }));
 
 it("открытие курса отклоняет устаревшие настройки и повторное открытие", () =>
-  rollbackTest(async ({ db }) => {
+  rollbackRepeatableRead(async ({ db }) => {
     const { owner, courseId } = await setupCourse(db);
 
     expect(await owner.setStatus({ courseId, status: "open", expectedVersion: 1 })).toEqual({
@@ -38,7 +38,7 @@ it("открытие курса отклоняет устаревшие наст
   }));
 
 it("изменения подгрупп и состава не меняют версию курса", () =>
-  rollbackTest(async ({ db }) => {
+  rollbackRepeatableRead(async ({ db }) => {
     const { owner, users, courseId } = await setupCourse(db);
 
     expect(await owner.setStatus({ courseId, status: "open", expectedVersion: 1 })).toEqual({
@@ -64,7 +64,7 @@ it("изменения подгрупп и состава не меняют ве
   }));
 
 it("устаревшее описание второго преподавателя не затирает эмодзи первого", () =>
-  rollbackTest(async ({ db }) => {
+  rollbackRepeatableRead(async ({ db }) => {
     const { other: first, third: second, users, courseId } = await setupCourseWithThreeUsers(db);
 
     await joinCourse(db, courseId, users[1].id, { role: "teacher" }, now);
@@ -97,7 +97,7 @@ it("устаревшее описание второго преподавате�
   }));
 
 it("после сохранения настроек нельзя сменить статус или удалить курс по старой версии", () =>
-  rollbackTest(async ({ db }) => {
+  rollbackRepeatableRead(async ({ db }) => {
     const { owner, courseId } = await setupCourse(db);
 
     expect(await owner.setStatus({ courseId, status: "open", expectedVersion: 1 })).toEqual({
@@ -125,7 +125,7 @@ it("после сохранения настроек нельзя сменить
   }));
 
 it("после возврата в подготовку нельзя открыть или сохранить курс по старой версии", () =>
-  rollbackTest(async ({ db }) => {
+  rollbackRepeatableRead(async ({ db }) => {
     const { owner, courseId } = await setupCourse(db);
 
     expect(await owner.setStatus({ courseId, status: "open", expectedVersion: 1 })).toEqual({
@@ -150,7 +150,7 @@ it("после возврата в подготовку нельзя откры�
   }));
 
 it("сохранение настроек отклоняет версию вне диапазона int4", () =>
-  rollbackTest(async ({ db }) => {
+  rollbackRepeatableRead(async ({ db }) => {
     const { owner, courseId } = await setupCourse(db);
 
     await expect(
@@ -159,7 +159,7 @@ it("сохранение настроек отклоняет версию вне
   }));
 
 it("удаление увеличивает версию и скрывает курс от чтения и записи", () =>
-  rollbackTest(async ({ db }) => {
+  rollbackRepeatableRead(async ({ db }) => {
     const { owner, other, courseId } = await setupCourse(db);
 
     await expect(

@@ -37,7 +37,12 @@ components:
       test_wiring: { in: src/app/create-context.server.ts, importers: [tests] }
   test_helpers: { in: tests/helpers, allow_importers: [tests, data_tests, devtools_tests] }
   navigation_fixture: { in: tests/fixtures/navigation, priority: 20, optional: true }
-  data_tests: { in: "src/data/**/*.test.ts", priority: 15, optional: true }
+  data_tests:
+    {
+      in: ["src/data/**/*.test.ts", "tests/integration/data/**/*.test.ts"],
+      priority: 15,
+      optional: true,
+    }
   tests:
     {
       in: ["**/*.test.ts", tests/e2e, tests/tooling, tests/fixtures/courses.ts],
@@ -50,7 +55,7 @@ components:
     public: [devtools/plugin.ts, devtools/generate.server.ts, devtools/protocol.ts]
     allow_importers: [vite_config, devtools_tests]
   devtools_tests:
-    { in: ["devtools/**/*.integration.test.ts", "devtools/course.spec.ts"], priority: 31 }
+    { in: ["tests/integration/devtools/**/*.test.ts", "devtools/course.spec.ts"], priority: 31 }
   vite_config: { in: vite.config.ts, priority: 5 }
   tooling: { in: ["*.ts", "*.js", scripts], priority: -1 }
 rules:

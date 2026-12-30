@@ -29,10 +29,10 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: mise run check
       - run: pnpm test:guards
-      - name: Check tooling, RPC types and audit migrations
+      - name: Run unit tests without PostgreSQL and check tooling, Vitest discovery, RPC types and audit migrations
         run: pnpm test
-      - run: pnpm test:unit
-      - run: pnpm test:integration
+      - name: Run integration tests with PostgreSQL
+        run: pnpm test:integration
       - run: pnpm db:migrate
       - run: pnpm db:seed
       - run: env -u DATABASE_URL pnpm build
