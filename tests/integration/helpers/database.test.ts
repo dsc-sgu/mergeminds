@@ -1,9 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  isolatedDatabase,
-  rollbackReadCommittedTest,
-  rollbackRepeatableReadTest,
-} from "../../helpers/database";
+import { isolatedDatabase, rollbackTest } from "../../helpers/database";
 import { connect } from "../../../src/modules/postgres/public.server.ts";
 
 describe("isolatedDatabase", () => {
@@ -33,17 +29,17 @@ describe("isolatedDatabase", () => {
   });
 });
 
-it.each([
-  { rollback: rollbackReadCommittedTest, isolation: "read committed" },
-  { rollback: rollbackRepeatableReadTest, isolation: "repeatable read" },
-])("обёртка запускает тест в транзакции $isolation", async ({ rollback, isolation }) => {
-  expect.assertions(1);
+it.each(["read committed", "repeatable read"] as const)(
+  "rollbackTest запускает тест в транзакции %s",
+  async (isolation) => {
+    expect.assertions(1);
 
-  await rollback(async ({ db }) => {
-    const { rows } = await db.execute<{ transaction_isolation: string }>(
-      "show transaction_isolation",
-    );
+    await rollbackTest(isolation, async ({ db }) => {
+      const { rows } = await db.execute<{ transaction_isolation: string }>(
+        "show transaction_isolation",
+      );
 
-    expect(rows).toEqual([{ transaction_isolation: isolation }]);
-  });
-});
+      expect(rows).toEqual([{ transaction_isolation: isolation }]);
+    });
+  },
+);

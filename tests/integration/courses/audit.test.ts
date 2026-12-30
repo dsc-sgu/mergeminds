@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { sql } from "drizzle-orm";
 import { joinCourse } from "../../../src/use-cases/courses/join.server.ts";
-import { rollbackRepeatableReadTest } from "../../helpers/database";
+import { rollbackTest } from "../../helpers/database";
 import { clock } from "../../helpers/clock";
 import { now, settings, setup, setupCourse, withDatabase } from "../../fixtures/courses";
 
@@ -182,7 +182,7 @@ it("мягкое удаление сохраняет состав и запис�
   }));
 
 it("БД требует согласованных статуса, времени и автора удаления", () =>
-  rollbackRepeatableReadTest(async ({ db }) => {
+  rollbackTest("repeatable read", async ({ db }) => {
     const { owner, users } = await setup(db);
     const id = await owner.create(settings);
 

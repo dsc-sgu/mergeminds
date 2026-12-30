@@ -1,9 +1,9 @@
 import { expect, it } from "vitest";
-import { rollbackRepeatableReadTest } from "../../helpers/database";
+import { rollbackTest } from "../../helpers/database";
 import { settings, setupCourse, withDatabase } from "../../fixtures/courses";
 
 it("последнюю подгруппу нельзя удалить", () =>
-  rollbackRepeatableReadTest(async ({ db }) => {
+  rollbackTest("repeatable read", async ({ db }) => {
     const { owner, courseId } = await setupCourse(db);
     const [first] = (await owner.roster(courseId)).groups;
 
@@ -14,7 +14,7 @@ it("последнюю подгруппу нельзя удалить", () =>
   }));
 
 it("подгруппы уникальны в курсе, автонумерация пропускает занятые имена", () =>
-  rollbackRepeatableReadTest(async ({ db }) => {
+  rollbackTest("repeatable read", async ({ db }) => {
     const { owner, courseId } = await setupCourse(db);
     const [first] = (await owner.roster(courseId)).groups;
 
@@ -30,7 +30,7 @@ it("подгруппы уникальны в курсе, автонумерац�
   }));
 
 it("удаление чужой или несуществующей подгруппы возвращает ROSTER_CHANGED и не меняет группы", () =>
-  rollbackRepeatableReadTest(async ({ db }) => {
+  rollbackTest("repeatable read", async ({ db }) => {
     const { owner, courseId } = await setupCourse(db);
     const otherCourseId = await owner.create({ ...settings, name: "Другой курс" });
 
@@ -56,7 +56,7 @@ it("удаление чужой или несуществующей подгру
   }));
 
 it("длина имени подгруппы проверяется после нормализации пробелов", () =>
-  rollbackRepeatableReadTest(async ({ db }) => {
+  rollbackTest("repeatable read", async ({ db }) => {
     const { owner, courseId } = await setupCourse(db);
     const groupId = (await owner.roster(courseId)).groups[0].id;
     const rename = (name: string) => owner.renameGroup({ courseId, groupId, name });
@@ -72,7 +72,7 @@ it("длина имени подгруппы проверяется после �
   }));
 
 it("переименование подгруппы проверяет уникальность нормализованного имени в пределах курса", () =>
-  rollbackRepeatableReadTest(async ({ db }) => {
+  rollbackTest("repeatable read", async ({ db }) => {
     const { owner, courseId } = await setupCourse(db);
     const otherCourse = await owner.create({ ...settings, name: "Второй курс" });
 

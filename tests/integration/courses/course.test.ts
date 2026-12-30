@@ -1,11 +1,11 @@
 import { expect, it } from "vitest";
 import { sql } from "drizzle-orm";
 import { joinCourse } from "../../../src/use-cases/courses/join.server.ts";
-import { rollbackRepeatableReadTest } from "../../helpers/database";
+import { rollbackTest } from "../../helpers/database";
 import { now, settings, setup, setupCourse, withDatabase } from "../../fixtures/courses";
 
 it("несуществующий курс недоступен для чтения и изменений", () =>
-  rollbackRepeatableReadTest(async ({ db }) => {
+  rollbackTest("repeatable read", async ({ db }) => {
     const { owner } = await setup(db);
 
     await expect(owner.get(9223372036854775807n)).rejects.toMatchObject({ status: 404 });
@@ -16,7 +16,7 @@ it("несуществующий курс недоступен для чтени
   }));
 
 it("HTTP-адаптер oRPC передаёт bigint за пределами точности Number в ответе и запросе", () =>
-  rollbackRepeatableReadTest(async ({ db }) => {
+  rollbackTest("repeatable read", async ({ db }) => {
     const { owner } = await setup(db);
 
     await db.execute(sql`alter table courses alter column id restart with 9007199254740993`);
@@ -28,7 +28,7 @@ it("HTTP-адаптер oRPC передаёт bigint за пределами т�
   }));
 
 it("создатель получает черновик и первую подгруппу", () =>
-  rollbackRepeatableReadTest(async ({ db }) => {
+  rollbackTest("repeatable read", async ({ db }) => {
     const { owner } = await setup(db);
 
     const id = await owner.create(settings);
@@ -44,7 +44,7 @@ it("создатель получает черновик и первую под�
   }));
 
 it("список курсов возвращает черновики и открытые курсы, но исключает удалённые", () =>
-  rollbackRepeatableReadTest(async ({ db }) => {
+  rollbackTest("repeatable read", async ({ db }) => {
     const { owner } = await setup(db);
     const draftId = await owner.create({ ...settings, name: "Черновик" });
     const openId = await owner.create({ ...settings, name: "Открытый" });
@@ -62,7 +62,7 @@ it("список курсов возвращает черновики и отк�
 const maxSettings = { ...settings, name: "🔥".repeat(120), description: "🔥\n".repeat(2000) };
 
 it("создаёт курс на границе длины названия и описания в кодовых точках", () =>
-  rollbackRepeatableReadTest(async ({ db }) => {
+  rollbackTest("repeatable read", async ({ db }) => {
     const { owner } = await setup(db);
 
     await owner.create(maxSettings);
@@ -75,7 +75,7 @@ it.each([
   ["пустое название", { name: "  " }],
   ["пустое описание", { description: " \n" }],
 ] as const)("создание курса отклоняет %s", (_, invalid) =>
-  rollbackRepeatableReadTest(async ({ db }) => {
+  rollbackTest("repeatable read", async ({ db }) => {
     const { owner } = await setup(db);
 
     await expect(owner.create({ ...maxSettings, ...invalid })).rejects.toMatchObject({
@@ -85,7 +85,7 @@ it.each([
   }),
 );
 it("удаление сверяет текущее имя без учёта регистра и закрывает доступ участникам", () =>
-  rollbackRepeatableReadTest(async ({ db }) => {
+  rollbackTest("repeatable read", async ({ db }) => {
     const { owner, other, users, courseId } = await setupCourse(db);
 
     await joinCourse(db, courseId, users[1].id, { role: "teacher" }, now);

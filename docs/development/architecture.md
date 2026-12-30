@@ -55,9 +55,10 @@ Postgres, логирование и навигация) остаются в `src
 | Ошибка                | `login` возвращает `null`, если пользователя нет, а [обработчик](../../src/presentation/auth/api.server.ts) переводит это в типизированную `NOT_FOUND`. При ошибке записи PostgreSQL откатывает замену, cookie не меняется.               |
 | Тесты                 | [Публичный oRPC API на PostgreSQL](../../tests/integration/auth/api.test.ts) с управляемыми часами, [браузерный вход и выход](../../tests/e2e/auth.test.ts), [нарушения границ](../../tests/tooling/verify-guards.js).                    |
 
-Обе [тестовые обёртки](../../tests/helpers/database.ts) откатывают внешнюю транзакцию.
-Для `READ COMMITTED` используйте `rollbackReadCommittedTest`. Для чтения карточки
-и состава курса нужен `rollbackRepeatableReadTest`.
+[rollbackTest](../../tests/helpers/database.ts) откатывает внешнюю транзакцию после теста.
+Первым аргументом передайте уровень изоляции, вторым — функцию теста.
+Для обычных сценариев используйте `rollbackTest("read committed", ...)`,
+для чтения карточки и состава курса — `rollbackTest("repeatable read", ...)`.
 Вложенный юзкейс работает через savepoint и не может повысить уровень изоляции
 внешней транзакции до `REPEATABLE READ`. Для настоящего коммита и
 [гонок](../../tests/integration/courses/concurrency.test.ts) используйте отдельную
