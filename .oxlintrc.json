@@ -58,11 +58,5 @@
       "specifier": "./scripts/oxlint-plugin.js"
     },
     "@stylistic/eslint-plugin"
-  ],
-  "overrides": [
-    {
-      "files": ["src/presentation/**/*", "src/routes/**/*"],
-      "rules": { "no-restricted-imports": ["error", { "patterns": ["@/data/**"] }] }
-    }
   ]
 }

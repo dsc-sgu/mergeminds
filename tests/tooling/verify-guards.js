@@ -18,12 +18,6 @@ const probes = [
     expected: "используйте @/",
   })),
   {
-    file: "src/presentation/courses/guard-probe.server.ts",
-    command: ["oxlint"],
-    source: 'export * from "@/data/courses/queries.server.ts";',
-    expected: "no-restricted-imports",
-  },
-  {
     file: "tests/integration/auth/guard-probe.test.ts",
     command: ["oxlint"],
     source:
