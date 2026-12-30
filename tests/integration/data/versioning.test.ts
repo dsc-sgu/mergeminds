@@ -1,7 +1,7 @@
 import { eq, sql } from "drizzle-orm";
 import { text } from "drizzle-orm/pg-core";
 import { describe, expect, it } from "vitest";
-import { rollbackReadCommittedTest } from "../../helpers/database";
+import { rollbackTest } from "../../helpers/database";
 import { inTransaction, type Transaction } from "../../../src/modules/postgres/public.server.ts";
 import type { CreationAudit, UpdateAudit } from "../../../src/data/audit.server.ts";
 import { users } from "../../../src/data/auth/schema.server.ts";
@@ -48,7 +48,7 @@ async function setupVersionedItem(db: Transaction, now: () => Date) {
 
 describe("updateVersioned", () => {
   it("атомарно увеличивает версию и обновляет аудит при совпадении expectedVersion", () =>
-    rollbackReadCommittedTest(async ({ db, now }) => {
+    rollbackTest("read committed", async ({ db, now }) => {
       const { user, item, createdAt } = await setupVersionedItem(db, now);
       const update: UpdateAudit = { updatedAt: now(), updatedBy: user.id };
 
@@ -73,7 +73,7 @@ describe("updateVersioned", () => {
     }));
 
   it("возвращает VERSION_CONFLICT и не меняет запись при устаревшей версии", () =>
-    rollbackReadCommittedTest(async ({ db, now }) => {
+    rollbackTest("read committed", async ({ db, now }) => {
       const { user, item, createdAt } = await setupVersionedItem(db, now);
       const update: UpdateAudit = { updatedAt: now(), updatedBy: user.id };
 

@@ -46,14 +46,9 @@ afterAll(async () => {
 
 type DatabaseTest = (context: DatabaseTestContext) => Promise<void>;
 
-export const rollbackReadCommittedTest = (run: DatabaseTest) => rollbackTest(run, "read committed");
-
-export const rollbackRepeatableReadTest = (run: DatabaseTest) =>
-  rollbackTest(run, "repeatable read");
-
-async function rollbackTest(
-  run: DatabaseTest,
+export async function rollbackTest(
   isolationLevel: "read committed" | "repeatable read",
+  run: DatabaseTest,
 ) {
   const database = await (workerDatabase ??= isolatedDatabase(
     `worker${process.env.VITEST_POOL_ID ?? "0"}`,

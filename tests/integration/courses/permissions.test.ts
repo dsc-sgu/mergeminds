@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { joinCourse } from "../../../src/use-cases/courses/join.server.ts";
-import { rollbackRepeatableReadTest } from "../../helpers/database";
+import { rollbackTest } from "../../helpers/database";
 import {
   now,
   settings,
@@ -10,7 +10,7 @@ import {
 } from "../../fixtures/courses";
 
 it("гостю недоступны список курсов и создание подгруппы", () =>
-  rollbackRepeatableReadTest(async ({ db }) => {
+  rollbackTest("repeatable read", async ({ db }) => {
     const { guest } = await setup(db);
 
     await expect(guest.list()).rejects.toMatchObject({ code: "UNAUTHORIZED", status: 401 });
@@ -21,7 +21,7 @@ it("гостю недоступны список курсов и создани�
   }));
 
 it("посторонний пользователь не видит чужой курс", () =>
-  rollbackRepeatableReadTest(async ({ db }) => {
+  rollbackTest("repeatable read", async ({ db }) => {
     const { owner, other } = await setup(db);
     const id = await owner.create(settings);
 
@@ -30,7 +30,7 @@ it("посторонний пользователь не видит чужой �
   }));
 
 it("студент видит описание только после открытия курса", () =>
-  rollbackRepeatableReadTest(async ({ db }) => {
+  rollbackTest("repeatable read", async ({ db }) => {
     const { owner, other, users, courseId } = await setupCourse(db);
     const groupId = (await owner.roster(courseId)).groups[0].id;
 
@@ -48,7 +48,7 @@ it("студент видит описание только после откр�
   }));
 
 it("студенту недоступны состав и изменение курса", () =>
-  rollbackRepeatableReadTest(async ({ db }) => {
+  rollbackTest("repeatable read", async ({ db }) => {
     const { owner, other, users, courseId } = await setupCourse(db);
     const groupId = (await owner.roster(courseId)).groups[0].id;
 
@@ -67,7 +67,7 @@ it("студенту недоступны состав и изменение к�
   }));
 
 it("курс со студентом нельзя вернуть в подготовку", () =>
-  rollbackRepeatableReadTest(async ({ db }) => {
+  rollbackTest("repeatable read", async ({ db }) => {
     const { owner, users, courseId } = await setupCourse(db);
     const groupId = (await owner.roster(courseId)).groups[0].id;
 
@@ -82,7 +82,7 @@ it("курс со студентом нельзя вернуть в подгот
   }));
 
 it("преподаватель управляет настройками и подгруппами, но не удаляет курс", () =>
-  rollbackRepeatableReadTest(async ({ db }) => {
+  rollbackTest("repeatable read", async ({ db }) => {
     const { other, users, courseId } = await setupCourse(db);
 
     await joinCourse(db, courseId, users[1].id, { role: "teacher" }, now);
@@ -98,7 +98,7 @@ it("преподаватель управляет настройками и по
   }));
 
 it.each(["перевод", "исключение"])("права преподавателя допускают %s студента", (operation) =>
-  rollbackRepeatableReadTest(async ({ db }) => {
+  rollbackTest("repeatable read", async ({ db }) => {
     const { owner, other: teacher, users, courseId } = await setupCourseWithThreeUsers(db);
 
     await owner.addGroup({ courseId });
@@ -123,7 +123,7 @@ it.each(["перевод", "исключение"])("права преподав
 );
 
 it("только владелец может снять преподавателя, сам владелец остаётся", () =>
-  rollbackRepeatableReadTest(async ({ db }) => {
+  rollbackTest("repeatable read", async ({ db }) => {
     const { owner, other, users, courseId } = await setupCourse(db);
 
     await joinCourse(db, courseId, users[1].id, { role: "teacher" }, now);
@@ -145,7 +145,7 @@ it("только владелец может снять преподавател
   }));
 
 it("права владельца действуют только в своём курсе", () =>
-  rollbackRepeatableReadTest(async ({ db }) => {
+  rollbackTest("repeatable read", async ({ db }) => {
     const { other, courseId } = await setupCourse(db);
 
     await other.create(settings);
@@ -159,7 +159,7 @@ it("права владельца действуют только в своём 
   }));
 
 it("нельзя вступить или перевести студента в подгруппу другого курса", () =>
-  rollbackRepeatableReadTest(async ({ db }) => {
+  rollbackTest("repeatable read", async ({ db }) => {
     const { owner, other, users, courseId } = await setupCourse(db);
     const own = await other.create(settings);
     const groupId = (await owner.roster(courseId)).groups[0].id;
@@ -179,7 +179,7 @@ it("нельзя вступить или перевести студента в 
   }));
 
 it("исключение закрывает доступ до нового вступления с новым ID участия", () =>
-  rollbackRepeatableReadTest(async ({ db }) => {
+  rollbackTest("repeatable read", async ({ db }) => {
     const { owner, other, users, courseId } = await setupCourse(db);
     const own = await other.create(settings);
     const groupId = (await owner.roster(courseId)).groups[0].id;
