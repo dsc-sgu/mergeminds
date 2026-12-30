@@ -1,15 +1,15 @@
 import { expect, it } from "vitest";
 import { sql } from "drizzle-orm";
-import { joinCourse } from "../../use-cases/courses/join.server.ts";
-import { clock } from "../../../tests/helpers/clock";
+import { joinCourse } from "../../../src/use-cases/courses/join.server.ts";
+import { clock } from "../../helpers/clock";
 import {
   now,
   settings,
   setup,
   setupCourse,
-  rollbackTest,
+  rollbackRepeatableRead,
   withDatabase,
-} from "../../../tests/fixtures/courses";
+} from "../../fixtures/courses";
 
 it("создание курса записывает автора и время курса, первой подгруппы и участия", () =>
   withDatabase(async (database) => {
@@ -188,7 +188,7 @@ it("мягкое удаление сохраняет состав и запис�
   }));
 
 it("БД требует согласованных статуса, времени и автора удаления", () =>
-  rollbackTest(async ({ db }) => {
+  rollbackRepeatableRead(async ({ db }) => {
     const { owner, users } = await setup(db);
     const id = await owner.create(settings);
 

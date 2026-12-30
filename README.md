@@ -151,11 +151,14 @@ API-тесты работают с мигрированной БД-шаблон�
 (`pnpm test:integration`).
 `pnpm test:api` сохраняется как alias для integration.
 
-Корневой `vitest.config.ts` задаёт два непересекающихся проекта:
-`pnpm test:unit` запускает `.test.ts` без внешней БД, исключая `.integration.test.ts`;
-`pnpm test:integration` запускает `.integration.test.ts` с подготовкой Postgres-шаблона.
-`pnpm exec vitest run` запускает оба проекта. Тесты продукта лежат рядом с владельцами
-в `src`, проверки тестовой инфраструктуры — в `tests/helpers`.
+Оба проекта Vitest используют суффикс `.test.ts`. Каталог определяет, как запустить тест.
+
+- `pnpm test:unit` запускает тесты рядом с кодом в `src`, `devtools` и `tests/helpers` без PostgreSQL.
+- `pnpm test:integration` запускает все тесты в [tests/integration](tests/integration), включая вложенные каталоги, и готовит шаблон PostgreSQL.
+- `pnpm exec vitest run` запускает оба проекта.
+
+В CI `pnpm test` запускает unit с недоступной БД и сверяет списки обоих проектов
+с файлами на диске. Сценарии Playwright в `tests/browser` и `tests/e2e` проверяются отдельно.
 Чистые часы импортируются из `tests/helpers/clock`, DB-помощники — из
 `tests/helpers/database`.
 

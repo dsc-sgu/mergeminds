@@ -1,9 +1,9 @@
 import { expect, it } from "vitest";
-import { seedUsers } from "../src/use-cases/auth/seed-users.server.ts";
-import { bindUseCases } from "../src/app/bind-use-cases.server.ts";
-import { joinCourse } from "../src/use-cases/courses/join.server.ts";
-import { isolatedDatabase } from "../tests/helpers/database.ts";
-import { generate } from "./generate.server.ts";
+import { seedUsers } from "../../../src/use-cases/auth/seed-users.server.ts";
+import { bindUseCases } from "../../../src/app/bind-use-cases.server.ts";
+import { joinCourse } from "../../../src/use-cases/courses/join.server.ts";
+import { isolatedDatabase } from "../../helpers/database.ts";
+import { generate } from "../../../devtools/generate.server.ts";
 
 it("генерирует студентов атомарно с аудитом и проверяет роль преподавателя", async () => {
   const database = await isolatedDatabase("devtools");

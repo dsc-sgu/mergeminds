@@ -1,12 +1,12 @@
 import { eq, sql } from "drizzle-orm";
 import { text } from "drizzle-orm/pg-core";
 import { describe, expect, it } from "vitest";
-import { rollbackTest } from "../../tests/helpers/database";
-import { inTransaction, type Transaction } from "../modules/postgres/public.server.ts";
-import type { CreationAudit, UpdateAudit } from "./audit.server.ts";
-import { users } from "./auth/schema.server.ts";
-import { defineTable } from "./define-table.server.ts";
-import { updateVersioned } from "./versioning.server.ts";
+import { rollbackTest } from "../../helpers/database";
+import { inTransaction, type Transaction } from "../../../src/modules/postgres/public.server.ts";
+import type { CreationAudit, UpdateAudit } from "../../../src/data/audit.server.ts";
+import { users } from "../../../src/data/auth/schema.server.ts";
+import { defineTable } from "../../../src/data/define-table.server.ts";
+import { updateVersioned } from "../../../src/data/versioning.server.ts";
 
 const items = defineTable(
   "versioned_items",

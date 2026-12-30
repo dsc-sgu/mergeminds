@@ -5,15 +5,15 @@ import { createORPCClient } from "@orpc/client";
 import { RPCLink } from "@orpc/client/fetch";
 import { RPCHandler } from "@orpc/server/fetch";
 import type { RequestContext } from "../../src/app/request-context.server.ts";
-import { isolatedDatabase, rollbackTest as runWithRollback } from "../helpers/database";
+import { isolatedDatabase, rollbackTest } from "../helpers/database";
 import { api } from "../../src/app/api.server.ts";
 import { createContext } from "../../src/app/create-context.server.ts";
 import { seedUsers } from "../../src/use-cases/auth/seed-users.server.ts";
 import type { Db } from "../../src/modules/postgres/public.server.ts";
 
 // Вложенные юзкейсы читают курс и состав в снимке внешней транзакции.
-export const rollbackTest = (run: Parameters<typeof runWithRollback>[0]) =>
-  runWithRollback(run, "repeatable read");
+export const rollbackRepeatableRead = (run: Parameters<typeof rollbackTest>[0]) =>
+  rollbackTest(run, "repeatable read");
 
 export const now = () => new Date("2026-10-10");
 const handler = new RPCHandler<RequestContext>(api);
