@@ -143,8 +143,40 @@ seed задаёт одинаковые даты создания и обновл
 
 ### Мутационное тестирование
 
-`pnpm test:mutation` запускает StrykerJS для юзкейсов курсов, включая `support`.
-Для проверки одного файла достаточно `pnpm test:mutation --mutate src/use-cases/courses/move-students.server.ts`.
+Штатный выбор зависит от набора тестов. Все каталоги обходятся рекурсивно.
+
+- `pnpm test:mutation` (Vitest) выбирает `.ts` в `src/domain`, `use-cases`
+  (включая `support` любой области), `data`, `app`, `modules`, `presentation`, `api`
+  и `ui`. Сюда попадают и клиентские функции с юнит-тестами, например
+  `src/presentation/courses/student-selection.ui.ts`.
+- `pnpm test:mutation:browser` проверяет `*.ui.*` и `*.shared.*` в `src/modules`
+  на браузерной фикстуре (порт 4313). Выбирайте сценарий, который использует
+  нужный модуль, например навигацию или Markdown.
+- `pnpm test:mutation:e2e` в dev-режиме (порт 4312) дополнительно выбирает
+  `.ts` и `.tsx` в `src/presentation`, `src/ui` и `src/api`, а также
+  `src/routes/_authenticated.tsx`, плоские `_authenticated.*.tsx` и вложенные
+  `_authenticated/**/*.tsx`. TanStack Router читает идентификатор маршрута
+  при сборке, поэтому плагин Stryker сохраняет строковый литерал в
+  `createFileRoute`. Обработчики и компоненты маршрута можно мутировать.
+
+Тесты (`.test`, `.spec`), декларации, реэкспорты модулей, файлы только с типами
+и `src/routeTree.gen.ts` остаются вне выборки. При переносе проверьте точечные
+исключения в `stryker.config.json` и `stryker.playwright.config.js`.
+
+Сначала проверьте выбор без `--mutate`. Флаг `--dryRunOnly` запускает тесты
+с инструментированным кодом без перебора мутаций. В Playwright смотрите
+список `Files to mutate` в отладочном логе. Для Vitest сравните число файлов
+в `ProjectReader` до и после добавления реализации. В режиме `debug` текущий
+Vitest runner выводит список, но затем падает при сериализации конфигурации.
+
+```sh
+pnpm test:mutation --dryRunOnly --concurrency 1
+MUTATION_GREP='ранее свёрнутую' pnpm test:mutation:browser --dryRunOnly --logLevel debug
+MUTATION_GREP='конфликт настроек сохраняет' pnpm test:mutation:e2e --dryRunOnly --logLevel debug
+```
+
+Затем проверьте реальные мутации. `--mutate` заменяет штатный выбор файлов,
+например `pnpm test:mutation --mutate src/domain/text.shared.ts --testFiles src/domain/text.test.ts`.
 Нужен тот же тестовый Postgres, что и для `pnpm test:integration`.
 
 Stryker меняет копии исходников в `.stryker-tmp/` и запускает связанные тесты
@@ -154,10 +186,7 @@ Vitest. В `reports/mutation/mutation.html` можно посмотреть ка
 Если да, нужен тест, отличающий его от ожидаемого. Таймаут сам по себе
 не подтверждает, что тест проверяет нужное правило.
 
-Для Playwright есть две отдельные команды. `pnpm test:mutation:browser`
-проверяет навигацию, Markdown и выбор эмодзи на тестовом стенде на порту 4313.
-`pnpm test:mutation:e2e` проверяет интерфейс курсов и защищённые маршруты
-в dev-режиме на порту 4312. Для E2E нужен `TEST_DATABASE_URL` с правом
+Для E2E нужен `TEST_DATABASE_URL` с правом
 создавать БД. Команда создаёт отдельную БД, применяет миграции, запускает
 seed и удаляет БД после прогона. Playwright работает в копии проекта
 в пользовательском кэше `mergeminds-stryker/`, вне области наблюдения Vite.
@@ -169,8 +198,8 @@ Stryker запускает всю выбранную группу тестов �
 Перед запуском сверьте номера строк с текущей версией файла.
 
 ```sh
-MUTATION_GREP='при переходах остаются|ранее свёрнутую' pnpm test:mutation:browser --mutate 'src/modules/navigation/sidebar.ui.tsx:44-44'
-MUTATION_GREP='фоновое обновление не меняет|конфликт настроек сохраняет|смена статуса и удаление' pnpm test:mutation:e2e --mutate 'src/presentation/courses/settings.ui.tsx:83-84'
+MUTATION_GREP='ранее свёрнутую' pnpm test:mutation:browser --mutate 'src/modules/navigation/sidebar.ui.tsx:44:64-44:70'
+MUTATION_GREP='конфликт настроек сохраняет' pnpm test:mutation:e2e --mutate 'src/presentation/courses/settings.ui.tsx:84-84'
 ```
 
 Тесты импортируют `test` из `tests/helpers/network.ts`. Для дополнительной страницы,

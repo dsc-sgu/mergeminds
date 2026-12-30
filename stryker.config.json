@@ -3,7 +3,14 @@
   "testRunner": "vitest",
   "plugins": ["@stryker-mutator/vitest-runner"],
   "ignorePatterns": [".claude", ".agents", "reports", ".stryker-tmp"],
-  "mutate": ["src/use-cases/courses/**/*.server.ts"],
+  "mutate": [
+    "src/{domain,use-cases,data,app,modules,presentation,api,ui}/**/*.ts",
+    "!src/**/*.{test,spec,d}.ts",
+    "!src/modules/**/public.*.ts",
+    "!src/modules/navigation/types.shared.ts",
+    "!src/domain/auth/user.shared.ts",
+    "!src/data/audit.server.ts"
+  ],
   "concurrency": 2,
   "reporters": ["clear-text", "html", "json"]
 }

@@ -96,6 +96,9 @@ importers:
       '@sourcegraph/scip-typescript':
         specifier: 0.6.2
         version: 0.6.2(@typescript-eslint/types@8.76.0)
+      '@stryker-mutator/api':
+        specifier: 10.2.0
+        version: 10.2.0
       '@stryker-mutator/core':
         specifier: 10.2.0
         version: 10.2.0(@types/node@26.6.12)
