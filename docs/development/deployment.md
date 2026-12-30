@@ -146,14 +146,14 @@ seed задаёт одинаковые даты создания и обновл
 Штатный выбор зависит от набора тестов. Все каталоги обходятся рекурсивно.
 
 - `pnpm test:mutation` (Vitest) выбирает `.ts` в `src/domain`, `use-cases`
-  (включая `support` любой области), `data`, `app`, `modules`, `presentation`, `api`
+  (включая `support` любой области), `data`, `app`, `modules`, `api`
   и `ui`. Сюда попадают и клиентские функции с юнит-тестами, например
-  `src/presentation/courses/student-selection.ui.ts`.
+  `src/ui/courses/student-selection.ui.ts`.
 - `pnpm test:mutation:browser` проверяет `*.ui.*` и `*.shared.*` в `src/modules`
   на браузерной фикстуре (порт 4313). Выбирайте сценарий, который использует
   нужный модуль, например навигацию или Markdown.
 - `pnpm test:mutation:e2e` в dev-режиме (порт 4312) дополнительно выбирает
-  `.ts` и `.tsx` в `src/presentation`, `src/ui` и `src/api`, а также
+  `.ts` и `.tsx` в `src/ui` и `src/api`, а также
   `src/routes/_authenticated.tsx`, плоские `_authenticated.*.tsx` и вложенные
   `_authenticated/**/*.tsx`. TanStack Router читает идентификатор маршрута
   при сборке, поэтому плагин Stryker сохраняет строковый литерал в
@@ -199,7 +199,7 @@ Stryker запускает всю выбранную группу тестов �
 
 ```sh
 MUTATION_GREP='ранее свёрнутую' pnpm test:mutation:browser --mutate 'src/modules/navigation/sidebar.ui.tsx:44:64-44:70'
-MUTATION_GREP='конфликт настроек сохраняет' pnpm test:mutation:e2e --mutate 'src/presentation/courses/settings.ui.tsx:84-84'
+MUTATION_GREP='конфликт настроек сохраняет' pnpm test:mutation:e2e --mutate 'src/ui/courses/settings.ui.tsx:84-84'
 ```
 
 Тесты импортируют `test` из `tests/helpers/network.ts`. Для дополнительной страницы,

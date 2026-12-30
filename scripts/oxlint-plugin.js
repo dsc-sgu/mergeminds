@@ -86,9 +86,7 @@ export default {
       create(context) {
         const filename = context.filename ?? context.getFilename();
 
-        const needsEnvironment = /\/src\/(?:modules|presentation|domain|data|use-cases)\//.test(
-          filename,
-        );
+        const needsEnvironment = /\/src\/(?:modules|ui|api|domain|data|use-cases)\//.test(filename);
 
         if (filename.endsWith(".test.ts") || !needsEnvironment) {
           return {};

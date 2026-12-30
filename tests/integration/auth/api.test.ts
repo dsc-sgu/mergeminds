@@ -10,7 +10,7 @@ import { createContext } from "@/app/create-context.server.ts";
 import type { RequestContext } from "@/app/request-context.server.ts";
 import { connect, type Db } from "@/modules/postgres/public.server.ts";
 import { seedUsers } from "@/use-cases/auth/seed-users.server.ts";
-import type { CookieAdapter } from "@/presentation/auth/cookie.server.ts";
+import type { CookieAdapter } from "@/api/auth/cookie.server.ts";
 
 const handler = new RPCHandler<RequestContext>(api);
 

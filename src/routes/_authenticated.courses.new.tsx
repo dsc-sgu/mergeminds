@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { Stack, Title } from "@mantine/core";
-import { NewCourseForm } from "../presentation/courses/form.ui.tsx";
-import "../presentation/courses/courses.css";
+import { NewCourseForm } from "../ui/courses/form.ui.tsx";
+import "../ui/courses/courses.css";
 
 export const Route = createFileRoute("/_authenticated/courses/new")({
   component: () => (

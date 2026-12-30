@@ -7,7 +7,7 @@ import {
   courseQuery,
   type CourseInputs,
   type ManageableCourse,
-} from "../src/presentation/courses/client.ui.ts";
+} from "../src/ui/courses/client.ui.ts";
 import { courses } from "./courses.browser.ts";
 
 export function SettingsTools({ courseId }: { courseId: bigint }) {

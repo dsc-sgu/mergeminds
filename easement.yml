@@ -25,7 +25,13 @@ components:
   markdown:
     { in: src/modules/markdown, public: ["src/modules/markdown/public.ui.ts"], priority: 11 }
   editor_fixture: { in: tests/fixtures/markdown, priority: 20 }
-  presentation: { in: src/presentation }
+  ui: { in: src/ui }
+  api:
+    in: src/api
+    public: ["src/api/**/contract.shared.ts", "src/api/**/schemas.shared.ts"]
+    surfaces:
+      handlers: { in: "src/api/**/api.server.ts", importers: [app] }
+      cookies: { in: src/api/auth/cookie.server.ts, importers: [app, tests] }
   routes: { in: [src/routes, src/router.tsx, src/routeTree.gen.ts] }
   use_cases: { in: "src/use-cases/*/*", isolated: true }
   domain: { in: src/domain, optional: true }
@@ -71,7 +77,6 @@ rules:
   config: { may_depend_on: [] }
   logging: { may_depend_on: [] }
   result: { may_depend_on: [] }
-  transaction: { may_depend_on: [postgres, result] }
   postgres: { may_depend_on: [logging] }
   rpc_client: { may_depend_on: [] }
   query_client: { may_depend_on: [] }
@@ -82,21 +87,20 @@ rules:
   emoji_picker: { may_depend_on: [] }
   markdown: { may_depend_on: [domain_shared] }
   editor_fixture: { may_depend_on: [markdown, emoji_picker] }
-  presentation:
-    may_depend_on:
+  api:
+    may_depend_on: [bindings, domain_shared, result]
+    forbid_external:
       [
-        bindings,
-        result,
-        use_cases,
-        rpc_client,
-        brand,
-        loading_screen,
-        navigation,
-        domain_shared,
-        markdown,
-        emoji_picker,
+        drizzle-orm,
+        pg,
+        pg-pool,
+        postgres,
+        react,
+        react-dom,
+        "@mantine/*",
+        "@tanstack/react-query",
+        "@tanstack/query-core",
       ]
-    forbid_external: &database_packages [drizzle-orm, "drizzle-orm/*", pg, pg-pool, postgres]
     # По разрешённому символу, даже если подключение пришло из контекста без импорта БД.
     forbid_symbol: &database_operations
       - drizzle-orm.BasePgAsyncDatabase.$count
@@ -118,14 +122,28 @@ rules:
       - "@types/pg.Pool.connect"
       - "@types/pg.Pool.query"
       - "@types/pg.ClientBase.query"
+  ui:
+    may_depend_on:
+      [api, rpc_client, brand, loading_screen, navigation, domain_shared, markdown, emoji_picker]
+    forbid_external: [drizzle-orm, pg, pg-pool, postgres, "@orpc/server"]
+    forbid_symbol: *database_operations
   routes:
     may_depend_on:
-      [presentation, domain_shared, app, brand, loading_screen, navigation, markdown, query_client]
-    forbid_external: *database_packages
+      [ui, api, domain_shared, app, brand, loading_screen, navigation, markdown, query_client]
+    forbid_external: [drizzle-orm, pg, pg-pool, postgres]
     forbid_symbol: *database_operations
   bindings: { may_depend_on: [use_cases, use_case_support, postgres] }
   use_case_support:
     may_depend_on: [data, postgres, domain_shared, result, transaction]
+    forbid_external:
+      &backend_packages [
+        react,
+        react-dom,
+        "@mantine/*",
+        "@tanstack/react-query",
+        "@tanstack/query-core",
+        "@orpc/*",
+      ]
     forbid_symbol: &direct_transactions
       - drizzle-orm.PgAsyncDatabase.transaction
       - drizzle-orm.PgAsyncTransaction.transaction
@@ -142,12 +160,29 @@ rules:
         logging,
         session_token,
       ]
+    forbid_external: *backend_packages
     forbid_symbol: *direct_transactions
-  domain: { may_depend_on: [domain_shared], forbid_external: *database_packages }
-  domain_shared: { may_depend_on: [] }
-  data: { may_depend_on: [result, postgres, domain_shared] }
-  app:
-    { may_depend_on: [bindings, presentation, use_cases, config, logging, postgres, domain_shared] }
+  transaction: { may_depend_on: [postgres, result], forbid_external: *backend_packages }
+  domain:
+    {
+      may_depend_on: [domain_shared],
+      forbid_external:
+        &domain_packages [
+          drizzle-orm,
+          pg,
+          pg-pool,
+          postgres,
+          react,
+          react-dom,
+          "@mantine/*",
+          "@tanstack/react-query",
+          "@tanstack/query-core",
+          "@orpc/*",
+        ],
+    }
+  domain_shared: { may_depend_on: [], forbid_external: *domain_packages }
+  data: { may_depend_on: [result, postgres, domain_shared], forbid_external: *backend_packages }
+  app: { may_depend_on: [bindings, api, use_cases, config, logging, postgres, domain_shared] }
   test_helpers: { may_depend_on: [postgres] }
   data_tests: { may_depend_on: [data, result, postgres, domain_shared, test_helpers] }
   tests:
@@ -161,7 +196,8 @@ rules:
         brand,
         loading_screen,
         navigation,
-        presentation,
+        ui,
+        api,
         app,
         bindings,
         result,
@@ -175,31 +211,12 @@ rules:
   devtools:
     {
       may_depend_on:
-        [
-          data,
-          result,
-          domain_shared,
-          postgres,
-          presentation,
-          use_cases,
-          use_case_support,
-          node_alias,
-        ],
+        [data, result, domain_shared, postgres, ui, api, use_cases, use_case_support, node_alias],
     }
   devtools_tests:
     {
       may_depend_on:
-        [
-          devtools,
-          result,
-          bindings,
-          use_cases,
-          test_helpers,
-          postgres,
-          data,
-          domain_shared,
-          presentation,
-        ],
+        [devtools, result, bindings, use_cases, test_helpers, postgres, data, domain_shared, api],
     }
   vite_config: { may_depend_on: [devtools] }
   tooling: { may_depend_on: [config, logging, postgres, app, node_alias] }

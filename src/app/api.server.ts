@@ -1,6 +1,6 @@
-import { coursesApi } from "../presentation/courses/api.server.ts";
+import { coursesApi } from "../api/courses/api.server.ts";
 import type { Router } from "@orpc/server";
-import { authApi } from "../presentation/auth/api.server.ts";
+import { authApi } from "../api/auth/api.server.ts";
 import type { contract } from "./contract.shared.ts";
 import type { RequestContext } from "./request-context.server.ts";
 

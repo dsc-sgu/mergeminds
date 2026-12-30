@@ -3,11 +3,11 @@ import { useSuspenseQuery } from "@tanstack/react-query";
 import { ORPCError } from "@orpc/client";
 import { Alert, Group, Stack, Tabs, Title, Text } from "@mantine/core";
 import { BookOpenIcon } from "@phosphor-icons/react";
-import { urlId } from "../presentation/url-id.ui.ts";
-import { courseQuery, courseBreadcrumb } from "../presentation/courses/client.ui.ts";
-import { getCourseManagementSections } from "../presentation/courses/sections.ui.ts";
-import { Draft } from "../presentation/courses/status.ui.tsx";
-import "../presentation/courses/courses.css";
+import { urlId } from "../ui/url-id.ui.ts";
+import { courseQuery, courseBreadcrumb } from "../ui/courses/client.ui.ts";
+import { getCourseManagementSections } from "../ui/courses/sections.ui.ts";
+import { Draft } from "../ui/courses/status.ui.tsx";
+import "../ui/courses/courses.css";
 
 export const Route = createFileRoute("/_authenticated/courses/$courseId")({
   beforeLoad: async ({ params: { courseId }, context: { queryClient } }) => {

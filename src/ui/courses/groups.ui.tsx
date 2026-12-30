@@ -2,7 +2,7 @@ import { useDisclosure } from "@mantine/hooks";
 import { schemaResolver, useForm } from "@mantine/form";
 import { ActionIcon, Button, Group, Popover, TextInput, Tooltip } from "@mantine/core";
 import { PencilIcon, PlusIcon, TrashIcon } from "@phosphor-icons/react";
-import { renameGroupInput } from "./schemas.shared.ts";
+import { renameGroupInput } from "@/api/courses/schemas.shared.ts";
 import type { GroupFilterValue } from "./student-selection.ui.ts";
 import type { CourseOutputs } from "./client.ui.ts";
 import {

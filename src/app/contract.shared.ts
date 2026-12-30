@@ -1,5 +1,5 @@
-import { coursesContract } from "../presentation/courses/contract.shared.ts";
-import { authContract } from "../presentation/auth/contract.shared.ts";
+import { coursesContract } from "../api/courses/contract.shared.ts";
+import { authContract } from "../api/auth/contract.shared.ts";
 
 export const contract = {
   auth: authContract,

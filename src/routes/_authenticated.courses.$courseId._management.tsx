@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { ORPCError } from "@orpc/client";
-import type { CourseOutputs } from "../presentation/courses/client.ui.ts";
+import type { CourseOutputs } from "../ui/courses/client.ui.ts";
 import { useCourse } from "./_authenticated.courses.$courseId.tsx";
 
 function requireCourseManagementAccess(course: CourseOutputs["get"]) {

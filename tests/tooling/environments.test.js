@@ -19,8 +19,8 @@ await test("публичные входы и транзитивные грани
     };
 
     // Новый файл регистрации и предметный UI не требуют новых исключений.
-    const routerProbe = "src/presentation/auth/router-probe.ui.ts";
-    const moduleRouterProbe = "src/presentation/courses/router-probe.ui.ts";
+    const routerProbe = "src/ui/auth/router-probe.ui.ts";
+    const moduleRouterProbe = "src/ui/courses/router-probe.ui.ts";
     const routeMetadata = "src/app/extra-route-metadata.ts";
 
     writeFileSync(
@@ -28,7 +28,15 @@ await test("публичные входы и транзитивные грани
       'export {};\ndeclare module "@tanstack/react-router" { interface StaticDataRouteOption { fixtureMetadata?: string } }\n',
     );
     writeFileSync(routerProbe, 'export { Link } from "@tanstack/react-router";\n');
-    writeFileSync(moduleRouterProbe, 'export { Link } from "@tanstack/react-router";\n');
+    writeFileSync(
+      moduleRouterProbe,
+      `export { Link } from "@tanstack/react-router";
+export { coursesContract } from "@/api/courses/contract.shared.ts";
+export { summary } from "@/api/courses/schemas.shared.ts";
+export { id } from "@/domain/id.shared.ts";
+export { z } from "zod";
+`,
+    );
     run("easement.yml", true);
     run("easement.environments.yml", true);
 
@@ -65,18 +73,18 @@ await test("публичные входы и транзитивные грани
       ["ui", "browser"],
       ["browser", "server"],
     ]) {
-      writeFileSync(`src/presentation/courses/target.${target}.ts`, "export const value = 1;\n");
+      writeFileSync(`src/ui/courses/target.${target}.ts`, "export const value = 1;\n");
       // Несуффиксный посредник не должен скрывать достижимость.
       writeFileSync(
         "src/app/middle.ts",
-        `export { value } from "../presentation/courses/target.${target}.ts";\n`,
+        `export { value } from "../ui/courses/target.${target}.ts";\n`,
       );
-      const probe = `src/presentation/courses/probe.${source}.ts`;
+      const probe = `src/ui/courses/probe.${source}.ts`;
 
       writeFileSync(probe, 'export { value } from "@/app/middle.ts";\n');
       run("easement.environments.yml", false, /reach/);
       unlinkSync(probe);
-      unlinkSync(`src/presentation/courses/target.${target}.ts`);
+      unlinkSync(`src/ui/courses/target.${target}.ts`);
       unlinkSync("src/app/middle.ts");
     }
 
@@ -90,11 +98,11 @@ await test("публичные входы и транзитивные грани
       "src/modules/config/public.server.ts",
       "src/modules/logging/public.server.ts",
       "src/modules/postgres/public.server.ts",
-      "src/presentation/auth/api.server.ts",
-      "src/presentation/auth/contract.shared.ts",
+      "src/api/auth/api.server.ts",
+      "src/api/auth/contract.shared.ts",
       "src/modules/navigation/public.shared.ts",
-      "src/presentation/courses/api.server.ts",
-      "src/presentation/courses/contract.shared.ts",
+      "src/api/courses/api.server.ts",
+      "src/api/courses/contract.shared.ts",
     ]) {
       const result = spawnSync(
         process.execPath,

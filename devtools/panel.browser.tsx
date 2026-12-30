@@ -17,7 +17,7 @@ import { useDisclosure } from "@mantine/hooks";
 import { useQuery } from "@tanstack/react-query";
 import { useRouterState } from "@tanstack/react-router";
 import { useState } from "react";
-import { rosterQuery, type CourseOutputs } from "../src/presentation/courses/client.ui.ts";
+import { rosterQuery, type CourseOutputs } from "../src/ui/courses/client.ui.ts";
 import { courses, generateStudents } from "./courses.browser.ts";
 import { configureNetwork, currentNetwork } from "./network.browser.ts";
 import { SettingsTools } from "./settings.browser.tsx";

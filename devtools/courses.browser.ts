@@ -1,7 +1,7 @@
 import { createORPCClient } from "@orpc/client";
 import { RPCLink } from "@orpc/client/fetch";
 import type { ContractRouterClient } from "@orpc/contract";
-import type { coursesContract } from "../src/presentation/courses/contract.shared.ts";
+import type { coursesContract } from "../src/api/courses/contract.shared.ts";
 import { GENERATE_PATH } from "./protocol.ts";
 
 const link = new RPCLink({ url: () => `${location.origin}/rpc` });

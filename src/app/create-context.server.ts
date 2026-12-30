@@ -1,5 +1,5 @@
 import type { Db } from "../modules/postgres/public.server.ts";
-import { createSessionCookie, type CookieAdapter } from "../presentation/auth/cookie.server.ts";
+import { createSessionCookie, type CookieAdapter } from "../api/auth/cookie.server.ts";
 import { resolveSession } from "../use-cases/auth/resolve-session.server.ts";
 import { bindUseCases } from "./bind-use-cases.server.ts";
 
