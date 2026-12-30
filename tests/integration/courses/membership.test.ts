@@ -90,16 +90,14 @@ it.each(["перевод", "исключение"])(
 
       await owner.moveStudents({ courseId, students: [students[1]], targetGroupId: last.id });
 
+      const before = await owner.roster(courseId);
       const request =
         operation === "перевод"
           ? owner.moveStudents({ courseId, students, targetGroupId: last.id })
           : owner.removeStudents({ courseId, students });
 
       await expect(request).rejects.toMatchObject({ code: "ROSTER_CHANGED", status: 409 });
-      const updated = (await owner.roster(courseId)).students;
-
-      expect(updated[0]).toEqual(students[0]);
-      expect(updated[1]).toEqual({ ...students[1], groupId: last.id });
+      expect(await owner.roster(courseId)).toStrictEqual(before);
     }),
 );
 

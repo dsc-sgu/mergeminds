@@ -1,6 +1,7 @@
 import { err, ok, type Result } from "@/domain/result.shared.ts";
 import type { JoinParticipation } from "@/domain/courses/course.shared.ts";
-import { inTransaction, type Db } from "@/modules/postgres/public.server.ts";
+import { inResultTransaction } from "@/use-cases/support/result-transaction.server.ts";
+import type { Db } from "@/modules/postgres/public.server.ts";
 import {
   findCourseForUpdate,
   insertMember,
@@ -16,7 +17,7 @@ export async function joinCourse(
   now: () => Date,
 ): Promise<Result<void, { code: "NOT_FOUND" | "ALREADY_MEMBER" | "ROSTER_CHANGED" }>> {
   try {
-    return await inTransaction(db, async (tx) => {
+    return await inResultTransaction(db, async (tx) => {
       if (!(await findCourseForUpdate(tx, courseId))) {
         return err({ code: "NOT_FOUND" });
       }
