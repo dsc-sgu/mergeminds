@@ -1,17 +1,13 @@
-import { err, ok, type Result } from "../../domain/result.shared.ts";
+import { err, ok, type Result } from "@/domain/result.shared.ts";
 import { inArray, and, eq, ne, or } from "drizzle-orm";
-import {
-  isPostgresError,
-  type Db,
-  type Transaction,
-} from "../../modules/postgres/public.server.ts";
+import { isPostgresError, type Db, type Transaction } from "@/modules/postgres/public.server.ts";
 import {
   normalizeGroupName,
   activeStatuses,
   type ActiveStatus,
   type Participation,
   type Settings,
-} from "../../domain/courses/course.shared.ts";
+} from "@/domain/courses/course.shared.ts";
 import type { CreationAudit, UpdateAudit } from "../audit.server.ts";
 import { updateVersioned } from "../versioning.server.ts";
 import { users } from "../auth/schema.server.ts";

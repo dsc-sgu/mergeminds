@@ -1,6 +1,6 @@
-import type { Settings } from "../../domain/courses/course.shared.ts";
-import { inTransaction, type Db } from "../../modules/postgres/public.server.ts";
-import * as data from "../../data/courses/queries.server.ts";
+import type { Settings } from "@/domain/courses/course.shared.ts";
+import { inTransaction, type Db } from "@/modules/postgres/public.server.ts";
+import * as data from "@/data/courses/queries.server.ts";
 
 export function createCourse(db: Db, now: () => Date, userId: bigint, input: Settings) {
   return inTransaction(db, async (tx) => {

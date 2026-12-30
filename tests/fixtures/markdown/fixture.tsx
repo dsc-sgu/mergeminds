@@ -2,8 +2,8 @@ import { useState } from "react";
 import { createRoot } from "react-dom/client";
 import { Button, MantineProvider } from "@mantine/core";
 import "@mantine/core/styles.css";
-import { MarkdownEditor } from "../../../src/modules/markdown/public.ui.ts";
-import { EmojiPicker } from "../../../src/modules/emoji-picker/public.ui.ts";
+import { MarkdownEditor } from "@/modules/markdown/public.ui.ts";
+import { EmojiPicker } from "@/modules/emoji-picker/public.ui.ts";
 
 const icons = ["🌙", "☀️"] as const;
 

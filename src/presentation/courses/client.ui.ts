@@ -1,7 +1,7 @@
-import { createRpcClient } from "../../modules/rpc-client/public.ui.ts";
+import { createRpcClient } from "@/modules/rpc-client/public.ui.ts";
 import type { coursesContract } from "./contract.shared.ts";
 import type { InferContractRouterInputs, InferContractRouterOutputs } from "@orpc/contract";
-import type { Breadcrumb } from "../../modules/navigation/public.shared.ts";
+import type { Breadcrumb } from "@/modules/navigation/public.shared.ts";
 
 export type CourseInputs = InferContractRouterInputs<typeof coursesContract>;
 export type CourseOutputs = InferContractRouterOutputs<typeof coursesContract>;

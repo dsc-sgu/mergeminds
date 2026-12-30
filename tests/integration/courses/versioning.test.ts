@@ -1,8 +1,8 @@
-import { ok } from "../../../src/domain/result.shared.ts";
+import { ok } from "@/domain/result.shared.ts";
 import { assert, expect, it } from "vitest";
-import { joinCourse } from "../../../src/use-cases/courses/join.server.ts";
-import { rollbackTest } from "../../helpers/database";
-import { now, settings, setupCourse, setupCourseWithThreeUsers } from "../../fixtures/courses";
+import { joinCourse } from "@/use-cases/courses/join.server.ts";
+import { rollbackTest } from "@tests/helpers/database";
+import { now, settings, setupCourse, setupCourseWithThreeUsers } from "@tests/fixtures/courses";
 
 const staleCourse = { code: "STALE_COURSE", status: 409 };
 

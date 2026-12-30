@@ -1,7 +1,7 @@
 import { oc } from "@orpc/contract";
 import { z } from "zod";
-import type { User } from "../../domain/auth/user.shared.ts";
-import { id } from "../../domain/id.shared.ts";
+import type { User } from "@/domain/auth/user.shared.ts";
+import { id } from "@/domain/id.shared.ts";
 
 const userSchema = z.object({
   id,

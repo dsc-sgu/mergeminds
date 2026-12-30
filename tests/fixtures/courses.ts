@@ -1,15 +1,15 @@
 import { sql } from "drizzle-orm";
-import type { User } from "../../src/domain/auth/user.shared.ts";
+import type { User } from "@/domain/auth/user.shared.ts";
 import type { RouterClient } from "@orpc/server";
 import { createORPCClient } from "@orpc/client";
 import { RPCLink } from "@orpc/client/fetch";
 import { RPCHandler } from "@orpc/server/fetch";
-import type { RequestContext } from "../../src/app/request-context.server.ts";
+import type { RequestContext } from "@/app/request-context.server.ts";
 import { isolatedDatabase } from "../helpers/database";
-import { api } from "../../src/app/api.server.ts";
-import { createContext } from "../../src/app/create-context.server.ts";
-import { seedUsers } from "../../src/use-cases/auth/seed-users.server.ts";
-import type { Db } from "../../src/modules/postgres/public.server.ts";
+import { api } from "@/app/api.server.ts";
+import { createContext } from "@/app/create-context.server.ts";
+import { seedUsers } from "@/use-cases/auth/seed-users.server.ts";
+import type { Db } from "@/modules/postgres/public.server.ts";
 
 export const now = () => new Date("2026-10-10");
 const handler = new RPCHandler<RequestContext>(api);

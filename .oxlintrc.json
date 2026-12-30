@@ -49,7 +49,8 @@
         "next": ["const", "let", "var"]
       }
     ],
-    "project/max-unseparated-statements": "error"
+    "project/max-unseparated-statements": "error",
+    "project/no-deep-relative-imports": "error"
   },
   "jsPlugins": [
     {
@@ -57,5 +58,11 @@
       "specifier": "./scripts/oxlint-plugin.js"
     },
     "@stylistic/eslint-plugin"
+  ],
+  "overrides": [
+    {
+      "files": ["src/presentation/**/*", "src/routes/**/*"],
+      "rules": { "no-restricted-imports": ["error", { "patterns": ["@/data/**"] }] }
+    }
   ]
 }

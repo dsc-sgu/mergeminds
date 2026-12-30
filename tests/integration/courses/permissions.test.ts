@@ -1,14 +1,14 @@
-import { err, ok } from "../../../src/domain/result.shared.ts";
+import { err, ok } from "@/domain/result.shared.ts";
 import { expect, it } from "vitest";
-import { joinCourse } from "../../../src/use-cases/courses/join.server.ts";
-import { rollbackTest } from "../../helpers/database";
+import { joinCourse } from "@/use-cases/courses/join.server.ts";
+import { rollbackTest } from "@tests/helpers/database";
 import {
   now,
   settings,
   setup,
   setupCourse,
   setupCourseWithThreeUsers,
-} from "../../fixtures/courses";
+} from "@tests/fixtures/courses";
 
 it("гостю недоступны список курсов и создание подгруппы", () =>
   rollbackTest("repeatable read", async ({ db }) => {

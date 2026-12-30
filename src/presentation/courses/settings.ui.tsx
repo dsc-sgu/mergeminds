@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useDisclosure } from "@mantine/hooks";
 import { Alert, Button, Divider, Group, Stack, Text, TextInput, Title } from "@mantine/core";
 import { ORPCError } from "@orpc/client";
-import type { ActiveStatus } from "../../domain/courses/course.shared.ts";
+import type { ActiveStatus } from "@/domain/courses/course.shared.ts";
 import type { ManageableCourse } from "./client.ui.ts";
 import { CourseConfirmation } from "./confirmation.ui.tsx";
 import { CourseForm } from "./form.ui.tsx";

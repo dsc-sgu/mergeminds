@@ -3,6 +3,32 @@ import { readFileSync, writeFileSync, unlinkSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 
 const probes = [
+  ...[
+    'import "../../domain/id.shared.ts";',
+    'export type User = import("../../../src/domain/auth/user.shared.ts").User;',
+    'import type { User } from "../../../src/domain/auth/user.shared.ts"; export type { User };',
+    'export { id } from "../../domain/id.shared.ts";',
+    'export * from "../../domain/id.shared.ts";',
+    'export const load = () => import("../../domain/id.shared.ts");',
+  ].map((source) => ({
+    file: "tests/integration/auth/guard-probe.test.ts",
+    command: ["oxlint"],
+    source,
+    expected: "используйте @/",
+  })),
+  {
+    file: "src/presentation/courses/guard-probe.server.ts",
+    command: ["oxlint"],
+    source: 'export * from "@/data/courses/queries.server.ts";',
+    expected: "no-restricted-imports",
+  },
+  {
+    file: "tests/integration/auth/guard-probe.test.ts",
+    command: ["oxlint"],
+    source:
+      'import "./local"; import "../near"; import "@/domain/id.shared.ts"; import "@tests/helpers/clock"; import "vitest";',
+    allowed: true,
+  },
   {
     file: "src/presentation/courses/guard-probe.shared.tsx",
     command: ["oxlint"],
@@ -74,7 +100,7 @@ const probes = [
   {
     file: "src/presentation/courses/guard-probe.server.ts",
     command: ["easement", "check"],
-    source: 'export { listCourses } from "../../data/courses/queries.server.ts";',
+    source: 'export { listCourses } from "@/data/courses/queries.server.ts";',
     expected: "presentation -> data",
   },
   {
@@ -158,13 +184,19 @@ export type ContextWithDatabase = { db: ReturnType<typeof getDatabase>["db"] };
       );
       const output = `${result.stdout}${result.stderr}`;
 
-      if (result.status !== 1 || !output.includes(probe.expected)) {
+      const label = probe.expected ?? "разрешённые импорты";
+
+      if (
+        probe.allowed
+          ? result.status !== 0
+          : result.status !== 1 || !output.includes(probe.expected)
+      ) {
         throw new Error(
-          `Проверка ${probe.expected} не обнаружила нарушение: ${result.status} ${result.signal} ${result.error ?? ""} ${output}`,
+          `Проверка ${label} дала неожиданный результат: ${result.status} ${result.signal} ${result.error ?? ""} ${output}`,
         );
       }
 
-      console.log(`PASS ${probe.expected}: ${probe.file}`);
+      console.log(`PASS ${label}: ${probe.file}`);
     } finally {
       unlinkSync(probe.file);
     }

@@ -1,7 +1,7 @@
 import { unwrap } from "../unwrap.server.ts";
-import type { UseCases } from "../../app/bind-use-cases.server.ts";
+import type { UseCases } from "@/app/bind-use-cases.server.ts";
 import { implement } from "@orpc/server";
-import type { User } from "../../domain/auth/user.shared.ts";
+import type { User } from "@/domain/auth/user.shared.ts";
 import { requireUser } from "../auth/require-user.server.ts";
 import { coursesContract } from "./contract.shared.ts";
 

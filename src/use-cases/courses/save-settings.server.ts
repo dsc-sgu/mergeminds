@@ -1,7 +1,7 @@
-import { err, type Result } from "../../domain/result.shared.ts";
-import type { Settings } from "../../domain/courses/course.shared.ts";
+import { err, type Result } from "@/domain/result.shared.ts";
+import type { Settings } from "@/domain/courses/course.shared.ts";
 import type { WithCourseForUpdate, CourseAccessError } from "./support/course-access.server.ts";
-import * as data from "../../data/courses/queries.server.ts";
+import * as data from "@/data/courses/queries.server.ts";
 
 export function saveSettings(
   withCourse: WithCourseForUpdate,

@@ -57,8 +57,10 @@ components:
   devtools_tests:
     { in: ["tests/integration/devtools/**/*.test.ts", "devtools/course.spec.ts"], priority: 31 }
   vite_config: { in: vite.config.ts, priority: 5 }
+  node_alias: { in: scripts/register-src.ts }
   tooling: { in: ["*.ts", "*.js", scripts], priority: -1 }
 rules:
+  node_alias: { may_depend_on: [] }
   config: { may_depend_on: [] }
   logging: { may_depend_on: [] }
   postgres: { may_depend_on: [logging] }
@@ -142,14 +144,17 @@ rules:
       ]
   navigation_fixture: { may_depend_on: [navigation] }
   devtools:
-    { may_depend_on: [data, domain_shared, postgres, presentation, use_cases, use_case_support] }
+    {
+      may_depend_on:
+        [data, domain_shared, postgres, presentation, use_cases, use_case_support, node_alias],
+    }
   devtools_tests:
     {
       may_depend_on:
         [devtools, bindings, use_cases, test_helpers, postgres, data, domain_shared, presentation],
     }
   vite_config: { may_depend_on: [devtools] }
-  tooling: { may_depend_on: [config, logging, postgres, app] }
+  tooling: { may_depend_on: [config, logging, postgres, app, node_alias] }
 strict: true
 no_cycles: true
 exclude: [".agents/**", ".claude/**", ".codex/**"]

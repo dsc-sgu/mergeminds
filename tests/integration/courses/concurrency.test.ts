@@ -1,8 +1,8 @@
-import { err, ok } from "../../../src/domain/result.shared.ts";
+import { err, ok } from "@/domain/result.shared.ts";
 import { expect, it } from "vitest";
-import { joinCourse } from "../../../src/use-cases/courses/join.server.ts";
-import { isolatedDatabase } from "../../helpers/database";
-import { now, setup, setupCourse, withDatabase } from "../../fixtures/courses";
+import { joinCourse } from "@/use-cases/courses/join.server.ts";
+import { isolatedDatabase } from "@tests/helpers/database";
+import { now, setup, setupCourse, withDatabase } from "@tests/fixtures/courses";
 
 async function whileLocked<T>(
   database: Awaited<ReturnType<typeof isolatedDatabase>>,

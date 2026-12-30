@@ -1,5 +1,5 @@
 import { afterAll } from "vitest";
-import { connect, type Transaction } from "../../src/modules/postgres/public.server.ts";
+import { connect, type Transaction } from "@/modules/postgres/public.server.ts";
 import { clock } from "./clock";
 
 type DatabaseTestContext = {

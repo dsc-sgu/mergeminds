@@ -1,10 +1,10 @@
-import { err, ok } from "../../../src/domain/result.shared.ts";
+import { err, ok } from "@/domain/result.shared.ts";
 import { expect, it } from "vitest";
 import { sql } from "drizzle-orm";
-import { joinCourse } from "../../../src/use-cases/courses/join.server.ts";
-import type { Db } from "../../../src/modules/postgres/public.server.ts";
-import { rollbackTest } from "../../helpers/database";
-import { now, settings, setupCourse, setupCourseWithThreeUsers } from "../../fixtures/courses";
+import { joinCourse } from "@/use-cases/courses/join.server.ts";
+import type { Db } from "@/modules/postgres/public.server.ts";
+import { rollbackTest } from "@tests/helpers/database";
+import { now, settings, setupCourse, setupCourseWithThreeUsers } from "@tests/fixtures/courses";
 
 async function setupStudents(db: Db) {
   const { owner, users, courseId } = await setupCourseWithThreeUsers(db);

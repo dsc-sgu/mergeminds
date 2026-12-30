@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { checkDatabaseReadiness } from "../../app/readiness.server.ts";
+import { checkDatabaseReadiness } from "@/app/readiness.server.ts";
 
 export const Route = createFileRoute("/health/ready")({
   server: {

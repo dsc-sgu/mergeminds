@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
-import { rollbackTest } from "../../helpers/database";
-import { settings, setupCourse, withDatabase } from "../../fixtures/courses";
+import { rollbackTest } from "@tests/helpers/database";
+import { settings, setupCourse, withDatabase } from "@tests/fixtures/courses";
 
 it("последнюю подгруппу нельзя удалить", () =>
   rollbackTest("repeatable read", async ({ db }) => {

@@ -1,6 +1,6 @@
-import { err, ok } from "../../domain/result.shared.ts";
-import { inTransaction, type Db } from "../../modules/postgres/public.server.ts";
-import * as data from "../../data/courses/queries.server.ts";
+import { err, ok } from "@/domain/result.shared.ts";
+import { inTransaction, type Db } from "@/modules/postgres/public.server.ts";
+import * as data from "@/data/courses/queries.server.ts";
 
 export function getCourse(db: Db, userId: bigint, courseId: bigint) {
   return inTransaction(

@@ -1,7 +1,7 @@
-import { ok, type Result } from "../../domain/result.shared.ts";
-import { normalizeGroupName } from "../../domain/courses/course.shared.ts";
+import { ok, type Result } from "@/domain/result.shared.ts";
+import { normalizeGroupName } from "@/domain/courses/course.shared.ts";
 import type { WithCourseForUpdate, CourseAccessError } from "./support/course-access.server.ts";
-import * as data from "../../data/courses/queries.server.ts";
+import * as data from "@/data/courses/queries.server.ts";
 
 export function addGroup(
   withCourse: WithCourseForUpdate,

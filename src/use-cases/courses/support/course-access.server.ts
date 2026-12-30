@@ -1,12 +1,8 @@
-import { err, type Result, type ResultError, type Failure } from "../../../domain/result.shared.ts";
-import type { ActiveStatus } from "../../../domain/courses/course.shared.ts";
-import {
-  inTransaction,
-  type Db,
-  type Transaction,
-} from "../../../modules/postgres/public.server.ts";
-import type { CreationAudit, UpdateAudit } from "../../../data/audit.server.ts";
-import * as data from "../../../data/courses/queries.server.ts";
+import { err, type Result, type ResultError, type Failure } from "@/domain/result.shared.ts";
+import type { ActiveStatus } from "@/domain/courses/course.shared.ts";
+import { inTransaction, type Db, type Transaction } from "@/modules/postgres/public.server.ts";
+import type { CreationAudit, UpdateAudit } from "@/data/audit.server.ts";
+import * as data from "@/data/courses/queries.server.ts";
 
 export type CourseAccessError = { code: "NOT_FOUND" | "FORBIDDEN" };
 export type WithCourseForUpdate = ReturnType<typeof createCourseUpdater>;

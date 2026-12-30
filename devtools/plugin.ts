@@ -71,6 +71,9 @@ export function devTools(): Plugin {
           const session = /(?:^|;\s*)session=([A-Za-z0-9_-]+)(?:;|$)/.exec(
             req.headers.cookie ?? "",
           )?.[1];
+
+          await import("../scripts/register-src.ts");
+
           const module: typeof import("./generate.server.ts") = await import(generator);
           const { status, ...body } = await module.generate(
             databaseUrl,

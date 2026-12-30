@@ -1,10 +1,10 @@
 import { expect, it } from "vitest";
-import { rollbackTest } from "../../helpers/database.ts";
+import { rollbackTest } from "@tests/helpers/database.ts";
 import {
   findCourseForUpdate,
   findCourseWithMembership,
   findGroup,
-} from "../../../src/data/courses/queries.server.ts";
+} from "@/data/courses/queries.server.ts";
 
 it("поиск отсутствующего курса или подгруппы возвращает null", () =>
   rollbackTest("read committed", async ({ db }) => {

@@ -6,6 +6,7 @@ import react from "@vitejs/plugin-react";
 import { devTools } from "./devtools/plugin.ts";
 
 export default defineConfig(({ command }) => ({
+  resolve: { tsconfigPaths: true },
   plugins: [
     tanstackStart({
       importProtection: {
