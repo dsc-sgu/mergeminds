@@ -1,4 +1,4 @@
-import { unwrap } from "../unwrap.server.ts";
+import { unwrap } from "@/modules/result/public.shared.ts";
 import type { UseCases } from "@/app/bind-use-cases.server.ts";
 import { implement } from "@orpc/server";
 import type { User } from "@/domain/auth/user.shared.ts";
