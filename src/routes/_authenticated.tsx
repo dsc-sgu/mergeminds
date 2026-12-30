@@ -1,6 +1,6 @@
 import { Route as CourseRoute } from "./_authenticated.courses.$courseId.tsx";
 import { Route as NewRoute } from "./_authenticated.courses.new.tsx";
-import { rpc, courseBreadcrumb, details } from "../presentation/courses/client.ui.ts";
+import { rpc, courseBreadcrumb, courseQuery } from "../presentation/courses/client.ui.ts";
 import { getCourseManagementSections } from "../presentation/courses/sections.ui.ts";
 import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
 import { ORPCError } from "@orpc/client";
@@ -37,7 +37,7 @@ const navigationRoutes = [
   routeNavigation(CourseRoute, {
     breadcrumbs: (c) => [courseBreadcrumb(c)],
     courseId: (c) => String(c.id),
-    query: (c) => details(c.id),
+    query: (c) => courseQuery(c.id),
   }),
 ];
 

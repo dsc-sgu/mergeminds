@@ -14,6 +14,7 @@ components:
     surfaces:
       raw_transaction: { in: src/modules/postgres/transaction.server.ts, importers: [transaction] }
   rpc_client: { in: src/modules/rpc-client, public: ["src/modules/rpc-client/**/public.*"] }
+  query_client: { in: src/modules/query-client, public: ["src/modules/query-client/public.ui.ts"] }
   session_token:
     { in: src/modules/session-token, public: ["src/modules/session-token/**/public.*"] }
   brand: { in: src/modules/brand, public: ["src/modules/brand/**/public.*"] }
@@ -73,6 +74,7 @@ rules:
   transaction: { may_depend_on: [postgres, result] }
   postgres: { may_depend_on: [logging] }
   rpc_client: { may_depend_on: [] }
+  query_client: { may_depend_on: [] }
   session_token: { may_depend_on: [] }
   brand: { may_depend_on: [] }
   loading_screen: { may_depend_on: [brand] }
@@ -117,7 +119,8 @@ rules:
       - "@types/pg.Pool.query"
       - "@types/pg.ClientBase.query"
   routes:
-    may_depend_on: [presentation, domain_shared, app, brand, loading_screen, navigation, markdown]
+    may_depend_on:
+      [presentation, domain_shared, app, brand, loading_screen, navigation, markdown, query_client]
     forbid_external: *database_packages
     forbid_symbol: *database_operations
   bindings: { may_depend_on: [use_cases, use_case_support, postgres] }
@@ -154,6 +157,7 @@ rules:
         logging,
         postgres,
         rpc_client,
+        query_client,
         brand,
         loading_screen,
         navigation,

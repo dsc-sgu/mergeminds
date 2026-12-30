@@ -3,9 +3,9 @@ import { once } from "node:events";
 import { implement } from "@orpc/server";
 import { RPCHandler } from "@orpc/server/node";
 import { oc } from "@orpc/contract";
-import { QueryClient } from "@tanstack/react-query";
 import { z } from "zod";
 import { describe, expect, it, vi } from "vitest";
+import { createQueryClient } from "@/modules/query-client/public.ui.ts";
 import { createRpcClient } from "./public.ui.ts";
 
 const contract = {
@@ -58,7 +58,7 @@ describe("rpc-client", () => {
     const tasks = createRpcClient<typeof contract>("tasks");
     const course = courses.get.queryOptions({ input: { id: 1 } });
     const task = tasks.get.queryOptions({ input: { id: 1 } });
-    const queryClient = new QueryClient();
+    const queryClient = createQueryClient();
 
     try {
       queryClient.setQueryData(course.queryKey, { name: "Курс 1" });
