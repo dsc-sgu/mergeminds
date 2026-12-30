@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { CourseSettings } from "../ui/courses/settings/settings.ui.tsx";
-import { useManageableCourse } from "./_authenticated.courses.$courseId._management.tsx";
+import { CourseSettings } from "@/ui/courses/settings/settings.ui.tsx";
+import { useManageableCourse } from "@/routes/_authenticated/courses/$courseId/_management/route.tsx";
 
 export const Route = createFileRoute("/_authenticated/courses/$courseId/_management/settings")({
   component: CourseSettingsPage,

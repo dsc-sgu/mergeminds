@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { ORPCError } from "@orpc/client";
-import type { CourseOutputs } from "../ui/courses/client.ui.ts";
-import { useCourse } from "./_authenticated.courses.$courseId.tsx";
+import type { CourseOutputs } from "@/ui/courses/client.ui.ts";
+import { useCourse } from "@/routes/_authenticated/courses/$courseId/route.tsx";
 
 function requireCourseManagementAccess(course: CourseOutputs["get"]) {
   if (course.role === "student") {
