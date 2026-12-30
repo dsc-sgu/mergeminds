@@ -1,9 +1,10 @@
 import { err, ok } from "@/domain/result.shared.ts";
-import { inTransaction, type Db } from "@/modules/postgres/public.server.ts";
+import { inResultTransaction } from "@/use-cases/support/result-transaction.server.ts";
+import type { Db } from "@/modules/postgres/public.server.ts";
 import * as data from "@/data/courses/queries.server.ts";
 
 export function getCourseRoster(db: Db, userId: bigint, courseId: bigint) {
-  return inTransaction(
+  return inResultTransaction(
     db,
     async (tx) => {
       const row = await data.findCourseWithMembership(tx, courseId, userId);

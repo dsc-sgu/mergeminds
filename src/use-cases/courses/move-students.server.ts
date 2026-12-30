@@ -2,8 +2,6 @@ import { err, ok, type Result } from "@/domain/result.shared.ts";
 import type { WithCourseForUpdate, CourseAccessError } from "./support/course-access.server.ts";
 import * as data from "@/data/courses/queries.server.ts";
 
-class RosterChanged extends Error {}
-
 export async function moveStudents(
   withCourse: WithCourseForUpdate,
   userId: bigint,
@@ -16,14 +14,13 @@ export async function moveStudents(
       const count = await data.moveStudents(tx, courseId, students, targetGroupId, update);
 
       if (count !== students.length) {
-        // Откатываем и те строки, для которых исходная подгруппа совпала.
-        throw new RosterChanged();
+        return err({ code: "ROSTER_CHANGED" });
       }
 
       return ok();
     });
   } catch (error) {
-    if (error instanceof RosterChanged || data.isMemberGroupForeignKeyError(error)) {
+    if (data.isMemberGroupForeignKeyError(error)) {
       return err({ code: "ROSTER_CHANGED" });
     }
 

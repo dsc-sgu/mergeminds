@@ -1,6 +1,6 @@
 import type { Db, Transaction } from "./pool.server.ts";
 
-type TransactionOptions = {
+export type TransactionOptions = {
   isolationLevel?: "read committed" | "repeatable read" | "serializable";
   /** Только для новой транзакции. Savepoint наследует режим записи внешней. */
   readOnly?: boolean;

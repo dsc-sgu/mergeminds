@@ -25,7 +25,7 @@ components:
   domain_shared: { in: "src/domain/**/*.shared.ts", priority: 1 }
   data: { in: src/data }
   bindings: { in: src/app/bind-use-cases.server.ts, priority: 1 }
-  use_case_support: { in: "src/use-cases/*/support/**", priority: 1 }
+  use_case_support: { in: [src/use-cases/support, "src/use-cases/*/support/**"], priority: 1 }
   app:
     in: src/app
     public:
@@ -139,6 +139,7 @@ rules:
         app,
         bindings,
         use_cases,
+        use_case_support,
         domain_shared,
         test_helpers,
       ]

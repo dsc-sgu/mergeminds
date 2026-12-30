@@ -1,6 +1,7 @@
 import { err, type Result, type ResultError, type Failure } from "@/domain/result.shared.ts";
 import type { ActiveStatus } from "@/domain/courses/course.shared.ts";
-import { inTransaction, type Db, type Transaction } from "@/modules/postgres/public.server.ts";
+import { inResultTransaction } from "@/use-cases/support/result-transaction.server.ts";
+import type { Db, Transaction } from "@/modules/postgres/public.server.ts";
 import type { CreationAudit, UpdateAudit } from "@/data/audit.server.ts";
 import * as data from "@/data/courses/queries.server.ts";
 
@@ -21,7 +22,7 @@ export function createCourseUpdater(db: Db, now: () => Date) {
     minRole: "teacher" | "owner",
     run: (context: CourseMutationContext) => Promise<R>,
   ): Promise<R | Failure<CourseAccessError>> {
-    return inTransaction(db, async (tx): Promise<R | Failure<CourseAccessError>> => {
+    return inResultTransaction(db, async (tx): Promise<R | Failure<CourseAccessError>> => {
       const course = await data.findCourseForUpdate(tx, courseId);
 
       if (!course || course.status === "deleted") {
