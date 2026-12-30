@@ -1,4 +1,4 @@
-import { ok } from "@/domain/result.shared.ts";
+import { ok } from "@/modules/result/public.shared.ts";
 import { assert, expect, it } from "vitest";
 import { joinCourse } from "@/use-cases/courses/join.server.ts";
 import { rollbackTest } from "@tests/helpers/database";

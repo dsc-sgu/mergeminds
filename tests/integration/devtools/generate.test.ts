@@ -1,5 +1,5 @@
 import { assert, expect, it } from "vitest";
-import { ok } from "@/domain/result.shared.ts";
+import { ok } from "@/modules/result/public.shared.ts";
 import { seedUsers } from "@/use-cases/auth/seed-users.server.ts";
 import { bindUseCases } from "@/app/bind-use-cases.server.ts";
 import { joinCourse } from "@/use-cases/courses/join.server.ts";

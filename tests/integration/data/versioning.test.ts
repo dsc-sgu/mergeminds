@@ -2,7 +2,8 @@ import { eq, sql } from "drizzle-orm";
 import { text } from "drizzle-orm/pg-core";
 import { describe, expect, it } from "vitest";
 import { rollbackTest } from "@tests/helpers/database";
-import { inTransaction, type Transaction } from "@/modules/postgres/public.server.ts";
+import { ok, err } from "@/modules/result/public.shared.ts";
+import type { Transaction } from "@/modules/postgres/public.server.ts";
 import type { CreationAudit, UpdateAudit } from "@/data/audit.server.ts";
 import { users } from "@/data/auth/schema.server.ts";
 import { defineTable } from "@/data/define-table.server.ts";
@@ -54,11 +55,11 @@ describe("updateVersioned", () => {
 
       expect(item.version).toBe(1);
 
-      const updated = await inTransaction(db, (tx) =>
+      const updated = await db.transaction((tx) =>
         updateVersioned(tx, items, item.id, 1, { name: "Обновлённая запись", ...update }),
       );
 
-      expect(updated).toEqual({ success: true, value: { version: 2 } });
+      expect(updated).toEqual(ok({ version: 2 }));
 
       const [stored] = await db.select().from(items).where(eq(items.id, item.id));
 
@@ -77,15 +78,15 @@ describe("updateVersioned", () => {
       const { user, item, createdAt } = await setupVersionedItem(db, now);
       const update: UpdateAudit = { updatedAt: now(), updatedBy: user.id };
 
-      await inTransaction(db, (tx) =>
+      await db.transaction((tx) =>
         updateVersioned(tx, items, item.id, 1, { name: "Актуальная запись", ...update }),
       );
 
-      const conflict = await inTransaction(db, (tx) =>
+      const conflict = await db.transaction((tx) =>
         updateVersioned(tx, items, item.id, 1, { name: "Устаревшее имя", ...update }),
       );
 
-      expect(conflict).toEqual({ success: false, error: { code: "VERSION_CONFLICT" } });
+      expect(conflict).toEqual(err({ code: "VERSION_CONFLICT" }));
 
       const [stored] = await db.select().from(items).where(eq(items.id, item.id));
 

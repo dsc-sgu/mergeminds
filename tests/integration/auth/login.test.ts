@@ -1,6 +1,6 @@
 import { assert, expect, it } from "vitest";
 import { rollbackTest } from "@tests/helpers/database.ts";
-import { err } from "@/domain/result.shared.ts";
+import { err } from "@/modules/result/public.shared.ts";
 import { SESSION_DURATION_SECONDS } from "@/domain/auth/session-duration.shared.ts";
 import { listUsers } from "@/use-cases/auth/list-users.server.ts";
 import { login } from "@/use-cases/auth/login.server.ts";

@@ -6,7 +6,7 @@ export type TransactionOptions = {
   readOnly?: boolean;
 };
 
-export async function inTransaction<T>(
+export async function runPostgresTransaction<T>(
   db: Db,
   run: (tx: Transaction) => Promise<T>,
   { isolationLevel = "read committed", readOnly = false }: TransactionOptions = {},

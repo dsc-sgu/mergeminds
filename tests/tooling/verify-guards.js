@@ -3,6 +3,19 @@ import { readFileSync, writeFileSync, unlinkSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 
 const probes = [
+  {
+    file: "src/use-cases/courses/guard-probe.server.ts",
+    command: ["easement", "check"],
+    source: 'export { runPostgresTransaction } from "@/modules/postgres/transaction.server.ts";',
+    expected: "raw_transaction surface",
+  },
+  {
+    file: "src/use-cases/courses/support/guard-probe.server.ts",
+    command: ["easement", "check"],
+    source:
+      'import type { Db } from "@/modules/postgres/public.server.ts"; export const direct = (db: Db) => db.transaction(async () => true);',
+    expected: "use_case_support must not use drizzle-orm.PgAsyncDatabase.transaction",
+  },
   ...[
     'import ".././../domain/id.shared.ts";',
     'import "../../domain/id.shared.ts";',

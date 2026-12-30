@@ -1,33 +1,32 @@
-import type { Result, ResultError } from "@/domain/result.shared.ts";
+import { isResult } from "@/modules/result/public.shared.ts";
 import {
-  inTransaction,
-  type Db,
-  type Transaction,
+  runPostgresTransaction,
   type TransactionOptions,
-} from "@/modules/postgres/public.server.ts";
+} from "@/modules/postgres/transaction.server.ts";
+import type { Db, Transaction } from "@/modules/postgres/public.server.ts";
 
-export async function inResultTransaction<R extends Result<unknown, ResultError>>(
+export async function inTransaction<T>(
   db: Db,
-  run: (tx: Transaction) => Promise<R>,
+  run: (tx: Transaction) => Promise<T>,
   options?: TransactionOptions,
-): Promise<R> {
+): Promise<T> {
   // Только этот вызов может перехватить свой сигнал отката.
   class Rollback extends Error {
-    readonly result: R;
+    readonly result: T;
 
-    constructor(result: R) {
+    constructor(result: T) {
       super();
       this.result = result;
     }
   }
 
   try {
-    return await inTransaction(
+    return await runPostgresTransaction(
       db,
       async (tx) => {
         const result = await run(tx);
 
-        if (!result.success) {
+        if (isResult(result) && !result.success) {
           throw new Rollback(result);
         }
 

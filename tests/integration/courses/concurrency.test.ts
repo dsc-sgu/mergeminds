@@ -1,4 +1,4 @@
-import { err, ok } from "@/domain/result.shared.ts";
+import { err, ok } from "@/modules/result/public.shared.ts";
 import { expect, it } from "vitest";
 import { joinCourse } from "@/use-cases/courses/join.server.ts";
 import { isolatedDatabase } from "@tests/helpers/database";
