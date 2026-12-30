@@ -86,6 +86,42 @@ Postgres, логирование и навигация) остаются в `src
 Easement разрешает импорт низкоуровневой функции только этой обёртке
 и запрещает юзкейсам вызывать `transaction` Drizzle напрямую.
 
+### Доступ к процедурам oRPC
+
+Если всей группе нужен вход, подключаем `requireUser` один раз на уровне
+implementer. Каждая новая процедура [курсов](../../src/presentation/courses/api.server.ts)
+получает установленного пользователя через `context.user`. Роль и право
+на действие по-прежнему проверяет юзкейс.
+
+```ts
+const os = implement(coursesContract)
+  .$context<Pick<UseCases, "courses"> & { user: User | null }>()
+  .use(requireUser);
+
+const list = os.list.handler(({ context: c }) => c.courses.list(c.user.id));
+```
+
+Для полностью публичной группы достаточно одного implementer без middleware,
+например `const os = implement(catalogContract).$context<CatalogContext>();`.
+
+Если доступ различается, как в [auth](../../src/presentation/auth/api.server.ts),
+создаём защищённый вариант из публичного. Через `publicProcedure` объявляем
+`users` и `login`, через `protectedProcedure` — `me`, `logout` и `logoutAll`.
+
+```ts
+const publicProcedure = implement(authContract).$context<AuthContext>();
+const protectedProcedure = publicProcedure.use(requireUser);
+
+const users = publicProcedure.users.handler(({ context }) => context.auth.listUsers());
+const me = protectedProcedure.me.handler(({ context }) => context.user);
+```
+
+Обработчики перечисляем явно. В интеграционных тестах вызываем каждую процедуру
+без сессии с корректным вводом. Публичные операции должны выполниться,
+а защищённые — вернуть `UNAUTHORIZED` (401). В [тесте курсов](../../tests/integration/courses/permissions.test.ts)
+тип `Record<keyof typeof guest, …>` помогает заметить пропущенную процедуру
+при проверке типов.
+
 ### Пример: авторизация
 
 | Сценарий              | Где смотреть                                                                                                                                                                                                                              |
