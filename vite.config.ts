@@ -16,6 +16,8 @@ export default defineConfig(({ command }) => ({
             ...builtinModules.flatMap((name) => [name, `node:${name}`]),
             /^node:/,
             /^(pg|pg-pool|drizzle-orm|nitro)(\/|$)/,
+            // Vite раскрывает алиасы Nitro в абсолютные пути до проверки импортов.
+            /\/node_modules\/nitro\//,
             /^@orpc\/server(\/|$)/,
           ],
           files: ["**/*.server.*"],
