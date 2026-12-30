@@ -10,15 +10,33 @@ import {
   setupCourseWithThreeUsers,
 } from "@tests/fixtures/courses";
 
-it("гостю недоступны список курсов и создание подгруппы", () =>
+it("все операции с курсами требуют входа", () =>
   rollbackTest("repeatable read", async ({ db }) => {
     const { guest } = await setup(db);
+    const courseId = 1n;
+    const groupId = 2n;
+    const students = [{ id: 3n, groupId }];
+    const expectedVersion = 1;
 
-    await expect(guest.list()).rejects.toMatchObject({ code: "UNAUTHORIZED", status: 401 });
-    await expect(guest.addGroup({ courseId: 1n })).rejects.toMatchObject({
-      code: "UNAUTHORIZED",
-      status: 401,
-    });
+    const calls = {
+      list: () => guest.list(),
+      create: () => guest.create(settings),
+      get: () => guest.get(courseId),
+      roster: () => guest.roster(courseId),
+      saveSettings: () => guest.saveSettings({ courseId, settings, expectedVersion }),
+      setStatus: () => guest.setStatus({ courseId, status: "open", expectedVersion }),
+      deleteCourse: () => guest.deleteCourse({ courseId, name: "Курс", expectedVersion }),
+      addGroup: () => guest.addGroup({ courseId }),
+      renameGroup: () => guest.renameGroup({ courseId, groupId, name: "Группа" }),
+      deleteGroup: () => guest.deleteGroup({ courseId, groupId }),
+      removeTeacher: () => guest.removeTeacher({ courseId, membershipId: 4n }),
+      moveStudents: () => guest.moveStudents({ courseId, students, targetGroupId: 5n }),
+      removeStudents: () => guest.removeStudents({ courseId, students }),
+    } satisfies Record<keyof typeof guest, () => Promise<unknown>>;
+
+    for (const [name, call] of Object.entries(calls)) {
+      await expect(call(), name).rejects.toMatchObject({ code: "UNAUTHORIZED", status: 401 });
+    }
   }));
 
 it("посторонний пользователь не видит чужой курс", () =>

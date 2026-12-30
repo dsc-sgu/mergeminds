@@ -5,70 +5,56 @@ import type { User } from "@/domain/auth/user.shared.ts";
 import { requireUser } from "../auth/require-user.server.ts";
 import { coursesContract } from "./contract.shared.ts";
 
-const os = implement(coursesContract).$context<Pick<UseCases, "courses"> & { user: User | null }>();
+const os = implement(coursesContract)
+  .$context<Pick<UseCases, "courses"> & { user: User | null }>()
+  .use(requireUser);
 
 export const coursesApi = {
-  list: os.list.use(requireUser).handler(({ context: c }) => c.courses.list(c.user.id)),
-  create: os.create
-    .use(requireUser)
-    .handler(({ context: c, input }) => c.courses.create(c.user.id, input)),
-  get: os.get
-    .use(requireUser)
-    .handler(async ({ context: c, input, errors }) =>
-      unwrap(await c.courses.get(c.user.id, input), errors),
-    ),
-  roster: os.roster
-    .use(requireUser)
-    .handler(async ({ context: c, input, errors }) =>
-      unwrap(await c.courses.roster(c.user.id, input), errors),
-    ),
-  saveSettings: os.saveSettings
-    .use(requireUser)
-    .handler(async ({ context: c, input, errors }) =>
-      unwrap(await c.courses.saveSettings(c.user.id, input), errors),
-    ),
-  setStatus: os.setStatus
-    .use(requireUser)
-    .handler(async ({ context: c, input, errors }) =>
-      unwrap(await c.courses.setStatus(c.user.id, input), errors),
-    ),
-  deleteCourse: os.deleteCourse
-    .use(requireUser)
-    .handler(async ({ context: c, input, errors }) =>
-      unwrap(await c.courses.deleteCourse(c.user.id, input), errors),
-    ),
-  addGroup: os.addGroup.use(requireUser).handler(async ({ context: c, input, errors }) => {
+  list: os.list.handler(({ context: c }) => c.courses.list(c.user.id)),
+  create: os.create.handler(({ context: c, input }) => c.courses.create(c.user.id, input)),
+  get: os.get.handler(async ({ context: c, input, errors }) =>
+    unwrap(await c.courses.get(c.user.id, input), errors),
+  ),
+  roster: os.roster.handler(async ({ context: c, input, errors }) =>
+    unwrap(await c.courses.roster(c.user.id, input), errors),
+  ),
+  saveSettings: os.saveSettings.handler(async ({ context: c, input, errors }) =>
+    unwrap(await c.courses.saveSettings(c.user.id, input), errors),
+  ),
+  setStatus: os.setStatus.handler(async ({ context: c, input, errors }) =>
+    unwrap(await c.courses.setStatus(c.user.id, input), errors),
+  ),
+  deleteCourse: os.deleteCourse.handler(async ({ context: c, input, errors }) =>
+    unwrap(await c.courses.deleteCourse(c.user.id, input), errors),
+  ),
+  addGroup: os.addGroup.handler(async ({ context: c, input, errors }) => {
     unwrap(await c.courses.addGroup(c.user.id, input), errors);
 
     return { ok: true };
   }),
-  renameGroup: os.renameGroup.use(requireUser).handler(async ({ context: c, input, errors }) => {
+  renameGroup: os.renameGroup.handler(async ({ context: c, input, errors }) => {
     unwrap(await c.courses.renameGroup(c.user.id, input), errors);
 
     return { ok: true };
   }),
-  deleteGroup: os.deleteGroup.use(requireUser).handler(async ({ context: c, input, errors }) => {
+  deleteGroup: os.deleteGroup.handler(async ({ context: c, input, errors }) => {
     unwrap(await c.courses.deleteGroup(c.user.id, input), errors);
 
     return { ok: true };
   }),
-  removeTeacher: os.removeTeacher
-    .use(requireUser)
-    .handler(async ({ context: c, input, errors }) => {
-      unwrap(await c.courses.removeTeacher(c.user.id, input), errors);
+  removeTeacher: os.removeTeacher.handler(async ({ context: c, input, errors }) => {
+    unwrap(await c.courses.removeTeacher(c.user.id, input), errors);
 
-      return { ok: true };
-    }),
-  moveStudents: os.moveStudents.use(requireUser).handler(async ({ context: c, input, errors }) => {
+    return { ok: true };
+  }),
+  moveStudents: os.moveStudents.handler(async ({ context: c, input, errors }) => {
     unwrap(await c.courses.moveStudents(c.user.id, input), errors);
 
     return { ok: true };
   }),
-  removeStudents: os.removeStudents
-    .use(requireUser)
-    .handler(async ({ context: c, input, errors }) => {
-      unwrap(await c.courses.removeStudents(c.user.id, input), errors);
+  removeStudents: os.removeStudents.handler(async ({ context: c, input, errors }) => {
+    unwrap(await c.courses.removeStudents(c.user.id, input), errors);
 
-      return { ok: true };
-    }),
+    return { ok: true };
+  }),
 };

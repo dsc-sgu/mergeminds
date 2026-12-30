@@ -29,6 +29,13 @@ Single-context: one `GLOSSARY.md` and `docs/adr/` at the repo root. Documentatio
 `presentation`, предметные правила — в `domain`.
 После проектирования схемы вызвать `pnpm db:generate --name <имя>` и проверить SQL и снимок схемы.
 
+Для группы oRPC с единым доступом использовать один implementer. Для защищённой
+группы подключать `.use(requireUser)` сразу после `.$context<…>()`, как в
+`courses`. Для публичной группы пропустить этот шаг. В смешанной группе,
+как в `auth`, выбирать `publicProcedure` или `protectedProcedure` для каждой
+процедуры. Обработчики объявлять явно. Проверять гостевой доступ интеграционными
+тестами с корректным вводом. См. [примеры](docs/development/architecture.md#доступ-к-процедурам-orpc).
+
 В юзкейсах и функциях данных без ожидаемых отказов возвращать `T` или `void`
 (`listUsers`, `deleteSession`). Если отсутствие значения само служит ответом,
 использовать `T | null` (`resolveSession`). Если оно мешает выполнить операцию

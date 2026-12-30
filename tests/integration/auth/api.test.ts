@@ -205,7 +205,7 @@ describe("auth: публичный API", () => {
     rollbackTest("read committed", async (context) => {
       await seedUsers(context.db, context.now());
 
-      const first = clientFor(context).client;
+      const { client: first, cookies } = clientFor(context);
       const second = clientFor(context).client;
       const other = clientFor(context).client;
       const [user, otherUser] = await first.users();
@@ -217,6 +217,7 @@ describe("auth: публичный API", () => {
       expect(await second.me()).toEqual(user);
 
       await first.logoutAll();
+      expect(cookies.getCookie("session")).toBeUndefined();
 
       await expect(first.me()).rejects.toMatchObject({ code: "UNAUTHORIZED" });
       await expect(second.me()).rejects.toMatchObject({ code: "UNAUTHORIZED" });
