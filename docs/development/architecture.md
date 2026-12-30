@@ -2,8 +2,10 @@
 
 ## Три слоя
 
-- **Представление** (`src/routes`, `src/presentation`): UI, загрузчики, клиенты,
-  контракты и обработчики oRPC. Обработчик передаёт юзкейсу проверенный ввод
+- **Представление** (`src/routes`, `src/ui`, `src/api`): маршруты и загрузчики
+  TanStack остаются в `src/routes`. В `src/ui` лежат компоненты, формы, клиентская
+  навигация, запросы, кэш и типизированные клиенты. В `src/api` лежат контракты,
+  схемы, middleware и обработчики oRPC. Обработчик передаёт юзкейсу проверенный ввод
   и текущего пользователя, переводит результат в ответ API. Cookie читаются и
   записываются на границе HTTP. `requireUser` только проверяет, есть ли уже
   установленный пользователь. Подключения и транзакции в контексте RPC нет.
@@ -89,7 +91,7 @@ Easement разрешает импорт низкоуровневой функц
 ### Доступ к процедурам oRPC
 
 Если всей группе нужен вход, подключаем `requireUser` один раз на уровне
-implementer. Каждая новая процедура [курсов](../../src/presentation/courses/api.server.ts)
+implementer. Каждая новая процедура [курсов](../../src/api/courses/api.server.ts)
 получает установленного пользователя через `context.user`. Роль и право
 на действие по-прежнему проверяет юзкейс.
 
@@ -104,7 +106,7 @@ const list = os.list.handler(({ context: c }) => c.courses.list(c.user.id));
 Для полностью публичной группы достаточно одного implementer без middleware,
 например `const os = implement(catalogContract).$context<CatalogContext>();`.
 
-Если доступ различается, как в [auth](../../src/presentation/auth/api.server.ts),
+Если доступ различается, как в [auth](../../src/api/auth/api.server.ts),
 создаём защищённый вариант из публичного. Через `publicProcedure` объявляем
 `users` и `login`, через `protectedProcedure` — `me`, `logout` и `logoutAll`.
 
@@ -126,9 +128,9 @@ const me = protectedProcedure.me.handler(({ context }) => context.user);
 
 | Сценарий              | Где смотреть                                                                                                                                                                                                                              |
 | --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Чтение списка         | [Loader и UI](../../src/routes/login.tsx) → [обработчик `users`](../../src/presentation/auth/api.server.ts) → [юзкейс `listUsers`](../../src/use-cases/auth/list-users.server.ts) → [запрос Drizzle](../../src/data/auth/users.server.ts) |
+| Чтение списка         | [Loader и UI](../../src/routes/login.tsx) → [обработчик `users`](../../src/api/auth/api.server.ts) → [юзкейс `listUsers`](../../src/use-cases/auth/list-users.server.ts) → [запрос Drizzle](../../src/data/auth/users.server.ts)          |
 | Транзакционная запись | [Юзкейс `login`](../../src/use-cases/auth/login.server.ts) в `READ COMMITTED` проверяет пользователя, удаляет старую сессию и записывает хеш нового токена одной транзакцией. Обработчик выдаёт cookie только после успешного завершения. |
-| Ошибка                | Если пользователя нет, [обработчик](../../src/presentation/auth/api.server.ts) через `unwrap` переводит отказ `login` в ошибку oRPC `NOT_FOUND`. При ошибке записи PostgreSQL откатывает замену, cookie не меняется.                      |
+| Ошибка                | Если пользователя нет, [обработчик](../../src/api/auth/api.server.ts) через `unwrap` переводит отказ `login` в ошибку oRPC `NOT_FOUND`. При ошибке записи PostgreSQL откатывает замену, cookie не меняется.                               |
 | Тесты                 | [Публичный oRPC API на PostgreSQL](../../tests/integration/auth/api.test.ts) с управляемыми часами, [браузерный вход и выход](../../tests/e2e/auth.test.ts), [нарушения границ](../../tests/tooling/verify-guards.js).                    |
 
 [rollbackTest](../../tests/helpers/database.ts) откатывает внешнюю транзакцию после теста.
@@ -272,7 +274,7 @@ UI при загрузке и SSR не обращается к `window`, `docume
 Unit-тесты лежат рядом с реализацией, тесты с настоящим PostgreSQL — в
 `tests/integration/<область>`. Для обоих проектов Vitest достаточно суффикса
 `.test.ts` без суффикса среды. Маршруты и связывающий код приложения следуют
-именам TanStack/Nitro. Oxlint проверяет суффиксы в `src/modules`, `src/presentation`, `src/use-cases`,
+именам TanStack/Nitro. Oxlint проверяет суффиксы в `src/modules`, `src/ui`, `src/api`, `src/use-cases`,
 `src/domain` и `src/data`. Tooling импортирует полные пути с `.ts`, чтобы
 встроенное удаление типов Node не требовало TSX или Vite.
 
@@ -286,8 +288,19 @@ Unit-тесты лежат рядом с реализацией, тесты с �
 относится к отдельному экземпляру изолированного компонента. Вызов соседнего
 юзкейса запрещён даже в одной группе и без цикла. Общие функции для нескольких
 операций лежат в `src/use-cases/<группа>/support/` и не могут импортировать юзкейсы.
-Серверная часть представления может зависеть от юзкейсов и файла сборки операций
-`bind-use-cases.server.ts`. Остальные файлы `app` ей недоступны.
+
+Из API для UI и маршрутов открыты только `contract.shared.ts` и `schemas.shared.ts`.
+DevTools берут типы контрактов там же, а запросы — из `src/ui/courses/client.ui.ts`.
+UI не импортирует юзкейсы и сборку операций даже для типов. API не зависит от UI
+и получает операции через контекст. Ему доступен файл `bind-use-cases.server.ts`
+с типом `UseCases`. Серверные входы обработчиков и cookie подключает `src/app`.
+
+Оба компонента могут использовать изоморфные правила домена. Easement запрещает
+Drizzle и драйверы PostgreSQL в UI, API и домене, а серверный oRPC в UI.
+В API, юзкейсах, домене и данных запрещены React, Mantine и TanStack Query.
+Юзкейсы (включая `support`), домен (включая `*.shared.ts`) и данные также
+не зависят от пакетов oRPC. Zod доступен во всех слоях.
+
 Представление не импортирует данные и подключение; запреты на символы методов Drizzle действуют и для
 вызова через типизированный контекст. `pnpm test:guards` проверяет эти запреты.
 `easement.environments.yml` отдельно проверяет среды выполнения.
@@ -299,8 +312,8 @@ Shared, UI и browser также не импортируют integration: фай
 посредник не должна обходить запреты. Сервер может использовать SSR-совместимый UI.
 Изоморфный контракт не экспортируется через серверный вход.
 
-HTTP-клиент каждой группы API находится в `src/presentation/<группа>/client.ui.ts`.
-Например, [authRpc](../../src/presentation/auth/client.ui.ts) типизируется своим
+HTTP-клиент каждой группы API находится в `src/ui/<группа>/client.ui.ts`.
+Например, [authRpc](../../src/ui/auth/client.ui.ts) типизируется своим
 контрактом через `ContractRouterClient`. Loader и UI используют один экспорт
 клиента и общий QueryClient.
 

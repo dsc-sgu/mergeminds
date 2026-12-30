@@ -132,7 +132,8 @@ Playwright с Chromium: сервер занимает отдельный пор�
 
 ## Добавление операций
 
-Контракты и обработчики пишем в `src/presentation`, юзкейсы в `src/use-cases`,
+Компоненты и типизированные RPC-клиенты пишем в `src/ui`, контракты, схемы
+и обработчики в `src/api`, юзкейсы в `src/use-cases`,
 схемы и запросы в `src/data`. Группы RPC регистрируем вручную в
 `src/app/contract.shared.ts` и `src/app/api.server.ts`, операции подключаем
 в `src/app/bind-use-cases.server.ts`. См. [пример авторизации](docs/development/architecture.md#пример-авторизация).

@@ -7,7 +7,7 @@ import { withFixture } from "./fixture-workspace.js";
 await test("контракт клиента и типы defineTable", () => {
   withFixture(() => {
     writeFileSync(
-      "src/presentation/courses/client-probe.ui.ts",
+      "src/ui/courses/client-probe.ui.ts",
       `import { rpc } from "./client.ui.ts";
 
 void rpc.get.call(9007199254740993n);

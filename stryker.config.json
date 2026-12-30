@@ -4,7 +4,7 @@
   "plugins": ["@stryker-mutator/vitest-runner"],
   "ignorePatterns": [".claude", ".agents", "reports", ".stryker-tmp"],
   "mutate": [
-    "src/{domain,use-cases,data,app,modules,presentation,api,ui}/**/*.ts",
+    "src/{domain,use-cases,data,app,modules,api,ui}/**/*.ts",
     "!src/**/*.{test,spec,d}.ts",
     "!src/modules/**/public.*.ts",
     "src/modules/result/public.shared.ts",

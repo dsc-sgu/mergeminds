@@ -7,7 +7,7 @@ import { withFixture } from "./fixture-workspace.js";
 const probes = [
   {
     name: "публичный изоморфный вход",
-    imports: 'import { authContract } from "../presentation/auth/contract.shared.ts";',
+    imports: 'import { authContract } from "../api/auth/contract.shared.ts";',
     expression: "String(Boolean(authContract))",
     allowed: true,
   },
@@ -30,7 +30,7 @@ const probes = [
   },
   {
     name: "клиентский RPC",
-    imports: 'import { authRpc } from "../presentation/auth/client.ui.ts";',
+    imports: 'import { authRpc } from "../ui/auth/client.ui.ts";',
     expression: "String(Boolean(authRpc))",
     allowed: true,
   },
