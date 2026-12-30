@@ -198,7 +198,7 @@ savepoint и наследует режим записи внешней тран�
 Провайдер темы `MantineProvider` подключается напрямую в корневом маршруте
 `src/routes/__root.tsx` рядом с `ColorSchemeScript`.
 
-`src/routes/_authenticated.tsx` собирает `NavigationComposition` с `Sidebar`
+`src/routes/_authenticated/route.tsx` собирает `NavigationComposition` с `Sidebar`
 и передаёт данные пользователя и действие выхода.
 
 ## UI и стили

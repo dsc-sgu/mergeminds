@@ -3,9 +3,9 @@ import { useSuspenseQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Box, Button, Group, Stack, Text, TextInput, Title, UnstyledButton } from "@mantine/core";
 import { MagnifyingGlassIcon, ArrowRightIcon, PlusIcon } from "@phosphor-icons/react";
-import { rpc, courseBreadcrumb } from "../ui/courses/client.ui.ts";
-import { Draft } from "../ui/courses/status.ui.tsx";
-import "../ui/courses/courses.css";
+import { rpc, courseBreadcrumb } from "@/ui/courses/client.ui.ts";
+import { Draft } from "@/ui/courses/status.ui.tsx";
+import "@/ui/courses/courses.css";
 
 export const Route = createFileRoute("/_authenticated/")({ component: Home });
 const labels = { owner: "Владелец", teacher: "Преподаватель", student: "Студент" };

@@ -26,7 +26,7 @@ export default {
   ),
   mutate: [
     "src/modules/**/*.{ui,shared}.{ts,tsx}",
-    ...(!browser ? ["src/{ui,api}/**/*.{ts,tsx}", "src/routes/_authenticated{,.*,/**/*}.tsx"] : []),
+    ...(!browser ? ["src/{ui,api}/**/*.{ts,tsx}", "src/routes/_authenticated/**/*.tsx"] : []),
     "!src/**/*.{test,spec,d}.{ts,tsx}",
     "!src/modules/**/public.*.ts",
     "!src/modules/navigation/types.shared.ts",

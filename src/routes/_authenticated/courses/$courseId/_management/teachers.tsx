@@ -1,8 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { rosterQuery } from "../ui/courses/client.ui.ts";
-import { Teachers } from "../ui/courses/roster/teachers.ui.tsx";
-import { handleCourseLoadError } from "./_authenticated.courses.$courseId.tsx";
-import { useManageableCourse } from "./_authenticated.courses.$courseId._management.tsx";
+import { rosterQuery } from "@/ui/courses/client.ui.ts";
+import { Teachers } from "@/ui/courses/roster/teachers.ui.tsx";
+import { handleCourseLoadError } from "@/routes/_authenticated/courses/$courseId/route.tsx";
+import { useManageableCourse } from "@/routes/_authenticated/courses/$courseId/_management/route.tsx";
 
 export const Route = createFileRoute("/_authenticated/courses/$courseId/_management/teachers")({
   loader: ({ context }) =>

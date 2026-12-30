@@ -9,6 +9,24 @@
 Предметные UI используют Mantine и публичные модули проекта;
 собственные стили добавляются по [правилам UI и стилей](architecture.md#ui-и-стили).
 
+## Маршруты страниц
+
+Для новых страниц используем Directory Routes в `src/routes`. Вложенность задаём
+директориями. В `route.tsx` размещаем общий layout и проверки доступа для дочерних
+страниц, в `index.tsx` — страницу по адресу родителя. Для конечного маршрута
+достаточно файла с именем сегмента, например `courses/new.tsx`. Во вложенных
+маршрутах импортируем код проекта через `@/`.
+
+Директории с префиксом `_` не добавляют сегмент в URL. Например, при открытии
+`/courses/42/students` [защищённый маршрут](../../src/routes/_authenticated/route.tsx)
+проверяет вход, [маршрут курса](../../src/routes/_authenticated/courses/$courseId/route.tsx)
+загружает курс и рисует вкладки, а [маршрут управления](../../src/routes/_authenticated/courses/$courseId/_management/route.tsx)
+проверяет права до загрузки состава. [Обзор курса](../../src/routes/_authenticated/courses/$courseId/index.tsx)
+доступен по `/courses/42` и не требует прав управления.
+
+После переноса или добавления страниц запустите `pnpm build`. TanStack Router
+обновит `src/routeTree.gen.ts` автоматически.
+
 ## Контракты и сборка
 
 Файлы навигации сгруппированы в `src/modules/navigation`: `layout.ui.tsx`
@@ -18,7 +36,7 @@
 `sidebar.css` со стилями. Публичный UI-вход `src/modules/navigation/public.ui.ts`
 экспортирует `NavigationComposition`, `routeNavigation`, `Sidebar` и `CourseBranch`.
 Провайдер темы `MantineProvider` подключается напрямую в `src/routes/__root.tsx`.
-Авторизацию подключает общий защищённый маршрут `src/routes/_authenticated.tsx`.
+Авторизацию подключает общий защищённый маршрут `src/routes/_authenticated/route.tsx`.
 
 Общий тип `Breadcrumb` (вместе с `NavigationLink`, `NavigationCourse` и `CourseBranchState`)
 экспортируется через `src/modules/navigation/public.shared.ts`, чтобы
@@ -34,7 +52,7 @@
 `renderCourseBranch`, пользователя (включая `onLogout` и `busy`) и вариант отображения `drawer`.
 Он управляет раскрытием курсов, рисует дерево и меню аккаунта.
 `NavigationComposition` передаёт в `renderSidebar` путь и текущий курс,
-а вызывающий код в `src/routes/_authenticated.tsx` добавляет данные курсов,
+а вызывающий код в `src/routes/_authenticated/route.tsx` добавляет данные курсов,
 пользователя и действие выхода и возвращает `Sidebar`.
 Загрузка предметных данных и RPC остаются снаружи модуля навигации.
 Ссылки рисуются штатным TanStack `Link`, который получает готовые строковые URL.

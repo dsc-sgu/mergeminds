@@ -1,11 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { rosterQuery } from "../ui/courses/client.ui.ts";
+import { rosterQuery } from "@/ui/courses/client.ui.ts";
 import { z } from "zod";
-import { urlId } from "../ui/url-id.ui.ts";
-import type { GroupFilterValue } from "../ui/courses/roster/student-selection.ui.ts";
-import { Students } from "../ui/courses/roster/students.ui.tsx";
-import { handleCourseLoadError } from "./_authenticated.courses.$courseId.tsx";
-import { useManageableCourse } from "./_authenticated.courses.$courseId._management.tsx";
+import { urlId } from "@/ui/url-id.ui.ts";
+import type { GroupFilterValue } from "@/ui/courses/roster/student-selection.ui.ts";
+import { Students } from "@/ui/courses/roster/students.ui.tsx";
+import { handleCourseLoadError } from "@/routes/_authenticated/courses/$courseId/route.tsx";
+import { useManageableCourse } from "@/routes/_authenticated/courses/$courseId/_management/route.tsx";
 
 export const Route = createFileRoute("/_authenticated/courses/$courseId/_management/students")({
   validateSearch: z.object({

@@ -7,30 +7,30 @@ import { withFixture } from "./fixture-workspace.js";
 const probes = [
   {
     name: "публичный изоморфный вход",
-    imports: 'import { authContract } from "../api/auth/contract.shared.ts";',
+    imports: 'import { authContract } from "@/api/auth/contract.shared.ts";',
     expression: "String(Boolean(authContract))",
     allowed: true,
   },
   {
     name: "публичный UI модуля",
-    imports: 'import { LoadingScreen } from "../modules/loading-screen/public.ui.ts";',
+    imports: 'import { LoadingScreen } from "@/modules/loading-screen/public.ui.ts";',
     expression: "<LoadingScreen />",
     allowed: true,
   },
   {
     name: "публичный серверный вход",
-    imports: 'import { connect } from "../modules/postgres/public.server.ts";',
+    imports: 'import { connect } from "@/modules/postgres/public.server.ts";',
     expression: "String(connect)",
   },
   {
     name: "динамический серверный вход",
     imports: "",
     expression:
-      '<button onClick={() => import("../modules/postgres/public.server.ts")}>Загрузить</button>',
+      '<button onClick={() => import("@/modules/postgres/public.server.ts")}>Загрузить</button>',
   },
   {
     name: "клиентский RPC",
-    imports: 'import { authRpc } from "../ui/auth/client.ui.ts";',
+    imports: 'import { authRpc } from "@/ui/auth/client.ui.ts";',
     expression: "String(Boolean(authRpc))",
     allowed: true,
   },
@@ -41,7 +41,7 @@ const probes = [
   },
   {
     name: "файл .server.ts",
-    imports: 'import { secret } from "../app/bundle-probe.server";',
+    imports: 'import { secret } from "@/app/bundle-probe.server";',
     expression: "secret()",
   },
   {
@@ -76,12 +76,12 @@ const probes = [
   },
   {
     name: "модуль БД",
-    imports: 'import { getDatabase } from "../app/database.server.ts";',
+    imports: 'import { getDatabase } from "@/app/database.server.ts";',
     expression: "String(getDatabase)",
   },
   {
     name: "реэкспорт",
-    imports: 'import { pg } from "../app/bundle-probe";',
+    imports: 'import { pg } from "@/app/bundle-probe";',
     expression: "String(pg.Pool)",
   },
   {
@@ -99,7 +99,7 @@ const probes = [
 ];
 
 withFixture(() => {
-  const route = "src/routes/_authenticated.index.tsx";
+  const route = "src/routes/_authenticated/index.tsx";
   const original = readFileSync(route, "utf8");
   const env = { ...process.env };
 

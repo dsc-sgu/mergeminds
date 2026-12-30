@@ -154,8 +154,8 @@ seed задаёт одинаковые даты создания и обновл
   нужный модуль, например навигацию или Markdown.
 - `pnpm test:mutation:e2e` в dev-режиме (порт 4312) дополнительно выбирает
   `.ts` и `.tsx` в `src/ui` и `src/api`, а также
-  `src/routes/_authenticated.tsx`, плоские `_authenticated.*.tsx` и вложенные
-  `_authenticated/**/*.tsx`. TanStack Router читает идентификатор маршрута
+  все защищённые маршруты `src/routes/_authenticated/**/*.tsx`.
+  TanStack Router читает идентификатор маршрута
   при сборке, поэтому плагин Stryker сохраняет строковый литерал в
   `createFileRoute`. Обработчики и компоненты маршрута можно мутировать.
 

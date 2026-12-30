@@ -1135,6 +1135,40 @@ test("вкладки и фильтр подгруппы используют с�
   expect(requests).toEqual(["/rpc/courses/get", "/rpc/courses/roster"]);
 });
 
+test.describe("Прямые ссылки на разделы курса", () => {
+  test("гость попадает на страницу входа", async ({ page }) => {
+    const id = await fixture();
+
+    await page.goto(`/courses/${id}/students`);
+
+    await expect(page).toHaveURL("/login");
+    await expect(page.getByRole("button", { name: "Анна Иванова" })).toBeVisible();
+  });
+
+  test("владелец открывает каждый раздел с активной вкладкой", async ({ page }) => {
+    const id = await fixture();
+    const base = `/courses/${id}`;
+
+    await login(page);
+
+    for (const [section, name, content] of [
+      ["", "О курсе", page.getByText("Скрытый текст")],
+      ["/students", "Студенты", page.getByRole("button", { name: "Подгруппа 1", exact: true })],
+      ["/teachers", "Преподаватели", page.getByRole("heading", { name: "Преподаватели" })],
+      ["/settings", "Настройки", page.getByRole("heading", { name: "Состояние курса" })],
+    ] as const) {
+      await page.goto(base + section);
+
+      await expect(content).toBeVisible();
+      await expect(page).toHaveURL(base + section);
+      await expect(page.getByRole("tab", { name, exact: true })).toHaveAttribute(
+        "aria-selected",
+        "true",
+      );
+    }
+  });
+});
+
 test("разделы курса совпадают во вкладках и боковом меню", async ({ page }) => {
   const id = await fixture();
   const base = "/courses/" + id;

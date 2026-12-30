@@ -1,7 +1,7 @@
-import { Route as CourseRoute } from "./_authenticated.courses.$courseId.tsx";
-import { Route as NewRoute } from "./_authenticated.courses.new.tsx";
-import { rpc, courseBreadcrumb, courseQuery } from "../ui/courses/client.ui.ts";
-import { getCourseManagementSections } from "../ui/courses/sections.ui.ts";
+import { Route as CourseRoute } from "@/routes/_authenticated/courses/$courseId/route.tsx";
+import { Route as NewRoute } from "@/routes/_authenticated/courses/new.tsx";
+import { rpc, courseBreadcrumb, courseQuery } from "@/ui/courses/client.ui.ts";
+import { getCourseManagementSections } from "@/ui/courses/sections.ui.ts";
 import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
 import { ORPCError } from "@orpc/client";
 import { useSuspenseQuery, useMutation } from "@tanstack/react-query";
@@ -10,8 +10,8 @@ import {
   routeNavigation,
   Sidebar,
   CourseBranch,
-} from "../modules/navigation/public.ui.ts";
-import { authRpc } from "../ui/auth/client.ui.ts";
+} from "@/modules/navigation/public.ui.ts";
+import { authRpc } from "@/ui/auth/client.ui.ts";
 
 export const Route = createFileRoute("/_authenticated")({
   beforeLoad: async ({ context }) => {
