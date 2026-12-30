@@ -5,6 +5,7 @@ import {
   invalidateAfterStudentRemoval,
   invalidateRoster,
   invalidateCourse,
+  invalidateCourseForReload,
   invalidateCourseList,
   removeCourse,
 } from "./cache.ui.ts";
@@ -57,6 +58,41 @@ describe("Инвалидация и удаление данных курсов",
     expect(cache.getQueryState(course)?.isInvalidated).toBe(true);
     for (const key of [roster, ...untouched]) {
       expect(cache.getQueryState(key)?.isInvalidated).toBe(false);
+    }
+  });
+
+  it("перед явным чтением устаревает только выбранная карточка без автоматического запроса", async () => {
+    const cache = createQueryClient();
+
+    await cache.query({ queryKey: other, queryFn: () => "Другой курс" });
+    await cache.query({ queryKey: course, queryFn: () => "Текущий курс" });
+
+    await invalidateCourseForReload(cache, id);
+
+    expect(cache.getQueryState(course)?.isInvalidated).toBe(true);
+    expect(cache.getQueryState(other)?.isInvalidated).toBe(false);
+  });
+
+  it("явная загрузка отменяет только чтение карточки выбранного курса", async () => {
+    const cache = createQueryClient();
+    const keys = [course, roster, ...untouched];
+    let release!: (value: string) => void;
+    const response = new Promise<string>((resolve) => {
+      release = resolve;
+    });
+
+    const reads = Promise.allSettled(
+      keys.map((queryKey) => cache.query({ queryKey, queryFn: () => response })),
+    );
+
+    await invalidateCourseForReload(cache, id);
+    release("Ответ сервера");
+    await reads;
+
+    expect(cache.getQueryData(course)).toBeUndefined();
+    expect(cache.getQueryState(course)?.isInvalidated).toBe(true);
+    for (const key of [roster, ...untouched]) {
+      expect(cache.getQueryData(key)).toBe("Ответ сервера");
     }
   });
 
