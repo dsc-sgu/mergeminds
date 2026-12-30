@@ -2,10 +2,10 @@ import { useState } from "react";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { ActionIcon, Group, Stack, Text, Title } from "@mantine/core";
 import { TrashIcon } from "@phosphor-icons/react";
-import { CourseConfirmation } from "./confirmation.ui.tsx";
+import { CourseConfirmation } from "../shared/confirmation.ui.tsx";
 import { useRemoveTeacher } from "./roster-mutations.ui.ts";
-import { notifySuccess } from "./notices.ui.ts";
-import { rosterQuery, type CourseOutputs, type ManageableCourse } from "./client.ui.ts";
+import { notifySuccess } from "../shared/notices.ui.ts";
+import { rosterQuery, type CourseOutputs, type ManageableCourse } from "../client.ui.ts";
 import { MemberIdentity } from "./member-identity.ui.tsx";
 
 type Teacher = CourseOutputs["roster"]["teachers"][number];

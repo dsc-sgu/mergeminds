@@ -4,14 +4,14 @@ import { ActionIcon, Button, Group, Popover, TextInput, Tooltip } from "@mantine
 import { PencilIcon, PlusIcon, TrashIcon } from "@phosphor-icons/react";
 import { renameGroupInput } from "@/api/courses/schemas.shared.ts";
 import type { GroupFilterValue } from "./student-selection.ui.ts";
-import type { CourseOutputs } from "./client.ui.ts";
+import type { CourseOutputs } from "../client.ui.ts";
 import {
   useAddGroup,
   useDeleteGroup,
   useIsGroupMutating,
   useRenameGroup,
 } from "./roster-mutations.ui.ts";
-import { notifySuccess } from "./notices.ui.ts";
+import { notifySuccess } from "../shared/notices.ui.ts";
 
 type CourseRoster = CourseOutputs["roster"];
 type GroupData = CourseRoster["groups"][number];

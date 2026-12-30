@@ -5,10 +5,10 @@ import {
   useMutation,
   useQueryClient,
 } from "@tanstack/react-query";
-import { invalidateAfterStudentRemoval, invalidateRoster } from "./cache.ui.ts";
-import { groupMutationKey, rpc } from "./client.ui.ts";
-import { reportError } from "./mutations.ui.ts";
-import { notifyError } from "./notices.ui.ts";
+import { invalidateAfterStudentRemoval, invalidateRoster } from "../cache.ui.ts";
+import { groupMutationKey, rpc } from "../client.ui.ts";
+import { reportError } from "../shared/report-error.ui.ts";
+import { notifyError } from "../shared/notices.ui.ts";
 
 function handleRosterError(cache: QueryClient, courseId: bigint, error: unknown) {
   if (error instanceof ORPCError && error.code === "ROSTER_CHANGED") {

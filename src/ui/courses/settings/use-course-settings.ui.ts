@@ -2,10 +2,10 @@ import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { ORPCError } from "@orpc/client";
 import { settings, type Settings, type ActiveStatus } from "@/domain/courses/course.shared.ts";
-import { courseQuery, type ManageableCourse } from "./client.ui.ts";
-import { invalidateCourseForReload, invalidateCourseList } from "./cache.ui.ts";
+import { courseQuery, type ManageableCourse } from "../client.ui.ts";
+import { invalidateCourseForReload, invalidateCourseList } from "../cache.ui.ts";
 import { useCourseEditor } from "./form.ui.tsx";
-import { notifyError, notifySuccess } from "./notices.ui.ts";
+import { notifyError, notifySuccess } from "../shared/notices.ui.ts";
 
 export type ConflictAction = "apply" | "delete" | ActiveStatus;
 
