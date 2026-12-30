@@ -16,8 +16,8 @@ import {
   NavigationComposition,
   routeNavigation,
   Sidebar,
-} from "../../../src/modules/navigation/public.ui.ts";
-import type { NavigationCourse } from "../../../src/modules/navigation/public.shared.ts";
+} from "@/modules/navigation/public.ui.ts";
+import type { NavigationCourse } from "@/modules/navigation/public.shared.ts";
 import type { ReactNode } from "react";
 
 const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });

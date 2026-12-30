@@ -72,7 +72,7 @@ await test("публичные входы и транзитивные грани
       );
       const probe = `src/presentation/courses/probe.${source}.ts`;
 
-      writeFileSync(probe, 'export { value } from "../../app/middle.ts";\n');
+      writeFileSync(probe, 'export { value } from "@/app/middle.ts";\n');
       run("easement.environments.yml", false, /reach/);
       unlinkSync(probe);
       unlinkSync(`src/presentation/courses/target.${target}.ts`);
@@ -97,7 +97,13 @@ await test("публичные входы и транзитивные грани
     ]) {
       const result = spawnSync(
         process.execPath,
-        ["--input-type=module", "-e", `await import('./${entry}')`],
+        [
+          "--import",
+          "./scripts/register-src.ts",
+          "--input-type=module",
+          "-e",
+          `await import('./${entry}')`,
+        ],
         { encoding: "utf8" },
       );
 

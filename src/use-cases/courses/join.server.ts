@@ -1,11 +1,11 @@
-import { err, ok, type Result } from "../../domain/result.shared.ts";
-import type { JoinParticipation } from "../../domain/courses/course.shared.ts";
-import { inTransaction, type Db } from "../../modules/postgres/public.server.ts";
+import { err, ok, type Result } from "@/domain/result.shared.ts";
+import type { JoinParticipation } from "@/domain/courses/course.shared.ts";
+import { inTransaction, type Db } from "@/modules/postgres/public.server.ts";
 import {
   findCourseForUpdate,
   insertMember,
   isMemberGroupForeignKeyError,
-} from "../../data/courses/queries.server.ts";
+} from "@/data/courses/queries.server.ts";
 
 // Вход для доверенной серверной сборки. Публичное вступление потребует проверки приглашения (#6).
 export async function joinCourse(

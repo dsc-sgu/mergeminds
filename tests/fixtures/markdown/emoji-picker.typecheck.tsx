@@ -1,4 +1,4 @@
-import { EmojiPicker } from "../../../src/modules/emoji-picker/public.ui.ts";
+import { EmojiPicker } from "@/modules/emoji-picker/public.ui.ts";
 
 const emojis = ["🌙", "☀️"] as const;
 

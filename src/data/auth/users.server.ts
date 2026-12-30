@@ -1,5 +1,5 @@
 import { eq } from "drizzle-orm";
-import type { Db } from "../../modules/postgres/public.server.ts";
+import type { Db } from "@/modules/postgres/public.server.ts";
 import { publicUserColumns, users } from "./schema.server.ts";
 
 export function selectUsers(db: Db) {

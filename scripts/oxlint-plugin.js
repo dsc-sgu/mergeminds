@@ -1,6 +1,30 @@
 export default {
   meta: { name: "project" },
   rules: {
+    "no-deep-relative-imports": {
+      meta: {
+        type: "problem",
+        schema: [],
+        messages: {
+          deep: "Для импортов из src используйте @/, из tests — @tests/, из devtools — @devtools/",
+        },
+      },
+      create(context) {
+        function check({ source }) {
+          if (typeof source?.value === "string" && /^\.\.\/\.\.(?:\/|$)/.test(source.value)) {
+            context.report({ node: source, messageId: "deep" });
+          }
+        }
+
+        return {
+          ImportDeclaration: check,
+          ExportNamedDeclaration: check,
+          ExportAllDeclaration: check,
+          ImportExpression: check,
+          TSImportType: check,
+        };
+      },
+    },
     "max-unseparated-statements": {
       meta: {
         type: "suggestion",

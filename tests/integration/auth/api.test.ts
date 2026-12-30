@@ -3,14 +3,14 @@ import { RPCLink } from "@orpc/client/fetch";
 import type { RouterClient } from "@orpc/server";
 import { RPCHandler } from "@orpc/server/fetch";
 import { describe, expect, it, vi } from "vitest";
-import { clock } from "../../helpers/clock";
-import { isolatedDatabase, rollbackTest } from "../../helpers/database";
-import { api } from "../../../src/app/api.server.ts";
-import { createContext } from "../../../src/app/create-context.server.ts";
-import type { RequestContext } from "../../../src/app/request-context.server.ts";
-import { connect, type Db } from "../../../src/modules/postgres/public.server.ts";
-import { seedUsers } from "../../../src/use-cases/auth/seed-users.server.ts";
-import type { CookieAdapter } from "../../../src/presentation/auth/cookie.server.ts";
+import { clock } from "@tests/helpers/clock";
+import { isolatedDatabase, rollbackTest } from "@tests/helpers/database";
+import { api } from "@/app/api.server.ts";
+import { createContext } from "@/app/create-context.server.ts";
+import type { RequestContext } from "@/app/request-context.server.ts";
+import { connect, type Db } from "@/modules/postgres/public.server.ts";
+import { seedUsers } from "@/use-cases/auth/seed-users.server.ts";
+import type { CookieAdapter } from "@/presentation/auth/cookie.server.ts";
 
 const handler = new RPCHandler<RequestContext>(api);
 

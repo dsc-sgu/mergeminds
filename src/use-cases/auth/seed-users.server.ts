@@ -1,5 +1,5 @@
-import { insertUsers } from "../../data/auth/users.server.ts";
-import type { Db } from "../../modules/postgres/public.server.ts";
+import { insertUsers } from "@/data/auth/users.server.ts";
+import type { Db } from "@/modules/postgres/public.server.ts";
 
 export function seedUsers(db: Db, now: Date) {
   return insertUsers(db, [

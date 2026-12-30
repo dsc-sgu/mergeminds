@@ -1,5 +1,5 @@
 import { and, eq, gt } from "drizzle-orm";
-import type { Db } from "../../modules/postgres/public.server.ts";
+import type { Db } from "@/modules/postgres/public.server.ts";
 import { publicUserColumns, sessions, users } from "./schema.server.ts";
 
 export async function selectSessionUser(db: Db, tokenHash: Buffer, now: Date) {

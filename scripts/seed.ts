@@ -1,3 +1,5 @@
-import { seedDatabase } from "../src/app/seed.server.ts";
+import "./register-src.ts";
+
+const { seedDatabase } = await import("@/app/seed.server.ts");
 
 await seedDatabase();

@@ -1,11 +1,11 @@
 import { assert, expect, it } from "vitest";
-import { rollbackTest } from "../../helpers/database.ts";
-import { err } from "../../../src/domain/result.shared.ts";
-import { SESSION_DURATION_SECONDS } from "../../../src/domain/auth/session-duration.shared.ts";
-import { listUsers } from "../../../src/use-cases/auth/list-users.server.ts";
-import { login } from "../../../src/use-cases/auth/login.server.ts";
-import { resolveSession } from "../../../src/use-cases/auth/resolve-session.server.ts";
-import { seedUsers } from "../../../src/use-cases/auth/seed-users.server.ts";
+import { rollbackTest } from "@tests/helpers/database.ts";
+import { err } from "@/domain/result.shared.ts";
+import { SESSION_DURATION_SECONDS } from "@/domain/auth/session-duration.shared.ts";
+import { listUsers } from "@/use-cases/auth/list-users.server.ts";
+import { login } from "@/use-cases/auth/login.server.ts";
+import { resolveSession } from "@/use-cases/auth/resolve-session.server.ts";
+import { seedUsers } from "@/use-cases/auth/seed-users.server.ts";
 
 it("неудачный вход сохраняет текущую сессию до истечения срока", () =>
   rollbackTest("read committed", async ({ db, now }) => {

@@ -1,9 +1,9 @@
-import { err, ok } from "../../../src/domain/result.shared.ts";
+import { err, ok } from "@/domain/result.shared.ts";
 import { expect, it } from "vitest";
 import { sql } from "drizzle-orm";
-import { joinCourse } from "../../../src/use-cases/courses/join.server.ts";
-import { rollbackTest } from "../../helpers/database";
-import { now, settings, setup, setupCourse, withDatabase } from "../../fixtures/courses";
+import { joinCourse } from "@/use-cases/courses/join.server.ts";
+import { rollbackTest } from "@tests/helpers/database";
+import { now, settings, setup, setupCourse, withDatabase } from "@tests/fixtures/courses";
 
 it("несуществующий курс недоступен для чтения и изменений", () =>
   rollbackTest("repeatable read", async ({ db }) => {

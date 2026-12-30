@@ -1,10 +1,10 @@
-import { ok } from "../../../src/domain/result.shared.ts";
+import { ok } from "@/domain/result.shared.ts";
 import { expect, it } from "vitest";
 import { sql } from "drizzle-orm";
-import { joinCourse } from "../../../src/use-cases/courses/join.server.ts";
-import { rollbackTest } from "../../helpers/database";
-import { clock } from "../../helpers/clock";
-import { now, settings, setup, setupCourse, withDatabase } from "../../fixtures/courses";
+import { joinCourse } from "@/use-cases/courses/join.server.ts";
+import { rollbackTest } from "@tests/helpers/database";
+import { clock } from "@tests/helpers/clock";
+import { now, settings, setup, setupCourse, withDatabase } from "@tests/fixtures/courses";
 
 it("создание курса записывает автора и время курса, первой подгруппы и участия", () =>
   withDatabase(async (database) => {

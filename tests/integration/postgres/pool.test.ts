@@ -1,9 +1,9 @@
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { once } from "node:events";
 import { describe, expect, it, vi } from "vitest";
-import { isolatedDatabase } from "../../helpers/database";
-import { createLogger } from "../../../src/modules/logging/public.server.ts";
-import { connect } from "../../../src/modules/postgres/public.server.ts";
+import { isolatedDatabase } from "@tests/helpers/database";
+import { createLogger } from "@/modules/logging/public.server.ts";
+import { connect } from "@/modules/postgres/public.server.ts";
 
 describe("postgres: пул соединений и миграции", () => {
   it("повторное применение миграций не выполняет SQL заново", async () => {

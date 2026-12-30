@@ -1,5 +1,5 @@
 import { expectMarkdown, expectSelection } from "../helpers/markdown";
-import { connect } from "../../src/modules/postgres/public.server.ts";
+import { connect } from "@/modules/postgres/public.server.ts";
 import type { Locator, Page } from "@playwright/test";
 import { activateMutation, test, expect } from "../helpers/network";
 

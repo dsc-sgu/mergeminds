@@ -3,11 +3,11 @@ import { schemaResolver, useForm } from "@mantine/form";
 import { useBlocker, useNavigate } from "@tanstack/react-router";
 import { Button, Group, Input, Stack, Text, TextInput } from "@mantine/core";
 import { ORPCError } from "@orpc/client";
-import { settings, type Settings } from "../../domain/courses/course.shared.ts";
-import { lengthOf } from "../../domain/text.shared.ts";
+import { settings, type Settings } from "@/domain/courses/course.shared.ts";
+import { lengthOf } from "@/domain/text.shared.ts";
 import { useCreateCourse, useSaveSettings } from "./mutations.ui.ts";
-import { MarkdownEditor } from "../../modules/markdown/public.ui.ts";
-import { EmojiPicker } from "../../modules/emoji-picker/public.ui.ts";
+import { MarkdownEditor } from "@/modules/markdown/public.ui.ts";
+import { EmojiPicker } from "@/modules/emoji-picker/public.ui.ts";
 import { notifySuccess } from "./notices.ui.ts";
 
 export function useCourseEditor(initialValues: Settings) {

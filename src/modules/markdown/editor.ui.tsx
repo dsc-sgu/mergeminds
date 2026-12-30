@@ -8,7 +8,7 @@ import {
   ListNumbersIcon,
 } from "@phosphor-icons/react";
 import { useTextEditing } from "./use-text-editing.ui.ts";
-import { lengthOf } from "../../domain/text.shared.ts";
+import { lengthOf } from "@/domain/text.shared.ts";
 import { Markdown } from "./markdown.ui.tsx";
 
 const formats = [
