@@ -3,11 +3,11 @@ import { useDisclosure } from "@mantine/hooks";
 import { Alert, Button, Divider, Group, Stack, Text, TextInput, Title } from "@mantine/core";
 import { ORPCError } from "@orpc/client";
 import type { ActiveStatus } from "@/domain/courses/course.shared.ts";
-import type { ManageableCourse } from "./client.ui.ts";
-import { CourseConfirmation } from "./confirmation.ui.tsx";
+import type { ManageableCourse } from "../client.ui.ts";
+import { CourseConfirmation } from "../shared/confirmation.ui.tsx";
 import { CourseForm } from "./form.ui.tsx";
 import { useIsSettingsMutating, useSetStatus, useDeleteCourse } from "./mutations.ui.ts";
-import { notifySuccess } from "./notices.ui.ts";
+import { notifySuccess } from "../shared/notices.ui.ts";
 import { useCourseSettings, type ConflictAction } from "./use-course-settings.ui.ts";
 
 export function CourseSettings({ course }: { course: ManageableCourse }) {

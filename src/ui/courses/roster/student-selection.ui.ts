@@ -1,6 +1,6 @@
 import { useEffect, useReducer } from "react";
-import type { CourseOutputs } from "./client.ui.ts";
-import { notifySelectionCleared } from "./notices.ui.ts";
+import type { CourseOutputs } from "../client.ui.ts";
+import { notifySelectionCleared } from "../shared/notices.ui.ts";
 
 type Roster = CourseOutputs["roster"];
 type Students = Roster["students"];

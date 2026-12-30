@@ -2,8 +2,8 @@ import { createFileRoute } from "@tanstack/react-router";
 import { rosterQuery } from "../ui/courses/client.ui.ts";
 import { z } from "zod";
 import { urlId } from "../ui/url-id.ui.ts";
-import type { GroupFilterValue } from "../ui/courses/student-selection.ui.ts";
-import { Students } from "../ui/courses/students.ui.tsx";
+import type { GroupFilterValue } from "../ui/courses/roster/student-selection.ui.ts";
+import { Students } from "../ui/courses/roster/students.ui.tsx";
 import { handleCourseLoadError } from "./_authenticated.courses.$courseId.tsx";
 import { useManageableCourse } from "./_authenticated.courses.$courseId._management.tsx";
 

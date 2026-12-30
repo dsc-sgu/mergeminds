@@ -14,10 +14,10 @@ import {
   Text,
 } from "@mantine/core";
 import { DotsThreeIcon } from "@phosphor-icons/react";
-import { CourseConfirmation } from "./confirmation.ui.tsx";
+import { CourseConfirmation } from "../shared/confirmation.ui.tsx";
 import { useStudentMutations } from "./roster-mutations.ui.ts";
-import { notifySuccess } from "./notices.ui.ts";
-import { rosterQuery, type CourseOutputs } from "./client.ui.ts";
+import { notifySuccess } from "../shared/notices.ui.ts";
+import { rosterQuery, type CourseOutputs } from "../client.ui.ts";
 import { type GroupFilterValue, useStudentSelection } from "./student-selection.ui.ts";
 import { MemberIdentity } from "./member-identity.ui.tsx";
 import { Groups } from "./groups.ui.tsx";

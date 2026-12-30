@@ -8,7 +8,7 @@ import { lengthOf } from "@/domain/text.shared.ts";
 import { useCreateCourse, useSaveSettings } from "./mutations.ui.ts";
 import { MarkdownEditor } from "@/modules/markdown/public.ui.ts";
 import { EmojiPicker } from "@/modules/emoji-picker/public.ui.ts";
-import { notifySuccess } from "./notices.ui.ts";
+import { notifySuccess } from "../shared/notices.ui.ts";
 
 export function useCourseEditor(initialValues: Settings) {
   const form = useForm<Settings>({

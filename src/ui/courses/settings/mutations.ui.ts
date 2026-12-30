@@ -1,27 +1,10 @@
 import { ORPCError } from "@orpc/client";
 import { useIsMutating, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { invalidateCourse, invalidateCourseList, removeCourse } from "./cache.ui.ts";
-import { type CourseInputs, rpc, settingsMutationKey } from "./client.ui.ts";
-import { notifyError, notifySuccess } from "./notices.ui.ts";
-
-export function reportError(error: unknown) {
-  const code = error instanceof ORPCError ? error.code : undefined;
-
-  switch (code) {
-    case "STALE_COURSE":
-      // Форма предлагает сохранить черновик перед загрузкой актуальной версии.
-      return;
-    case "FORBIDDEN":
-      return notifyError("Нет доступа");
-    case "NOT_FOUND":
-      return notifyError("Курс не найден");
-    default:
-      console.error(error);
-
-      return notifyError("Не удалось сохранить изменения");
-  }
-}
+import { invalidateCourse, invalidateCourseList, removeCourse } from "../cache.ui.ts";
+import { type CourseInputs, rpc, settingsMutationKey } from "../client.ui.ts";
+import { notifyError, notifySuccess } from "../shared/notices.ui.ts";
+import { reportError } from "../shared/report-error.ui.ts";
 
 export function useCreateCourse() {
   const cache = useQueryClient();
