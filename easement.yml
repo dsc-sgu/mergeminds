@@ -6,7 +6,13 @@ accept_augmentations:
 components:
   config: { in: src/modules/config, public: ["src/modules/config/**/public.*"] }
   logging: { in: src/modules/logging, public: ["src/modules/logging/**/public.*"] }
-  postgres: { in: src/modules/postgres, public: ["src/modules/postgres/**/public.*"] }
+  result: { in: src/modules/result, public: [src/modules/result/public.shared.ts] }
+  transaction: { in: src/use-cases/support/transaction.server.ts, priority: 2 }
+  postgres:
+    in: src/modules/postgres
+    public: [src/modules/postgres/public.server.ts]
+    surfaces:
+      raw_transaction: { in: src/modules/postgres/transaction.server.ts, importers: [transaction] }
   rpc_client: { in: src/modules/rpc-client, public: ["src/modules/rpc-client/**/public.*"] }
   session_token:
     { in: src/modules/session-token, public: ["src/modules/session-token/**/public.*"] }
@@ -63,6 +69,8 @@ rules:
   node_alias: { may_depend_on: [] }
   config: { may_depend_on: [] }
   logging: { may_depend_on: [] }
+  result: { may_depend_on: [] }
+  transaction: { may_depend_on: [postgres, result] }
   postgres: { may_depend_on: [logging] }
   rpc_client: { may_depend_on: [] }
   session_token: { may_depend_on: [] }
@@ -76,6 +84,7 @@ rules:
     may_depend_on:
       [
         bindings,
+        result,
         use_cases,
         rpc_client,
         brand,
@@ -112,19 +121,32 @@ rules:
     forbid_external: *database_packages
     forbid_symbol: *database_operations
   bindings: { may_depend_on: [use_cases, use_case_support, postgres] }
-  use_case_support: { may_depend_on: [data, postgres, domain_shared] }
+  use_case_support:
+    may_depend_on: [data, postgres, domain_shared, result, transaction]
+    forbid_symbol: &direct_transactions
+      - drizzle-orm.PgAsyncDatabase.transaction
+      - drizzle-orm.PgAsyncTransaction.transaction
   use_cases:
-    {
-      may_depend_on:
-        [use_case_support, domain, domain_shared, data, postgres, logging, session_token],
-    }
+    may_depend_on:
+      [
+        use_case_support,
+        transaction,
+        result,
+        domain,
+        domain_shared,
+        data,
+        postgres,
+        logging,
+        session_token,
+      ]
+    forbid_symbol: *direct_transactions
   domain: { may_depend_on: [domain_shared], forbid_external: *database_packages }
   domain_shared: { may_depend_on: [] }
-  data: { may_depend_on: [postgres, domain_shared] }
+  data: { may_depend_on: [result, postgres, domain_shared] }
   app:
     { may_depend_on: [bindings, presentation, use_cases, config, logging, postgres, domain_shared] }
   test_helpers: { may_depend_on: [postgres] }
-  data_tests: { may_depend_on: [data, postgres, domain_shared, test_helpers] }
+  data_tests: { may_depend_on: [data, result, postgres, domain_shared, test_helpers] }
   tests:
     may_depend_on:
       [
@@ -138,8 +160,10 @@ rules:
         presentation,
         app,
         bindings,
+        result,
         use_cases,
         use_case_support,
+        transaction,
         domain_shared,
         test_helpers,
       ]
@@ -147,12 +171,31 @@ rules:
   devtools:
     {
       may_depend_on:
-        [data, domain_shared, postgres, presentation, use_cases, use_case_support, node_alias],
+        [
+          data,
+          result,
+          domain_shared,
+          postgres,
+          presentation,
+          use_cases,
+          use_case_support,
+          node_alias,
+        ],
     }
   devtools_tests:
     {
       may_depend_on:
-        [devtools, bindings, use_cases, test_helpers, postgres, data, domain_shared, presentation],
+        [
+          devtools,
+          result,
+          bindings,
+          use_cases,
+          test_helpers,
+          postgres,
+          data,
+          domain_shared,
+          presentation,
+        ],
     }
   vite_config: { may_depend_on: [devtools] }
   tooling: { may_depend_on: [config, logging, postgres, app, node_alias] }

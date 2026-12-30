@@ -1,7 +1,7 @@
 import { describe, expect, expectTypeOf, test } from "vitest";
-import { err, ok, type Result } from "@/domain/result.shared.ts";
+import { err, ok, type Result } from "@/modules/result/public.shared.ts";
 import type { Db } from "@/modules/postgres/public.server.ts";
-import { inResultTransaction } from "@/use-cases/support/result-transaction.server.ts";
+import { inTransaction } from "@/use-cases/support/transaction.server.ts";
 import { isolatedDatabase } from "@tests/helpers/database";
 
 const it = test.extend("db", async ({ onTestFinished }) => {
@@ -19,9 +19,46 @@ async function entries(db: Db) {
   return rows;
 }
 
-describe("inResultTransaction", () => {
+describe("inTransaction", () => {
+  for (const value of [42, null]) {
+    it(`фиксирует запись при возврате ${value}`, async ({ db }) => {
+      const result = await inTransaction(db, async (tx) => {
+        await tx.execute("insert into entries values (1)");
+
+        return value;
+      });
+
+      expect(result).toBe(value);
+      expect(await entries(db)).toEqual([{ id: 1 }]);
+    });
+  }
+
+  it("фиксирует запись без возвращаемого значения", async ({ db }) => {
+    const result = await inTransaction(db, async (tx) => {
+      await tx.execute("insert into entries values (1)");
+    });
+
+    expectTypeOf(result).toEqualTypeOf<void>();
+    expect(result).toBeUndefined();
+    expect(await entries(db)).toEqual([{ id: 1 }]);
+  });
+
+  it("фиксирует запись при возврате объекта без маркера с полями отказа", async ({ db }) => {
+    const value = { success: false, error: { code: "CONFLICT" } } as const;
+
+    const result = await inTransaction(db, async (tx) => {
+      await tx.execute("insert into entries values (1)");
+
+      return value;
+    });
+
+    expectTypeOf(result).toEqualTypeOf<typeof value>();
+    expect(result).toBe(value);
+    expect(await entries(db)).toEqual([{ id: 1 }]);
+  });
+
   it("при ok фиксирует запись и возвращает значение", async ({ db }) => {
-    const result = await inResultTransaction(db, async (tx) => {
+    const result = await inTransaction(db, async (tx) => {
       await tx.execute("insert into entries values (1)");
 
       return ok(1);
@@ -34,7 +71,7 @@ describe("inResultTransaction", () => {
   it("при err откатывает запись и возвращает тот же отказ", async ({ db }) => {
     const failure = err({ code: "CONFLICT", id: 2 });
 
-    const result = await inResultTransaction(db, async (tx) => {
+    const result = await inTransaction(db, async (tx) => {
       await tx.execute("insert into entries values (2)");
 
       return failure;
@@ -44,11 +81,24 @@ describe("inResultTransaction", () => {
     expect(await entries(db)).toEqual([]);
   });
 
+  it("откатывает запись при возврате копии err через spread", async ({ db }) => {
+    const copy = { ...err({ code: "CONFLICT" }) };
+
+    const result = await inTransaction(db, async (tx) => {
+      await tx.execute("insert into entries values (2)");
+
+      return copy;
+    });
+
+    expect(result).toBe(copy);
+    expect(await entries(db)).toEqual([]);
+  });
+
   it("при исключении откатывает запись и пробрасывает ту же ошибку", async ({ db }) => {
     const exception = new Error("failure");
 
     await expect(
-      inResultTransaction(db, async (tx) => {
+      inTransaction(db, async (tx) => {
         await tx.execute("insert into entries values (3)");
 
         throw exception;
@@ -60,7 +110,7 @@ describe("inResultTransaction", () => {
 
   it("пробрасывает ошибку PostgreSQL 23505 и откатывает запись", async ({ db }) => {
     await expect(
-      inResultTransaction(db, async (tx) => {
+      inTransaction(db, async (tx) => {
         await tx.execute("insert into entries values (1)");
         await tx.execute("insert into entries values (1)");
 
@@ -72,7 +122,7 @@ describe("inResultTransaction", () => {
   });
 
   it("применяет режим чтения и уровень изоляции", async ({ db }) => {
-    const result = await inResultTransaction(
+    const result = await inTransaction(
       db,
       async (tx) => {
         const { rows } = await tx.execute<{ isolation: string; readonly: string }>(
@@ -91,7 +141,7 @@ describe("inResultTransaction", () => {
     await db.transaction(async (outer) => {
       await outer.execute("insert into entries values (1)");
 
-      const result = await inResultTransaction(outer, async (tx) => {
+      const result = await inTransaction(outer, async (tx) => {
         await tx.execute("insert into entries values (2)");
 
         return err({ code: "CANCELLED" });
@@ -106,9 +156,9 @@ describe("inResultTransaction", () => {
 
   it("сохраняет типы number, void, кода и данных отказа", () => {
     const withValue = (db: Db, conflict: boolean) =>
-      inResultTransaction(db, async () => (conflict ? err({ code: "CONFLICT", id: 2 }) : ok(1)));
+      inTransaction(db, async () => (conflict ? err({ code: "CONFLICT", id: 2 }) : ok(1)));
     const withoutValue = (db: Db, cancelled: boolean) =>
-      inResultTransaction(db, async () => (cancelled ? err({ code: "CANCELLED" }) : ok()));
+      inTransaction(db, async () => (cancelled ? err({ code: "CANCELLED" }) : ok()));
 
     expectTypeOf(withValue).returns.toEqualTypeOf<
       Promise<Result<number, { readonly code: "CONFLICT"; readonly id: 2 }>>

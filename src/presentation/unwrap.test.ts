@@ -1,5 +1,5 @@
 import { expect, expectTypeOf, it } from "vitest";
-import { err, ok, type Result } from "../domain/result.shared.ts";
+import { err, ok, type Result } from "../modules/result/public.shared.ts";
 import { unwrap } from "./unwrap.server.ts";
 
 const errors = { NOT_FOUND: () => new Error("Курс не найден") };

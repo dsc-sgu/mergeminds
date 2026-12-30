@@ -1,4 +1,4 @@
-import { err, ok, type Result } from "@/domain/result.shared.ts";
+import { err, ok, type Result } from "@/modules/result/public.shared.ts";
 import { inArray, and, eq, ne, or } from "drizzle-orm";
 import { isPostgresError, type Db, type Transaction } from "@/modules/postgres/public.server.ts";
 import {

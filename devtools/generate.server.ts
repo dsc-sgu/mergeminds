@@ -3,7 +3,7 @@ import { count, eq, sql } from "drizzle-orm";
 import { users } from "../src/data/auth/schema.server.ts";
 import { members } from "../src/data/courses/schema.server.ts";
 import { listGroups } from "../src/data/courses/queries.server.ts";
-import { ok, err } from "../src/domain/result.shared.ts";
+import { ok, err } from "../src/modules/result/public.shared.ts";
 import { connect } from "../src/modules/postgres/public.server.ts";
 import { resolveSession } from "../src/use-cases/auth/resolve-session.server.ts";
 import { createCourseUpdater } from "../src/use-cases/courses/support/course-access.server.ts";

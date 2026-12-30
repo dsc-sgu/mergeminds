@@ -1,4 +1,4 @@
-import type { Failure, Success } from "../domain/result.shared.ts";
+import type { Failure, Success } from "../modules/result/public.shared.ts";
 
 export function unwrap<S extends Success<unknown>, E extends string>(
   result: S | Failure<{ code: E }>,

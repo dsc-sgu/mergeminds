@@ -1,10 +1,10 @@
-import { err, ok, type Result } from "@/domain/result.shared.ts";
+import { err, ok, type Result } from "@/modules/result/public.shared.ts";
 import type { User } from "@/domain/auth/user.shared.ts";
 import { SESSION_DURATION_SECONDS } from "@/domain/auth/session-duration.shared.ts";
 import { createSessionToken, hashSessionToken } from "@/modules/session-token/public.server.ts";
 import { deleteSession, insertSession } from "@/data/auth/sessions.server.ts";
 import { selectUser } from "@/data/auth/users.server.ts";
-import { inResultTransaction } from "@/use-cases/support/result-transaction.server.ts";
+import { inTransaction } from "@/use-cases/support/transaction.server.ts";
 import type { Db } from "@/modules/postgres/public.server.ts";
 
 export function login(
@@ -13,7 +13,7 @@ export function login(
   previousToken: string | undefined,
   now: () => Date,
 ): Promise<Result<{ user: User; token: string }, { code: "NOT_FOUND" }>> {
-  return inResultTransaction(db, async (tx) => {
+  return inTransaction(db, async (tx) => {
     const user = await selectUser(tx, userId);
 
     if (!user) {

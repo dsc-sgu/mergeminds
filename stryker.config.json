@@ -7,6 +7,7 @@
     "src/{domain,use-cases,data,app,modules,presentation,api,ui}/**/*.ts",
     "!src/**/*.{test,spec,d}.ts",
     "!src/modules/**/public.*.ts",
+    "src/modules/result/public.shared.ts",
     "!src/modules/navigation/types.shared.ts",
     "!src/domain/auth/user.shared.ts",
     "!src/data/audit.server.ts"

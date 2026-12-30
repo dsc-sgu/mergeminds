@@ -1,4 +1,4 @@
-import { err, ok, type Result } from "../domain/result.shared.ts";
+import { err, ok, type Result } from "../modules/result/public.shared.ts";
 import { and, eq, type ColumnType } from "drizzle-orm";
 import type { PgColumn, PgColumnBaseConfig, PgTable, PgUpdateSetSource } from "drizzle-orm/pg-core";
 import type { Transaction } from "../modules/postgres/public.server.ts";

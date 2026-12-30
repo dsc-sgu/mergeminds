@@ -34,7 +34,12 @@ Single-context: one `GLOSSARY.md` and `docs/adr/` at the repo root. Documentatio
 использовать `T | null` (`resolveSession`). Если оно мешает выполнить операцию
 (`login`) или возможны другие предметные отказы (`joinCourse`), использовать
 `Result<T, E>`. Не вводить `Result<T, never>`. Неожиданные ошибки пробрасывать.
-Для транзакций с `Result` использовать `inResultTransaction`: она откатывает запись при `err`.
+В юзкейсах открывать транзакции только через `inTransaction` из
+`src/use-cases/support/transaction.server.ts`. Она откатывает запись при
+исключении или возврате `err`, остальные значения фиксируют изменения.
+Создавать результаты через `ok` и `err` из `src/modules/result/public.shared.ts`.
+Литерал с теми же полями и объект после JSON-десериализации не имеют маркера
+`Result` и не вызывают откат.
 
 В `Result<T, E>` передавать ошибки объектами со строковым полем `code`,
 например `err({ code: "STALE_COURSE" })`. Для успеха без данных использовать
