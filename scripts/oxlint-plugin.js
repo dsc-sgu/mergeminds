@@ -1,3 +1,5 @@
+import { posix } from "node:path";
+
 export default {
   meta: { name: "project" },
   rules: {
@@ -11,7 +13,13 @@ export default {
       },
       create(context) {
         function check({ source }) {
-          if (typeof source?.value === "string" && /^\.\.\/\.\.(?:\/|$)/.test(source.value)) {
+          const path = source?.value;
+
+          if (typeof path !== "string" || !/^\.\.?\//.test(path)) {
+            return;
+          }
+
+          if (/^\.\.\/\.\.(?:\/|$)/.test(posix.normalize(path))) {
             context.report({ node: source, messageId: "deep" });
           }
         }

@@ -4,6 +4,7 @@ import { spawnSync } from "node:child_process";
 
 const probes = [
   ...[
+    'import ".././../domain/id.shared.ts";',
     'import "../../domain/id.shared.ts";',
     'export type User = import("../../../src/domain/auth/user.shared.ts").User;',
     'import type { User } from "../../../src/domain/auth/user.shared.ts"; export type { User };',
