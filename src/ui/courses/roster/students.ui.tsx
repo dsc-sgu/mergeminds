@@ -1,4 +1,5 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { PrototypeActions } from "./prototype-context.ui.ts";
+import { useContext, useLayoutEffect, useRef, useState } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import {
@@ -78,6 +79,29 @@ export function Students({ courseId, groupId, onGroupSelect }: GroupFilter & { c
   }
 
   return (
+    <StudentsView
+      courseId={courseId}
+      roster={roster}
+      groupId={activeGroupId}
+      onGroupSelect={onGroupSelect}
+      isPending={isPending}
+      isMoving={moveStudents.isPending}
+      onMove={move}
+      onRemove={remove}
+    />
+  );
+}
+
+export function StudentsView({
+  courseId,
+  roster,
+  groupId,
+  onGroupSelect,
+  ...operations
+}: GroupFilter & { courseId: bigint } & Omit<StudentListProps, "activeGroupId">) {
+  const activeGroupId = groupId;
+
+  return (
     <Stack className="course-students" gap="lg">
       <Groups
         courseId={courseId}
@@ -85,18 +109,19 @@ export function Students({ courseId, groupId, onGroupSelect }: GroupFilter & { c
         activeGroupId={activeGroupId}
         onGroupSelect={onGroupSelect}
       />
-      <StudentList
-        key={groupId}
-        roster={roster}
-        activeGroupId={activeGroupId}
-        isPending={isPending}
-        isMoving={moveStudents.isPending}
-        onMove={move}
-        onRemove={remove}
-      />
+      <StudentList key={groupId} roster={roster} activeGroupId={activeGroupId} {...operations} />
     </Stack>
   );
 }
+
+type StudentListProps = {
+  roster: CourseRoster;
+  activeGroupId: GroupFilterValue;
+  isPending: boolean;
+  isMoving: boolean;
+  onMove: (rows: StudentRows, to: bigint, clearSelection: () => void) => void;
+  onRemove: (rows: StudentRows, clearSelection: () => void, closeDialog: () => void) => void;
+};
 
 function StudentList({
   roster,
@@ -105,14 +130,7 @@ function StudentList({
   isMoving,
   onMove,
   onRemove,
-}: {
-  roster: CourseRoster;
-  activeGroupId: GroupFilterValue;
-  isPending: boolean;
-  isMoving: boolean;
-  onMove: (rows: StudentRows, to: bigint, clearSelection: () => void) => void;
-  onRemove: (rows: StudentRows, clearSelection: () => void, closeDialog: () => void) => void;
-}) {
+}: StudentListProps) {
   const {
     table,
     transfer,
@@ -240,6 +258,7 @@ function StudentTable({
   move: (students: StudentRows, groupId: bigint) => void;
   onRemove: (students: StudentRows) => void;
 }) {
+  const demo = useContext(PrototypeActions);
   const { body, items, top, bottom, measureElement } = useVirtualStudentRows(visible);
   const names = new Map(groups.map((group) => [group.id, group.name]));
 
@@ -304,6 +323,14 @@ function StudentTable({
                       </ActionIcon>
                     </Menu.Target>
                     <Menu.Dropdown onClick={(e) => e.stopPropagation()}>
+                      {demo?.promote && (
+                        <Menu.Item onClick={() => demo.promote?.(student.email)}>
+                          Назначить преподавателем
+                          <Text size="xs" c="dimmed">
+                            Покинет подгруппу и получит права преподавателя
+                          </Text>
+                        </Menu.Item>
+                      )}
                       {groups
                         .filter((g) => g.id !== student.groupId)
                         .map((g) => (
@@ -321,7 +348,20 @@ function StudentTable({
                         onClick={() => onRemove([student])}
                       >
                         Исключить из курса
+                        {demo && (
+                          <Text size="xs" c="dimmed">
+                            Сможет вернуться по ссылке
+                          </Text>
+                        )}
                       </Menu.Item>
+                      {demo && (
+                        <Menu.Item color="red" onClick={() => demo.block(student.email)}>
+                          Заблокировать
+                          <Text size="xs" c="dimmed">
+                            Не сможет вернуться до разблокировки
+                          </Text>
+                        </Menu.Item>
+                      )}
                     </Menu.Dropdown>
                   </Menu>
                 </Table.Td>
@@ -409,6 +449,8 @@ function RemoveStudentsDialog({
   onCancel: () => void;
   onConfirm: () => void;
 }) {
+  const demo = useContext(PrototypeActions);
+
   return (
     <CourseConfirmation
       title="Исключить из курса"
@@ -421,7 +463,10 @@ function RemoveStudentsDialog({
           <MemberIdentity person={s} key={s.id} />
         ))}
       </Stack>
-      <Text mt="md">Доступ к курсу закроется. Учебные данные сохранятся.</Text>
+      <Text mt="md">
+        Доступ к курсу закроется. Учебные данные сохранятся.
+        {demo && " Вернуться можно по действующей ссылке."}
+      </Text>
     </CourseConfirmation>
   );
 }

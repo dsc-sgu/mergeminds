@@ -15,6 +15,7 @@ import "./sidebar.css";
 
 export type SidebarProps = {
   path: string;
+  homeHref?: string;
   courses: readonly NavigationCourse[];
   currentCourseId?: string;
   renderCourseBranch: (course: NavigationCourse, heading: ReactNode) => ReactNode;
@@ -28,6 +29,7 @@ export type SidebarProps = {
 };
 
 export function Sidebar({
+  homeHref = "/",
   path,
   courses,
   currentCourseId,
@@ -52,16 +54,11 @@ export function Sidebar({
   return (
     <div className="mm-sidebar">
       {!drawer && (
-        <Link activeOptions={{ exact: true }} to="/" className="mm-brand">
+        <Link activeOptions={{ exact: true }} to={homeHref} className="mm-brand">
           <Brand compact />
         </Link>
       )}
-      <Link
-        activeOptions={{ exact: true }}
-        to="/"
-        className={`mm-nav-item${path === "/" ? " active" : ""}`}
-        aria-current={path === "/" ? "page" : undefined}
-      >
+      <Link activeOptions={{ exact: true }} to={homeHref} className="mm-nav-item">
         <BooksIcon size={18} />
         Мои курсы
       </Link>

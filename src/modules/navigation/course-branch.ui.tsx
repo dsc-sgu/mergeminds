@@ -4,6 +4,8 @@ import { ActionIcon, Loader, Tooltip } from "@mantine/core";
 import {
   ArrowClockwiseIcon,
   ClockCounterClockwiseIcon,
+  ChalkboardTeacherIcon,
+  ProhibitIcon,
   GearSixIcon,
   ListChecksIcon,
   UsersIcon,
@@ -16,6 +18,8 @@ const icons = {
   tasks: ListChecksIcon,
   attempts: ClockCounterClockwiseIcon,
   members: UsersIcon,
+  teachers: ChalkboardTeacherIcon,
+  blocks: ProhibitIcon,
   settings: GearSixIcon,
 };
 

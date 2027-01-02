@@ -95,6 +95,7 @@ test("мобильная панель закрывается крестиком"
   const drawer = page.getByRole("dialog");
 
   await expect(drawer).toBeVisible();
+  await expect(drawer.getByRole("link", { name: "MergeMinds" })).toHaveAttribute("href", "/");
   await drawer.getByRole("button", { name: "Закрыть навигацию" }).click();
 
   await expect(drawer).toBeHidden();
@@ -109,8 +110,17 @@ test("при переходах остаются раскрытыми тольк
   const project = sidebar.getByRole("link", { name: /^Командный проект/ });
   const expanded = sidebar.getByRole("button", { expanded: true });
 
+  const home = sidebar.getByRole("link", { name: "Мои курсы" });
+
+  await expect(home).toHaveAttribute("href", "/");
+  await expect(home).toHaveAttribute("aria-current", "page");
+  await expect(home).toHaveClass(/\bactive\b/);
+
   await python.click();
   await expect(page).toHaveURL(/courses\/1$/);
+  await expect(home).not.toHaveAttribute("aria-current", "page");
+  await expect(home).not.toHaveClass(/\bactive\b/);
+
   await project.click();
   await expect(page).toHaveURL(/courses\/2$/);
   await expect(expanded).toHaveCount(1);
