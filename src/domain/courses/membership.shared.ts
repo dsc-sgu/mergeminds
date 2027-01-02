@@ -2,7 +2,7 @@ import type { JoinParticipation, Participation } from "./course.shared.ts";
 
 type Role = Participation["role"];
 
-const permissions = {
+const allowedActorsByOperation = {
   findByEmail: ["owner"],
   appointTeacher: ["owner"],
   demoteTeacher: ["owner"],
@@ -12,21 +12,24 @@ const permissions = {
   leave: ["teacher", "student"],
 } satisfies Record<string, Role[]>;
 
-const removalAndBanPermissions: Record<Role, readonly Role[]> = {
+// Кого можно исключить или заблокировать → кто вправе это сделать.
+const allowedActorsByTargetRole: Record<Role, readonly Role[]> = {
   owner: [],
   teacher: ["owner"],
   student: ["owner", "teacher"],
 };
 
-type Operation = { type: keyof typeof permissions } | { type: "remove" | "ban"; targetRole: Role };
+type Operation =
+  | { type: keyof typeof allowedActorsByOperation }
+  | { type: "remove" | "ban"; targetRole: Role };
 
-export function canPerform(role: Role | null, operation: Operation): boolean {
-  const allowed =
+export function canPerform(actorRole: Role | null, operation: Operation): boolean {
+  const allowedActors =
     operation.type === "remove" || operation.type === "ban"
-      ? removalAndBanPermissions[operation.targetRole]
-      : permissions[operation.type];
+      ? allowedActorsByTargetRole[operation.targetRole]
+      : allowedActorsByOperation[operation.type];
 
-  return allowed.some((allowedRole) => allowedRole === role);
+  return allowedActors.some((role) => role === actorRole);
 }
 
 type MembershipState = Role | "none" | "banned";
