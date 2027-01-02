@@ -1,12 +1,13 @@
 import { pgTable, bigint, timestamp, text, index, customType } from "drizzle-orm/pg-core";
 import { identity } from "../identity.server.ts";
 
+const citext = customType<{ data: string }>({ dataType: () => "citext" });
 const bytea = customType<{ data: Buffer; driverData: Buffer }>({ dataType: () => "bytea" });
 
 export const users = pgTable("users", {
   id: identity(),
   fullName: text("full_name").notNull(),
-  email: text().notNull().unique(),
+  email: citext().notNull().unique(),
   keycloakSubject: text("keycloak_subject").unique(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),

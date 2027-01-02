@@ -9,7 +9,7 @@ type DatabaseTestContext = {
 
 const baseUrl = () => process.env.TEST_DATABASE_URL ?? "postgres://mm:mm@127.0.0.1:54329/mm";
 
-export async function isolatedDatabase(label: string) {
+export async function isolatedDatabase(label: string, schema: "current" | "empty" = "current") {
   const url = new URL(baseUrl());
   const name = `mm_test_${process.pid}_${label}_${crypto.randomUUID().replaceAll("-", "")}`;
   const admin = connect(baseUrl());
@@ -19,7 +19,9 @@ export async function isolatedDatabase(label: string) {
     throw new Error("Run via Vitest global setup");
   }
 
-  await admin.pool.query(`CREATE DATABASE "${name}" TEMPLATE "${template}"`);
+  await admin.pool.query(
+    `CREATE DATABASE "${name}" TEMPLATE "${schema === "empty" ? "template0" : template}"`,
+  );
 
   url.pathname = `/${name}`;
 

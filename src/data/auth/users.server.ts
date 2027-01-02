@@ -15,3 +15,9 @@ export async function selectUser(db: Db, id: bigint) {
 export async function insertUsers(db: Db, entries: (typeof users.$inferInsert)[]) {
   await db.insert(users).values(entries).onConflictDoNothing({ target: users.email });
 }
+
+export async function selectUserByEmail(db: Db, email: string) {
+  const [user] = await db.select(publicUserColumns).from(users).where(eq(users.email, email));
+
+  return user ?? null;
+}
