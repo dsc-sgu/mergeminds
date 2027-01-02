@@ -9,6 +9,7 @@ import {
   Group,
   Menu,
   Modal,
+  NumberInput,
   Paper,
   Select,
   Stack,
@@ -41,6 +42,34 @@ const initialGroups = ["101", "102", "103"].map((name, i) => ({ id: BigInt(i + 1
 const variants = { A: "Вкладки", B: "Боковая панель", C: "Секции" };
 
 type Variant = keyof typeof variants;
+const surnames = [
+  "Егорова",
+  "Кузнецов",
+  "Смирнова",
+  "Попов",
+  "Морозова",
+  "Андреев",
+  "Петрова",
+  "Никитин",
+  "Васильева",
+  "Фёдоров",
+];
+const names = [
+  ["Ольга Сергеевна", "Дмитрий Викторович"],
+  ["Елена Павловна", "Михаил Олегович"],
+  ["Ирина Петровна", "Сергей Юрьевич"],
+  ["Алёна Игоревна", "Павел Алексеевич"],
+  ["Светлана Андреевна", "Александр Иванович"],
+];
+
+const extraTeachers = names.flatMap((_, i) =>
+  surnames.map((surname, j): Person => ({
+    fullName: surname + " " + names[(i + Math.floor(j / 2)) % names.length][j % 2],
+    email: "teacher" + (i * surnames.length + j + 1) + "@example.com",
+    role: "Преподаватель",
+  })),
+);
+
 const initial: Person[] = [
   { fullName: "Волкова Анна Игоревна", email: "anna@example.com", role: "Владелец" },
   { fullName: "Орлов Илья Павлович", email: "ilya@example.com", role: "Преподаватель" },
@@ -59,6 +88,7 @@ const initial: Person[] = [
     reason: "Рассылка спама в обсуждениях курса",
   },
   { fullName: "Фомина Дарья Павловна", email: "daria@example.com", role: "Вне курса" },
+  ...extraTeachers.slice(0, 6),
 ];
 const actions = {
   assign: [
@@ -177,6 +207,37 @@ export function RosterPrototype({
   }
 
   const teachers = people.filter((p) => p.role === "Владелец" || p.role === "Преподаватель");
+  const [emptyCount, setEmptyCount] = useState(false);
+  const minimum = me?.role === "Преподаватель" ? 2 : 1;
+
+  function resizeTeachers(count: number | string) {
+    setEmptyCount(count === "");
+    if (typeof count !== "number" || count < minimum || count > 50) {
+      return;
+    }
+
+    if (count < teachers.length) {
+      const removed = teachers
+        .filter((p) => p.role === "Преподаватель" && p !== me)
+        .slice(count - teachers.length);
+
+      setPeople(people.map((p) => (removed.includes(p) ? { ...p, role: "Вне курса" } : p)));
+
+      return;
+    }
+
+    const available = [initial[1], ...extraTeachers].filter(
+      (candidate) => !people.some((p) => p.email === candidate.email && p.role !== "Вне курса"),
+    );
+    const additions = available.slice(0, count - teachers.length);
+    const restored = people.map(
+      (p) => additions.find((candidate) => candidate.email === p.email) ?? p,
+    );
+    const added = additions.filter((candidate) => !people.some((p) => p.email === candidate.email));
+
+    setPeople([...restored, ...added]);
+  }
+
   const blocked = people.filter((p) => p.role === "Блокировка");
   const LayoutComponent = { A: VariantA, B: VariantB, C: VariantC }[variant];
 
@@ -364,6 +425,24 @@ export function RosterPrototype({
           Прототип #110
         </Badge>
         <Group gap="xs">
+          <Group gap={6} wrap="nowrap">
+            <Text component="label" htmlFor="teacher-count" size="xs" c="dimmed">
+              Преподаватели с владельцем
+            </Text>
+            <NumberInput
+              id="teacher-count"
+              size="xs"
+              w={76}
+              min={minimum}
+              max={50}
+              allowDecimal={false}
+              allowNegative={false}
+              clampBehavior="strict"
+              value={emptyCount ? "" : teachers.length}
+              onChange={resizeTeachers}
+              onBlur={() => setEmptyCount(false)}
+            />
+          </Group>
           <Select
             size="xs"
             w={165}
@@ -429,9 +508,6 @@ export function RosterPrototype({
           )}
         </>
       )}
-      <Text size="xs" c="dimmed">
-        Демоданные сбрасываются при смене роли или перезагрузке страницы.
-      </Text>
       <PrototypeSwitcher
         variants={variants}
         current={variant}
