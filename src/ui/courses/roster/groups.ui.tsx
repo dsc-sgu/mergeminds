@@ -1,3 +1,5 @@
+import { useContext } from "react";
+import { PrototypeActions } from "./prototype-context.ui.ts";
 import { useDisclosure } from "@mantine/hooks";
 import { schemaResolver, useForm } from "@mantine/form";
 import { ActionIcon, Button, Group, Popover, TextInput, Tooltip } from "@mantine/core";
@@ -37,6 +39,7 @@ function whyCannotDelete(roster: CourseRoster, groupId: bigint) {
 export function Groups({ courseId, roster, activeGroupId, onGroupSelect }: Props) {
   const addGroup = useAddGroup(courseId);
   const deleteGroup = useDeleteGroup(courseId);
+  const demo = useContext(PrototypeActions);
   const isPending = useIsGroupMutating(courseId);
 
   return (
@@ -85,15 +88,22 @@ export function Groups({ courseId, roster, activeGroupId, onGroupSelect }: Props
                   disabled={!!reason || isPending}
                   style={{ pointerEvents: reason ? "none" : undefined }}
                   onClick={() => {
-                    deleteGroup.mutate(group.id, {
-                      onSuccess: () => {
-                        if (activeGroupId === group.id) {
-                          onGroupSelect("all");
-                        }
+                    const onSuccess = () => {
+                      if (activeGroupId === group.id) {
+                        onGroupSelect("all");
+                      }
 
-                        notifySuccess("Подгруппа удалена");
-                      },
-                    });
+                      notifySuccess("Подгруппа удалена");
+                    };
+
+                    if (demo) {
+                      demo.remove(group.id);
+                      onSuccess();
+
+                      return;
+                    }
+
+                    deleteGroup.mutate(group.id, { onSuccess });
                   }}
                 >
                   <TrashIcon size={15} />
@@ -109,7 +119,9 @@ export function Groups({ courseId, roster, activeGroupId, onGroupSelect }: Props
         disabled={isPending}
         loading={addGroup.isPending}
         onClick={() =>
-          addGroup.mutate(undefined, { onSuccess: () => notifySuccess("Подгруппа создана") })
+          demo
+            ? demo.add()
+            : addGroup.mutate(undefined, { onSuccess: () => notifySuccess("Подгруппа создана") })
         }
       >
         Добавить подгруппу
@@ -121,6 +133,7 @@ export function Groups({ courseId, roster, activeGroupId, onGroupSelect }: Props
 const renameFields = renameGroupInput.pick({ name: true });
 
 function Rename({ courseId, group }: { courseId: bigint; group: GroupData }) {
+  const demo = useContext(PrototypeActions);
   const isPending = useIsGroupMutating(courseId);
   const form = useForm({
     mode: "uncontrolled",
@@ -139,6 +152,19 @@ function Rename({ courseId, group }: { courseId: bigint; group: GroupData }) {
 
   const save = form.onSubmit(({ name }) => {
     if (isPending) {
+      return;
+    }
+
+    if (demo) {
+      if (!demo.rename(group.id, name)) {
+        form.setFieldError("name", "Подгруппа с таким названием уже есть");
+
+        return;
+      }
+
+      close();
+      notifySuccess("Подгруппа переименована");
+
       return;
     }
 

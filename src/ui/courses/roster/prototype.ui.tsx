@@ -1,13 +1,10 @@
-// Одноразовый прототип #110. Где проще управлять составом — во вкладках, в общем списке или по подгруппам?
+// Одноразовый прототип #110. Где разместить управление преподавателями и блокировками рядом с таблицей студентов?
 import { useState } from "react";
 import {
   ActionIcon,
   Alert,
-  Avatar,
   Badge,
-  Box,
   Button,
-  Checkbox,
   Divider,
   Group,
   Menu,
@@ -22,11 +19,9 @@ import {
 } from "@mantine/core";
 import {
   DotsThreeIcon,
-  MagnifyingGlassIcon,
   UserPlusIcon,
   UserMinusIcon,
   ProhibitIcon,
-  ArrowsLeftRightIcon,
   ArrowCounterClockwiseIcon,
   SignOutIcon,
 } from "@phosphor-icons/react";
@@ -34,9 +29,16 @@ import { PrototypeSwitcher } from "@/ui/prototype-switcher.ui.tsx";
 import { MemberIdentity } from "./member-identity.ui.tsx";
 import { notifySuccess } from "../shared/notices.ui.ts";
 
-import { VariantA, VariantB, VariantC, type Person, groups } from "./prototype-layouts.ui.tsx";
+import { VariantA, VariantB, VariantC, type Person } from "./prototype-layouts.ui.tsx";
 
-const variants = { A: "Вкладки", B: "Общий список", C: "По подгруппам" };
+import { StudentsView } from "./students.ui.tsx";
+import { PrototypeActions } from "./prototype-context.ui.ts";
+import type { GroupFilterValue } from "./student-selection.ui.ts";
+import type { CourseOutputs } from "../client.ui.ts";
+import "./prototype.css";
+
+const initialGroups = ["101", "102", "103"].map((name, i) => ({ id: BigInt(i + 1), name }));
+const variants = { A: "Вкладки", B: "Боковая панель", C: "Секции" };
 
 type Variant = keyof typeof variants;
 const initial: Person[] = [
@@ -67,7 +69,7 @@ const actions = {
     "Перевести в студенты",
     "Права преподавателя будут сняты. Участник продолжит обучение в выбранной подгруппе. Учебные данные сохранятся.",
   ],
-  move: ["Сменить подгруппу", "Учебные данные сохранятся."],
+
   remove: [
     "Исключить из курса",
     "Участие прекратится. Вернуться можно по действующей ссылке только студентом. Учебные данные сохранятся.",
@@ -102,9 +104,9 @@ export function RosterPrototype({
   const me = people.find((p) => p.email === viewer);
   const owner = me?.role === "Владелец";
 
-  const [query, search] = useState("");
-  const [group, filter] = useState<string | null>(null);
-  const [selected, select] = useState<Person[]>([]);
+  const [groups, setGroups] = useState(initialGroups);
+  const [groupId, filter] = useState<GroupFilterValue>("all");
+  const [revision, reset] = useState(0);
 
   const [dialog, open] = useState<Action | null>(null);
   const [targets, target] = useState<Person[]>([]);
@@ -127,16 +129,16 @@ export function RosterPrototype({
   }
 
   function clear() {
-    search("");
-    filter(null);
-    select([]);
+    setGroups(initialGroups);
+    filter("all");
+    reset((n) => n + 1);
   }
 
   function apply(action: Action) {
     const patch: Partial<Person> = {
       assign: { role: "Преподаватель", group: undefined },
       demote: { role: "Студент", group: destination ?? undefined },
-      move: { group: destination ?? undefined },
+
       block: {
         role: "Блокировка",
         date: new Date().toLocaleDateString("ru-RU"),
@@ -151,7 +153,7 @@ export function RosterPrototype({
     const next = people.map((p) => (targets.includes(p) ? { ...p, ...patch } : p));
 
     setPeople(next);
-    select([]);
+
     if (action === "unblock" && dialog === "assign") {
       target(next.filter((p) => p.email === targets[0]?.email));
       release(true);
@@ -164,7 +166,7 @@ export function RosterPrototype({
       {
         assign: "Преподаватель назначен",
         demote: "Участник переведён в студенты",
-        move: "Подгруппа изменена",
+
         block: "Участник заблокирован",
         unblock: "Блокировка снята",
         edit: "Причина сохранена",
@@ -174,20 +176,12 @@ export function RosterPrototype({
     );
   }
 
-  const students = people.filter((p) => p.role === "Студент");
   const teachers = people.filter((p) => p.role === "Владелец" || p.role === "Преподаватель");
   const blocked = people.filter((p) => p.role === "Блокировка");
-  const panels = [
-    { label: "Студенты", rows: students },
-    { label: "Преподаватели", rows: teachers },
-    ...(owner ? [{ label: "Блокировки", rows: blocked }] : []),
-  ];
   const LayoutComponent = { A: VariantA, B: VariantB, C: VariantC }[variant];
 
   function menu(p: Person) {
-    const student = p.role === "Студент";
-
-    if (!student && !(owner && p.role === "Преподаватель")) {
+    if (!owner || p.role !== "Преподаватель") {
       return null;
     }
 
@@ -199,24 +193,12 @@ export function RosterPrototype({
           </ActionIcon>
         </Menu.Target>
         <Menu.Dropdown>
-          {owner && (
-            <Menu.Item
-              leftSection={<UserPlusIcon />}
-              onClick={() => start(student ? "assign" : "demote", [p])}
-            >
-              {student ? "Назначить преподавателем" : "Перевести в студенты"}
-              <Text size="xs" c="dimmed">
-                {student
-                  ? "Покинет подгруппу и получит права преподавателя"
-                  : "Потребуется выбрать подгруппу"}
-              </Text>
-            </Menu.Item>
-          )}
-          {student && (
-            <Menu.Item leftSection={<ArrowsLeftRightIcon />} onClick={() => start("move", [p])}>
-              Сменить подгруппу
-            </Menu.Item>
-          )}
+          <Menu.Item leftSection={<UserPlusIcon />} onClick={() => start("demote", [p])}>
+            Перевести в студенты
+            <Text size="xs" c="dimmed">
+              Потребуется выбрать подгруппу
+            </Text>
+          </Menu.Item>
           <Menu.Divider />
           <Menu.Item
             leftSection={<UserMinusIcon />}
@@ -239,139 +221,144 @@ export function RosterPrototype({
     );
   }
 
-  function render(rows: Person[]) {
-    const visible = rows.filter(
-      (p) =>
-        (!group || p.group === group) &&
-        (p.fullName + " " + p.email).toLowerCase().includes(query.toLowerCase().trim()),
-    );
-    const selectable = visible.filter((p) => p.role === "Студент");
+  const roster: CourseOutputs["roster"] = {
+    groups,
+    teachers: [],
+    students: people.flatMap((p, i) => {
+      const group = groups.find((g) => g.name === p.group);
 
-    return (
-      <Stack gap="sm">
-        <Group gap="xs">
-          <TextInput
-            flex={1}
-            miw={165}
-            placeholder="Поиск по ФИО или email"
-            leftSection={<MagnifyingGlassIcon />}
-            value={query}
-            onChange={(e) => {
-              search(e.currentTarget.value);
-              select([]);
-            }}
-          />
-          {rows.some((p) => p.group) && variant !== "C" && (
-            <Select
-              w={165}
-              placeholder="Все подгруппы"
-              data={groups}
-              clearable
-              value={group}
-              onChange={(v) => {
-                filter(v);
-                select([]);
-              }}
-            />
-          )}
-        </Group>
-        {rows === blocked && (
-          <Text size="sm" c="dimmed">
-            Блокировка действует бессрочно. Причины видите только вы.
+      return p.role === "Студент" && group ? [{ ...p, id: BigInt(i + 1), groupId: group.id }] : [];
+    }),
+  };
+
+  const table = (
+    <PrototypeActions
+      value={{
+        add: () => {
+          const id = groups.reduce((max, g) => (g.id > max ? g.id : max), 0n) + 1n;
+          let n = groups.length + 1;
+
+          while (groups.some((g) => g.name === "Подгруппа " + n)) {
+            n++;
+          }
+
+          setGroups([...groups, { id, name: "Подгруппа " + n }]);
+          notifySuccess("Подгруппа создана");
+        },
+        remove: (id) => setGroups(groups.filter((g) => g.id !== id)),
+        rename: (id, name) => {
+          if (groups.some((g) => g.name === name && g.id !== id)) {
+            return false;
+          }
+
+          const previous = groups.find((g) => g.id === id)?.name;
+
+          setGroups(groups.map((g) => (g.id === id ? { id, name } : g)));
+          setPeople(people.map((p) => (p.group === previous ? { ...p, group: name } : p)));
+
+          return true;
+        },
+        promote: owner
+          ? (address) =>
+              start(
+                "assign",
+                people.filter((p) => p.email === address),
+              )
+          : undefined,
+        block: (address) =>
+          start(
+            "block",
+            people.filter((p) => p.email === address),
+          ),
+      }}
+    >
+      <StudentsView
+        courseId={110n}
+        roster={roster}
+        groupId={groupId}
+        onGroupSelect={filter}
+        isPending={false}
+        isMoving={false}
+        onMove={(rows, to, done) => {
+          const group = groups.find((g) => g.id === to)?.name;
+
+          setPeople(
+            people.map((p) => (rows.some((row) => row.email === p.email) ? { ...p, group } : p)),
+          );
+          done();
+          notifySuccess("Перевод выполнен");
+        }}
+        onRemove={(rows, done) => {
+          setPeople(
+            people.map((p) =>
+              rows.some((row) => row.email === p.email)
+                ? { ...p, role: "Вне курса", group: undefined }
+                : p,
+            ),
+          );
+          done();
+          notifySuccess("Участие прекращено");
+        }}
+      />
+    </PrototypeActions>
+  );
+
+  const staff = (
+    <Stack maw={680}>
+      {teachers.map((p) => (
+        <Group
+          key={p.email}
+          pb="sm"
+          style={{ borderBottom: "1px solid var(--mantine-color-default-border)" }}
+        >
+          <MemberIdentity person={p} />
+          <Text size="xs" c="dimmed">
+            {p.role}
           </Text>
-        )}
-        {selectable.length > 0 && (
-          <Group>
-            <Checkbox
-              size="sm"
-              label={"Все студенты · " + selectable.length}
-              checked={selected.length === selectable.length}
-              indeterminate={selected.length > 0 && selected.length < selectable.length}
-              onChange={(e) => select(e.currentTarget.checked ? selectable : [])}
-            />
-            {selected.length > 0 && (
-              <>
-                <Button size="compact-sm" variant="light" onClick={() => start("move", selected)}>
-                  Перевести ({selected.length})
-                </Button>
-                <Button
-                  size="compact-sm"
-                  color="red"
-                  variant="light"
-                  onClick={() => start("remove", selected)}
-                >
-                  Исключить ({selected.length})
-                </Button>
-              </>
-            )}
+          {menu(p)}
+        </Group>
+      ))}
+    </Stack>
+  );
+  const blocks = owner ? (
+    <Stack>
+      <Text size="sm" c="dimmed">
+        Блокировка действует бессрочно. Причины видите только вы.
+      </Text>
+      {blocked.length === 0 && <Text>Блокировок нет</Text>}
+      {blocked.map((p) => (
+        <Paper key={p.email} p="md" withBorder>
+          <Group justify="space-between">
+            <MemberIdentity person={p} />
+            <Text size="xs" c="dimmed">
+              {p.date}
+            </Text>
           </Group>
-        )}
-        {!visible.length && <Text c="dimmed">Список пуст</Text>}
-        <Stack gap={0}>
-          {visible.map((p) => (
-            <Box
-              key={p.email}
-              py="sm"
-              style={{ borderBottom: "1px solid var(--mantine-color-default-border)" }}
-            >
-              <Group wrap="nowrap" gap="xs">
-                {p.role === "Студент" && (
-                  <Checkbox
-                    aria-label={p.fullName}
-                    checked={selected.includes(p)}
-                    onChange={(e) =>
-                      select(
-                        e.currentTarget.checked
-                          ? [...selected, p]
-                          : selected.filter((x) => x !== p),
-                      )
-                    }
-                  />
-                )}
-                <Avatar size="sm" name={p.fullName} color="initials" visibleFrom="sm" />
-                <Box flex={1} miw={0}>
-                  <MemberIdentity person={p} />
-                </Box>
-                <Badge variant="light" color={p.group ? "gray" : "blue"} tt="none">
-                  {p.group ?? p.date ?? p.role}
-                </Badge>
-                {menu(p)}
-              </Group>
-              {p.date && (
-                <Stack gap={5} mt="xs">
-                  <Text size="sm" style={{ overflowWrap: "anywhere" }}>
-                    {p.reason || "Без причины"}
-                  </Text>
-                  <Group>
-                    <Button size="compact-sm" variant="subtle" onClick={() => start("edit", [p])}>
-                      Изменить причину
-                    </Button>
-                    <Button
-                      size="compact-sm"
-                      variant="default"
-                      onClick={() => start("unblock", [p])}
-                    >
-                      Снять блокировку
-                    </Button>
-                  </Group>
-                </Stack>
-              )}
-            </Box>
-          ))}
-        </Stack>
-      </Stack>
-    );
-  }
+          <Text my="sm" size="sm" style={{ overflowWrap: "anywhere" }}>
+            {p.reason || "Без причины"}
+          </Text>
+          <Group>
+            <Button size="compact-sm" variant="subtle" onClick={() => start("edit", [p])}>
+              Изменить причину
+            </Button>
+            <Button size="compact-sm" variant="default" onClick={() => start("unblock", [p])}>
+              Снять блокировку
+            </Button>
+          </Group>
+        </Paper>
+      ))}
+    </Stack>
+  ) : null;
 
   const person = targets[0];
-  const assigning = dialog === "assign";
+  const assigning = dialog === "assign" && (!person || searched);
   const action = assigning && person?.date ? "unblock" : dialog;
-  const needsGroup = action === "move" || action === "demote";
+  const needsGroup = action === "demote";
   const active = me && me.role !== "Вне курса" && me.role !== "Блокировка";
   const already = assigning && person && teachers.includes(person);
 
   return (
-    <Stack className="course-page" pb={90} gap="lg">
+    <Stack className="course-page prototype-roster" pb={90} gap="lg">
       <Group justify="space-between" gap="xs">
         <Badge color="gray" variant="outline">
           Прототип #110
@@ -409,13 +396,8 @@ export function RosterPrototype({
         <Alert>Вы вышли из курса. Чтобы продолжить, сбросьте демоданные.</Alert>
       ) : (
         <>
-          <Group justify="space-between">
-            <Title order={3}>{me.role === "Студент" ? "Моё участие" : "Участники"}</Title>
-            {owner ? (
-              <Button leftSection={<UserPlusIcon size={18} />} onClick={() => start("assign")}>
-                Назначить преподавателя
-              </Button>
-            ) : (
+          {!owner && (
+            <Group justify="end">
               <Button
                 variant="default"
                 leftSection={<SignOutIcon />}
@@ -423,15 +405,27 @@ export function RosterPrototype({
               >
                 Выйти из курса
               </Button>
-            )}
-          </Group>
+            </Group>
+          )}
           {me.role === "Студент" ? (
             <Paper p="md" withBorder>
               <MemberIdentity person={me} />
               <Text mt="sm">Подгруппа {me.group}</Text>
             </Paper>
           ) : (
-            <LayoutComponent key={viewer} panels={panels} render={render} clear={clear} />
+            <LayoutComponent
+              key={revision}
+              students={table}
+              teachers={staff}
+              blocks={blocks}
+              assign={
+                owner && (
+                  <Button leftSection={<UserPlusIcon size={18} />} onClick={() => start("assign")}>
+                    Назначить преподавателя
+                  </Button>
+                )
+              }
+            />
           )}
         </>
       )}
@@ -442,7 +436,6 @@ export function RosterPrototype({
         variants={variants}
         current={variant}
         change={(v) => {
-          clear();
           change(v);
         }}
       />
@@ -555,7 +548,7 @@ export function RosterPrototype({
                         label="Новая подгруппа"
                         placeholder="Выберите подгруппу"
                         required
-                        data={groups.filter((g) => !targets.every((p) => p.group === g))}
+                        data={groups.map((g) => g.name)}
                         value={destination}
                         onChange={pick}
                       />
