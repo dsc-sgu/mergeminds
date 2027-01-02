@@ -480,10 +480,13 @@ export function RosterPrototype({
       {active && !owner && (
         <>
           {manager && <Divider />}
-          <Stack align="start" gap="xs">
-            <Title order={3}>Моё участие</Title>
-            <MemberIdentity person={me} />
-            <Text size="sm">{me.group ? "Студент · Подгруппа " + me.group : me.role}</Text>
+          <Group justify="space-between" gap="md">
+            <Stack gap={4}>
+              <Title order={3}>Моё участие</Title>
+              <Text size="sm" c="dimmed">
+                {me.group ? "Вы учитесь в подгруппе " + me.group : "Вы преподаёте на этом курсе"}
+              </Text>
+            </Stack>
             <Button
               variant="default"
               leftSection={<SignOutIcon />}
@@ -491,7 +494,7 @@ export function RosterPrototype({
             >
               Выйти из курса
             </Button>
-          </Stack>
+          </Group>
         </>
       )}
     </Stack>
