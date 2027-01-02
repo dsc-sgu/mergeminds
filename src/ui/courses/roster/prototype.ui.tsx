@@ -1,4 +1,5 @@
 // Одноразовый прототип #110. Где разместить управление преподавателями и блокировками рядом с таблицей студентов?
+import { useDisclosure } from "@mantine/hooks";
 import { useState } from "react";
 import {
   ActionIcon,
@@ -18,7 +19,6 @@ import {
   Text,
   Textarea,
   TextInput,
-  Title,
 } from "@mantine/core";
 import {
   DotsThreeIcon,
@@ -38,6 +38,7 @@ import { StudentsView } from "./students.ui.tsx";
 import { PrototypeActions } from "./prototype-context.ui.ts";
 import type { GroupFilterValue } from "./student-selection.ui.ts";
 import type { CourseOutputs } from "../client.ui.ts";
+import { PrototypeNavigation, type Navigation } from "./prototype-navigation.ui.tsx";
 import "./prototype.css";
 
 const initialGroups = ["101", "102", "103"].map((name, i) => ({ id: BigInt(i + 1), name }));
@@ -125,11 +126,11 @@ type Action = keyof typeof actions;
 export function RosterPrototype({
   variant,
   change,
-  title,
-}: {
+  section: requested,
+  go,
+}: Navigation & {
   variant: Variant;
   change: (v: Variant) => void;
-  title: string;
 }) {
   const [people, setPeople] = useState(initial);
   const [viewer, view] = useState("anna@example.com");
@@ -140,7 +141,8 @@ export function RosterPrototype({
   const [groupId, filter] = useState<GroupFilterValue>("all");
   const [revision, reset] = useState(0);
 
-  const [dialog, open] = useState<Action | null>(null);
+  const [opened, { open, close }] = useDisclosure();
+  const [dialog, setDialog] = useState<Action | null>(null);
   const [targets, target] = useState<Person[]>([]);
   const [email, input] = useState("");
   const [searched, lookup] = useState(false);
@@ -150,7 +152,8 @@ export function RosterPrototype({
   const [released, release] = useState(false);
 
   function start(action: Action, rows: Person[] = []) {
-    open(action);
+    setDialog(action);
+    open();
     target(rows);
     input("");
     lookup(false);
@@ -193,7 +196,7 @@ export function RosterPrototype({
       return;
     }
 
-    open(null);
+    close();
     notifySuccess(
       {
         assign: "Преподаватель назначен",
@@ -424,8 +427,18 @@ export function RosterPrototype({
   const active = me && me.role !== "Вне курса" && me.role !== "Блокировка";
   const already = assigning && person && teachers.includes(person);
 
+  const manager = !!active && me.role !== "Студент";
+  const invalid = (!manager && requested !== "courses") || (!owner && requested === "blocks");
+  const section = invalid ? "course" : requested;
+
   return (
-    <Stack className="course-page prototype-roster" pb={90} gap="lg">
+    <PrototypeNavigation
+      section={section}
+      go={go}
+      owner={owner}
+      manager={manager}
+      active={!!active}
+    >
       <Group justify="space-between" gap="xs">
         <Badge color="gray" variant="outline">
           Прототип #110
@@ -458,6 +471,12 @@ export function RosterPrototype({
             data={initial.slice(0, 3).map((p) => ({ value: p.email, label: p.role }))}
             onChange={(v) => {
               if (v) {
+                if (v === "maria@example.com") {
+                  go("course");
+                } else if (requested === "blocks" && v !== "anna@example.com") {
+                  go("students");
+                }
+
                 view(v);
                 setPeople(initial);
                 clear();
@@ -476,43 +495,52 @@ export function RosterPrototype({
           </ActionIcon>
         </Group>
       </Group>
-      <Title order={2}>{title}</Title>
+
       {!active ? (
         <Alert>Вы вышли из курса. Чтобы продолжить, сбросьте демоданные.</Alert>
       ) : (
-        <>
-          {!owner && (
-            <Group justify="end">
-              <Button
-                variant="default"
-                leftSection={<SignOutIcon />}
-                onClick={() => start("leave", [me])}
-              >
-                Выйти из курса
-              </Button>
-            </Group>
-          )}
-          {me.role === "Студент" ? (
-            <Paper p="md" withBorder>
-              <MemberIdentity person={me} />
-              <Text mt="sm">Подгруппа {me.group}</Text>
-            </Paper>
-          ) : (
-            <LayoutComponent
-              key={revision}
-              students={table}
-              teachers={staff}
-              blocks={blocks}
-              assign={
-                owner && (
-                  <Button leftSection={<UserPlusIcon size={18} />} onClick={() => start("assign")}>
-                    Назначить преподавателя
-                  </Button>
-                )
-              }
-            />
-          )}
-        </>
+        section !== "courses" && (
+          <>
+            {!owner && (
+              <Group justify="end">
+                <Button
+                  variant="default"
+                  leftSection={<SignOutIcon />}
+                  onClick={() => start("leave", [me])}
+                >
+                  Выйти из курса
+                </Button>
+              </Group>
+            )}
+            {me.role === "Студент" ? (
+              <Paper p="md" withBorder>
+                <MemberIdentity person={me} />
+                <Text mt="sm">Подгруппа {me.group}</Text>
+              </Paper>
+            ) : (
+              section !== "course" && (
+                <LayoutComponent
+                  section={section}
+                  go={go}
+                  key={revision}
+                  students={table}
+                  teachers={staff}
+                  blocks={blocks}
+                  assign={
+                    owner && (
+                      <Button
+                        leftSection={<UserPlusIcon size={18} />}
+                        onClick={() => start("assign")}
+                      >
+                        Назначить преподавателя
+                      </Button>
+                    )
+                  }
+                />
+              )
+            )}
+          </>
+        )
       )}
       <PrototypeSwitcher
         variants={variants}
@@ -523,8 +551,9 @@ export function RosterPrototype({
       />
       <Modal
         centered
-        opened={!!dialog}
-        onClose={() => open(null)}
+        opened={opened}
+        onClose={close}
+        onExitTransitionEnd={() => setDialog(null)}
         title={
           <Text fw={600}>
             {assigning ? "Назначить преподавателя" : dialog && actions[dialog][0]}
@@ -645,7 +674,7 @@ export function RosterPrototype({
                     )}
                     <Divider />
                     <Group justify="end" gap="xs">
-                      <Button variant="default" onClick={() => open(null)}>
+                      <Button variant="default" onClick={close}>
                         {released ? "Закрыть" : "Отмена"}
                       </Button>
                       <Button
@@ -663,6 +692,6 @@ export function RosterPrototype({
           )}
         </Stack>
       </Modal>
-    </Stack>
+    </PrototypeNavigation>
   );
 }

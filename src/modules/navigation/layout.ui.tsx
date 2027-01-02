@@ -16,6 +16,7 @@ import "./styles.css";
 export type AppLayoutProps = {
   children: ReactNode;
   path: string;
+  homeHref?: string;
   breadcrumbs: readonly Breadcrumb[];
   mode?: "normal" | "diff";
   pending?: boolean;
@@ -119,7 +120,7 @@ export function AppLayout(props: AppLayoutProps) {
         title={
           <Link
             activeOptions={{ exact: true }}
-            to="/"
+            to={props.homeHref ?? "/"}
             className="mm-drawer-brand"
             onClick={() => setDrawer(false)}
           >

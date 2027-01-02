@@ -1,4 +1,5 @@
-import { useState, type ReactNode } from "react";
+import type { Navigation } from "./prototype-navigation.ui.tsx";
+import type { ReactNode } from "react";
 import { Accordion, Button, Drawer, Group, Stack, Tabs, Title } from "@mantine/core";
 import { ChalkboardTeacherIcon, UsersIcon, ProhibitIcon } from "@phosphor-icons/react";
 
@@ -11,23 +12,33 @@ export type Person = {
   date?: string;
 };
 
-type Layout = { students: ReactNode; teachers: ReactNode; blocks: ReactNode; assign: ReactNode };
+type Layout = Navigation & {
+  students: ReactNode;
+  teachers: ReactNode;
+  blocks: ReactNode;
+  assign: ReactNode;
+};
 
-export function VariantA({ students, teachers, blocks, assign }: Layout) {
-  const [section, set] = useState<string | null>("students");
-
+export function VariantA({ students, teachers, blocks, assign, section, go }: Layout) {
   return (
     <>
-      <Tabs value={section} onChange={set}>
+      <Tabs
+        value={section}
+        onChange={(v) => {
+          if (v === "students" || v === "teachers" || v === "blocks") {
+            go(v);
+          }
+        }}
+      >
         <Tabs.List>
-          <Tabs.Tab value="students" leftSection={<UsersIcon size={17} />}>
+          <Tabs.Tab value="students" leftSection={<UsersIcon size={18} />}>
             Студенты
           </Tabs.Tab>
-          <Tabs.Tab value="teachers" leftSection={<ChalkboardTeacherIcon size={17} />}>
+          <Tabs.Tab value="teachers" leftSection={<ChalkboardTeacherIcon size={18} />}>
             Преподаватели
           </Tabs.Tab>
           {blocks && (
-            <Tabs.Tab value="blocks" leftSection={<ProhibitIcon size={17} />}>
+            <Tabs.Tab value="blocks" leftSection={<ProhibitIcon size={18} />}>
               Блокировки
             </Tabs.Tab>
           )}
@@ -48,47 +59,62 @@ export function VariantA({ students, teachers, blocks, assign }: Layout) {
   );
 }
 
-export function VariantB({ students, teachers, blocks, assign }: Layout) {
-  const [panel, set] = useState<string | null>(null);
-
+export function VariantB({ students, teachers, blocks, assign, section, go }: Layout) {
   return (
     <>
       <Group justify="space-between">
         <Title order={3}>Студенты</Title>
         <Group gap="xs">
-          <Button variant="default" onClick={() => set("Преподаватели")}>
+          <Button variant="default" onClick={() => go("teachers")}>
             Преподаватели
           </Button>
           {blocks && (
-            <Button variant="default" onClick={() => set("Блокировки")}>
+            <Button variant="default" onClick={() => go("blocks")}>
               Блокировки
             </Button>
           )}
         </Group>
       </Group>
       {students}
-      <Drawer position="right" size="lg" opened={!!panel} onClose={() => set(null)} title={panel}>
-        {panel === "Преподаватели" ? (
-          <Stack>
-            {assign}
-            {teachers}
-          </Stack>
-        ) : (
-          blocks
-        )}
+      <Drawer
+        position="right"
+        size="lg"
+        opened={section === "teachers"}
+        onClose={() => go("students")}
+        title="Преподаватели"
+      >
+        <Stack>
+          {assign}
+          {teachers}
+        </Stack>
       </Drawer>
+      {blocks && (
+        <Drawer
+          position="right"
+          size="lg"
+          opened={section === "blocks"}
+          onClose={() => go("students")}
+          title="Блокировки"
+        >
+          {blocks}
+        </Drawer>
+      )}
     </>
   );
 }
 
-export function VariantC({ students, teachers, blocks, assign }: Layout) {
+export function VariantC({ students, teachers, blocks, assign, section, go }: Layout) {
   return (
     <>
       <Group justify="space-between">
         <Title order={3}>Участники</Title>
         {assign}
       </Group>
-      <Accordion variant="contained" multiple>
+      <Accordion
+        variant="contained"
+        value={section === "students" ? null : section}
+        onChange={(v) => go(v === "teachers" || v === "blocks" ? v : "students")}
+      >
         <Accordion.Item value="teachers">
           <Accordion.Control icon={<ChalkboardTeacherIcon />}>Преподаватели</Accordion.Control>
           <Accordion.Panel>{teachers}</Accordion.Panel>

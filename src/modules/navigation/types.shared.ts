@@ -5,7 +5,7 @@ export type Breadcrumb = {
 };
 
 export type NavigationLink = Breadcrumb & {
-  icon?: "tasks" | "attempts" | "members" | "settings";
+  icon?: "tasks" | "attempts" | "members" | "teachers" | "blocks" | "settings";
 };
 
 export type NavigationCourse = Breadcrumb & {
