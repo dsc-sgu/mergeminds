@@ -1,0 +1,25 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "c4e1a2a5-d592-45f2-8ed7-fdf332f74ac5",
+  "prevIds": ["ac29c65a-b0c7-4b5c-88ab-07bdd3a5bc56"],
+  "footprints": [
+    {
+      "statementType": "alter_column",
+      "statementTarget": ["column", "public", "users", "email"],
+      "writes": ["s|colprop|public.users.email.type", "s|colprop|public.users.email.default"],
+      "reads": ["n|tbl|public.users", "n|sch|public", "n|col|public.users.email"],
+      "sqlHash": "ae85cf6c5de1c137"
+    }
+  ],
+  "deltas": [
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"users\",\"email\"]",
+      "set": {
+        "type": "citext"
+      }
+    }
+  ]
+}
