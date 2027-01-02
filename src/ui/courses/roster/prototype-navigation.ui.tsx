@@ -1,19 +1,23 @@
 import { useMediaQuery } from "@mantine/hooks";
 import type { ReactNode } from "react";
 import { AppLayout, CourseBranch, Sidebar } from "@/modules/navigation/public.ui.ts";
-import { Anchor, Stack, Title, Text, Button } from "@mantine/core";
+import { Anchor, Stack, Title } from "@mantine/core";
 import { Link } from "@tanstack/react-router";
 
 const home = { href: "/prototype/roster/courses", label: "Мои курсы" };
-const course = {
-  href: "/prototype/roster/course",
-  label: "Алгоритмы и структуры данных",
+
+export const initialCourse = {
+  name: "Алгоритмы и структуры данных",
+  description: "В курсе разберём алгоритмы поиска и сортировки, деревья и графы.",
+  status: "open",
+  version: 1,
   emoji: "📚",
-  id: "110",
-};
+  id: 110n,
+} as const;
 const links = {
   courses: home,
-  course,
+  course: { href: "/prototype/roster/course", label: "О курсе" },
+  settings: { href: "/prototype/roster/settings", label: "Настройки", icon: "settings" },
   students: { href: "/prototype/roster/students", label: "Студенты", icon: "members" },
   teachers: { href: "/prototype/roster/teachers", label: "Преподаватели", icon: "teachers" },
   blocks: { href: "/prototype/roster/blocks", label: "Блокировки", icon: "blocks" },
@@ -24,14 +28,24 @@ export type Navigation = { section: Section; go: (next: Section) => void };
 
 export function PrototypeNavigation({
   section,
-  go,
+  name,
+  emoji,
   owner,
   manager,
   active,
   children,
-}: Navigation & { owner: boolean; manager: boolean; active: boolean; children: ReactNode }) {
+}: Pick<Navigation, "section"> & {
+  name: string;
+  emoji: string;
+  owner: boolean;
+  manager: boolean;
+  active: boolean;
+  children: ReactNode;
+}) {
+  const course = { ...links.course, label: name, emoji, id: "110" };
   const current = links[section];
   const atHome = section === "courses";
+
   const compact = useMediaQuery("(max-width: 520px)");
   const parent = compact && section !== "course" ? { ...course, label: "Курс" } : course;
   const breadcrumbs = [
@@ -40,7 +54,7 @@ export function PrototypeNavigation({
     ...(atHome || section === "course" ? [] : [current]),
   ];
   const sections = manager
-    ? [links.students, links.teachers, ...(owner ? [links.blocks] : [])]
+    ? [links.students, links.teachers, ...(owner ? [links.blocks] : []), links.settings]
     : [];
 
   return (
@@ -77,20 +91,9 @@ export function PrototypeNavigation({
             )}
           </>
         ) : (
-          <Title order={2}>
+          <Title order={2} style={{ overflowWrap: "anywhere" }}>
             {course.emoji} {course.label}
           </Title>
-        )}
-        {active && section === "course" && (
-          <Stack align="start">
-            <Title order={3}>Все задания</Title>
-            <Text c="dimmed">Заданий пока нет</Text>
-            {manager && (
-              <Button variant="default" onClick={() => go("students")}>
-                Студенты
-              </Button>
-            )}
-          </Stack>
         )}
         {children}
       </Stack>

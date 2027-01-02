@@ -37,8 +37,11 @@ import { VariantA, VariantB, VariantC, type Person } from "./prototype-layouts.u
 import { StudentsView } from "./students.ui.tsx";
 import { PrototypeActions } from "./prototype-context.ui.ts";
 import type { GroupFilterValue } from "./student-selection.ui.ts";
-import type { CourseOutputs } from "../client.ui.ts";
-import { PrototypeNavigation, type Navigation } from "./prototype-navigation.ui.tsx";
+import type { CourseOutputs, ManageableCourse } from "../client.ui.ts";
+import { Markdown } from "@/modules/markdown/public.ui.ts";
+import { CourseSettings } from "../settings/settings.ui.tsx";
+import { PrototypeSettings } from "../settings/mutations.ui.ts";
+import { initialCourse, PrototypeNavigation, type Navigation } from "./prototype-navigation.ui.tsx";
 import "./prototype.css";
 
 const initialGroups = ["101", "102", "103"].map((name, i) => ({ id: BigInt(i + 1), name }));
@@ -132,6 +135,10 @@ export function RosterPrototype({
   variant: Variant;
   change: (v: Variant) => void;
 }) {
+  const [course, setCourse] =
+    useState<Omit<ManageableCourse, "role" | "hasStudents">>(initialCourse);
+  const [deleted, setDeleted] = useState(false);
+
   const [people, setPeople] = useState(initial);
   const [viewer, view] = useState("anna@example.com");
   const me = people.find((p) => p.email === viewer);
@@ -164,6 +171,8 @@ export function RosterPrototype({
   }
 
   function clear() {
+    setCourse(initialCourse);
+    setDeleted(false);
     setGroups(initialGroups);
     filter("all");
     reset((n) => n + 1);
@@ -421,17 +430,52 @@ export function RosterPrototype({
   const assigning = dialog === "assign" && (!person || searched);
   const action = assigning && person?.date ? "unblock" : dialog;
   const needsGroup = action === "demote";
-  const active = me && me.role !== "Вне курса" && me.role !== "Блокировка";
+  const active = !deleted && me && me.role !== "Вне курса" && me.role !== "Блокировка";
   const already = assigning && person && teachers.includes(person);
 
   const manager = !!active && me.role !== "Студент";
   const invalid = (!manager && requested !== "courses") || (!owner && requested === "blocks");
   const section = invalid ? "course" : requested;
 
+  const overview = (
+    <Stack>
+      <Markdown source={course.description} />
+      <Text c="dimmed">Заданий пока нет</Text>
+    </Stack>
+  );
+  const settings = (
+    <PrototypeSettings
+      value={{
+        save: (changes) => {
+          const version = course.version + 1;
+
+          setCourse({ ...course, ...changes, version });
+
+          return Promise.resolve({ version });
+        },
+        remove: () => {
+          setDeleted(true);
+          go("courses");
+          notifySuccess("Курс удалён");
+        },
+      }}
+    >
+      <CourseSettings
+        key={revision}
+        course={{
+          ...course,
+          role: owner ? "owner" : "teacher",
+          hasStudents: roster.students.length > 0,
+        }}
+      />
+    </PrototypeSettings>
+  );
+
   return (
     <PrototypeNavigation
       section={section}
-      go={go}
+      name={course.name}
+      emoji={course.emoji}
       owner={owner}
       manager={manager}
       active={!!active}
@@ -494,7 +538,9 @@ export function RosterPrototype({
       </Group>
 
       {!active ? (
-        <Alert>Вы вышли из курса. Чтобы продолжить, сбросьте демоданные.</Alert>
+        <Alert>
+          {deleted ? "Курс удалён." : "Вы вышли из курса."} Чтобы продолжить, сбросьте демоданные.
+        </Alert>
       ) : (
         section !== "courses" && (
           <>
@@ -510,31 +556,42 @@ export function RosterPrototype({
               </Group>
             )}
             {me.role === "Студент" ? (
-              <Paper p="md" withBorder>
-                <MemberIdentity person={me} />
-                <Text mt="sm">Подгруппа {me.group}</Text>
-              </Paper>
+              <>
+                <Paper p="md" withBorder>
+                  <MemberIdentity person={me} />
+                  <Text mt="sm">Подгруппа {me.group}</Text>
+                </Paper>
+                {overview}
+              </>
             ) : (
-              section !== "course" && (
-                <LayoutComponent
-                  section={section}
-                  go={go}
-                  key={revision}
-                  students={table}
-                  teachers={staff}
-                  blocks={blocks}
-                  assign={
-                    owner && (
-                      <Button
-                        leftSection={<UserPlusIcon size={18} />}
-                        onClick={() => start("assign")}
-                      >
-                        Добавить преподавателя
-                      </Button>
-                    )
-                  }
-                />
-              )
+              <>
+                {variant !== "A" && section === "course" && overview}
+                {variant !== "A" && section === "settings" && settings}
+                {(variant === "A" || (section !== "course" && section !== "settings")) && (
+                  <LayoutComponent
+                    section={section}
+                    go={go}
+                    key={revision}
+                    overview={overview}
+                    settings={settings}
+                    students={table}
+                    teachers={staff}
+                    blocks={blocks}
+                    assign={
+                      owner && (
+                        <Button
+                          variant={variant === "A" ? "default" : "filled"}
+                          fullWidth={variant === "A"}
+                          leftSection={<UserPlusIcon size={18} />}
+                          onClick={() => start("assign")}
+                        >
+                          Добавить преподавателя
+                        </Button>
+                      )
+                    }
+                  />
+                )}
+              </>
             )}
           </>
         )

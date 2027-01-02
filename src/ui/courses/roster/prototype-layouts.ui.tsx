@@ -1,7 +1,13 @@
 import type { Navigation } from "./prototype-navigation.ui.tsx";
 import type { ReactNode } from "react";
 import { Accordion, Button, Drawer, Group, Stack, Tabs, Title } from "@mantine/core";
-import { ChalkboardTeacherIcon, UsersIcon, ProhibitIcon } from "@phosphor-icons/react";
+import {
+  BookOpenIcon,
+  GearSixIcon,
+  ChalkboardTeacherIcon,
+  UsersIcon,
+  ProhibitIcon,
+} from "@phosphor-icons/react";
 
 export type Person = {
   fullName: string;
@@ -13,24 +19,44 @@ export type Person = {
 };
 
 type Layout = Navigation & {
+  overview: ReactNode;
+  settings: ReactNode;
   students: ReactNode;
   teachers: ReactNode;
   blocks: ReactNode;
   assign: ReactNode;
 };
 
-export function VariantA({ students, teachers, blocks, assign, section, go }: Layout) {
+export function VariantA({
+  overview,
+  settings,
+  students,
+  teachers,
+  blocks,
+  assign,
+  section,
+  go,
+}: Layout) {
   return (
     <>
       <Tabs
         value={section}
         onChange={(v) => {
-          if (v === "students" || v === "teachers" || v === "blocks") {
+          if (
+            v === "course" ||
+            v === "students" ||
+            v === "teachers" ||
+            v === "blocks" ||
+            v === "settings"
+          ) {
             go(v);
           }
         }}
       >
         <Tabs.List>
+          <Tabs.Tab value="course" leftSection={<BookOpenIcon size={18} />}>
+            О курсе
+          </Tabs.Tab>
           <Tabs.Tab value="students" leftSection={<UsersIcon size={18} />}>
             Студенты
           </Tabs.Tab>
@@ -42,12 +68,17 @@ export function VariantA({ students, teachers, blocks, assign, section, go }: La
               Блокировки
             </Tabs.Tab>
           )}
+          <Tabs.Tab value="settings" leftSection={<GearSixIcon size={18} />}>
+            Настройки
+          </Tabs.Tab>
         </Tabs.List>
       </Tabs>
+      {section === "course" && overview}
+      {section === "settings" && settings}
       {section === "students" && students}
       {section === "teachers" && (
         <Stack>
-          {assign && <Group justify="end">{assign}</Group>}
+          {assign}
           {teachers}
         </Stack>
       )}

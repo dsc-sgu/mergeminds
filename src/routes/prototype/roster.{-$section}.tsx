@@ -3,7 +3,7 @@ import { z } from "zod";
 import { RosterPrototype } from "@/ui/courses/roster/prototype.ui.tsx";
 import "@/ui/courses/courses.css";
 
-const sectionSchema = z.enum(["courses", "course", "students", "teachers", "blocks"]);
+const sectionSchema = z.enum(["courses", "course", "students", "teachers", "blocks", "settings"]);
 
 export const Route = createFileRoute("/prototype/roster/{-$section}")({
   beforeLoad: ({ params }) => {
