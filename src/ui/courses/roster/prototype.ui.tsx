@@ -4,6 +4,7 @@ import {
   ActionIcon,
   Alert,
   Badge,
+  Box,
   Button,
   Divider,
   Group,
@@ -12,6 +13,7 @@ import {
   NumberInput,
   Paper,
   Select,
+  SimpleGrid,
   Stack,
   Text,
   Textarea,
@@ -365,21 +367,25 @@ export function RosterPrototype({
   );
 
   const staff = (
-    <Stack maw={680}>
+    <SimpleGrid type="container" cols={{ base: 1, "42em": 2 }} spacing="xl" verticalSpacing="md">
       {teachers.map((p) => (
         <Group
           key={p.email}
+          wrap="nowrap"
+          gap="xs"
           pb="sm"
           style={{ borderBottom: "1px solid var(--mantine-color-default-border)" }}
         >
-          <MemberIdentity person={p} />
+          <Box flex={1} miw={0}>
+            <MemberIdentity person={p} />
+          </Box>
           <Text size="xs" c="dimmed">
             {p.role}
           </Text>
           {menu(p)}
         </Group>
       ))}
-    </Stack>
+    </SimpleGrid>
   );
   const blocks = owner ? (
     <Stack>
