@@ -1,8 +1,6 @@
-import { pgTable, bigint, timestamp, text, index, customType } from "drizzle-orm/pg-core";
+import { pgTable, bigint, timestamp, text, index, bytea } from "drizzle-orm/pg-core";
+import { citext } from "../columns.server.ts";
 import { identity } from "../identity.server.ts";
-
-const citext = customType<{ data: string }>({ dataType: () => "citext" });
-const bytea = customType<{ data: Buffer; driverData: Buffer }>({ dataType: () => "bytea" });
 
 export const users = pgTable("users", {
   id: identity(),
