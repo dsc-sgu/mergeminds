@@ -488,7 +488,8 @@ export function RosterPrototype({
               </Text>
             </Stack>
             <Button
-              variant="default"
+              variant="light"
+              color="red"
               leftSection={<SignOutIcon />}
               onClick={() => start("leave", [me])}
             >
