@@ -1,6 +1,6 @@
 // Одноразовый прототип #110. Где разместить управление преподавателями и блокировками рядом с таблицей студентов?
 import { useDisclosure } from "@mantine/hooks";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   ActionIcon,
   Alert,
@@ -276,12 +276,22 @@ export function RosterPrototype({
   const [dialog, setDialog] = useState<Action | null>(null);
   const [targets, target] = useState<Person[]>([]);
   const [email, input] = useState("");
+  const emailField = useRef<HTMLInputElement>(null);
+
   const [invalidEmail, setInvalidEmail] = useState(false);
   const [searched, lookup] = useState(false);
 
   const [reason, note] = useState("");
   const [destination, pick] = useState<string | null>(null);
   const [released, release] = useState(false);
+
+  function changeEmail(value: string) {
+    input(value);
+    setInvalidEmail(false);
+    lookup(false);
+    target([]);
+    release(false);
+  }
 
   function start(action: Action, rows: Person[] = []) {
     setDialog(action);
@@ -766,6 +776,11 @@ export function RosterPrototype({
           {assigning && (
             <form
               noValidate
+              onReset={(e) => {
+                e.preventDefault();
+                changeEmail("");
+                emailField.current?.focus();
+              }}
               onSubmit={(e) => {
                 e.preventDefault();
                 const invalid = !e.currentTarget.checkValidity();
@@ -784,21 +799,20 @@ export function RosterPrototype({
                 <TextInput
                   flex={1}
                   miw={0}
+                  ref={emailField}
                   label="Email"
                   type="email"
                   required
                   value={email}
                   placeholder="name@example.com"
-                  onChange={(e) => {
-                    input(e.currentTarget.value);
-                    setInvalidEmail(false);
-                    lookup(false);
-                    target([]);
-                    release(false);
-                  }}
+                  onChange={(e) => changeEmail(e.currentTarget.value)}
                 />
-                <Button type="submit" variant="light">
-                  Найти
+                <Button
+                  type={searched ? "reset" : "submit"}
+                  variant={searched ? "default" : "light"}
+                  w={114}
+                >
+                  {searched ? "Сбросить" : "Найти"}
                 </Button>
               </Group>
               {invalidEmail && (
@@ -822,10 +836,7 @@ export function RosterPrototype({
                         key={example.email}
                         size="compact-xs"
                         variant="default"
-                        onClick={() => {
-                          input(example.email);
-                          lookup(false);
-                        }}
+                        onClick={() => changeEmail(example.email)}
                       >
                         {example.label}
                       </Button>
