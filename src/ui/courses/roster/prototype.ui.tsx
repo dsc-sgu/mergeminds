@@ -17,6 +17,7 @@ import {
   SimpleGrid,
   Stack,
   Text,
+  Title,
   Textarea,
   TextInput,
 } from "@mantine/core";
@@ -434,7 +435,9 @@ export function RosterPrototype({
   const already = assigning && person && teachers.includes(person);
 
   const manager = !!active && me.role !== "Студент";
-  const invalid = (!manager && requested !== "courses") || (!owner && requested === "blocks");
+  const invalid =
+    (!manager && (requested === "students" || requested === "teachers")) ||
+    (!owner && requested === "blocks");
   const section = invalid ? "course" : requested;
 
   const overview = (
@@ -443,7 +446,7 @@ export function RosterPrototype({
       <Text c="dimmed">Заданий пока нет</Text>
     </Stack>
   );
-  const settings = (
+  const courseSettings = (
     <PrototypeSettings
       value={{
         save: (changes) => {
@@ -470,6 +473,31 @@ export function RosterPrototype({
       />
     </PrototypeSettings>
   );
+
+  const settings = (
+    <Stack>
+      {manager && courseSettings}
+      {active && !owner && (
+        <>
+          {manager && <Divider />}
+          <Stack align="start" gap="xs">
+            <Title order={3}>Моё участие</Title>
+            <MemberIdentity person={me} />
+            <Text size="sm">{me.group ? "Студент · Подгруппа " + me.group : me.role}</Text>
+            <Button
+              variant="default"
+              leftSection={<SignOutIcon />}
+              onClick={() => start("leave", [me])}
+            >
+              Выйти из курса
+            </Button>
+          </Stack>
+        </>
+      )}
+    </Stack>
+  );
+  const tabs = variant === "A" || !manager;
+  const View = tabs ? VariantA : LayoutComponent;
 
   return (
     <PrototypeNavigation
@@ -512,7 +540,11 @@ export function RosterPrototype({
             data={initial.slice(0, 3).map((p) => ({ value: p.email, label: p.role }))}
             onChange={(v) => {
               if (v) {
-                if (v === "maria@example.com") {
+                if (
+                  v === "maria@example.com" &&
+                  requested !== "settings" &&
+                  requested !== "courses"
+                ) {
                   go("course");
                 } else if (requested === "blocks" && v !== "anna@example.com") {
                   go("students");
@@ -544,54 +576,31 @@ export function RosterPrototype({
       ) : (
         section !== "courses" && (
           <>
-            {!owner && (
-              <Group justify="end">
-                <Button
-                  variant="default"
-                  leftSection={<SignOutIcon />}
-                  onClick={() => start("leave", [me])}
-                >
-                  Выйти из курса
-                </Button>
-              </Group>
-            )}
-            {me.role === "Студент" ? (
-              <>
-                <Paper p="md" withBorder>
-                  <MemberIdentity person={me} />
-                  <Text mt="sm">Подгруппа {me.group}</Text>
-                </Paper>
-                {overview}
-              </>
-            ) : (
-              <>
-                {variant !== "A" && section === "course" && overview}
-                {variant !== "A" && section === "settings" && settings}
-                {(variant === "A" || (section !== "course" && section !== "settings")) && (
-                  <LayoutComponent
-                    section={section}
-                    go={go}
-                    key={revision}
-                    overview={overview}
-                    settings={settings}
-                    students={table}
-                    teachers={staff}
-                    blocks={blocks}
-                    assign={
-                      owner && (
-                        <Button
-                          variant={variant === "A" ? "default" : "filled"}
-                          fullWidth={variant === "A"}
-                          leftSection={<UserPlusIcon size={18} />}
-                          onClick={() => start("assign")}
-                        >
-                          Добавить преподавателя
-                        </Button>
-                      )
-                    }
-                  />
-                )}
-              </>
+            {!tabs && section === "course" && overview}
+            {!tabs && section === "settings" && settings}
+            {(tabs || (section !== "course" && section !== "settings")) && (
+              <View
+                section={section}
+                go={go}
+                key={revision}
+                overview={overview}
+                settings={settings}
+                students={manager && table}
+                teachers={manager && staff}
+                blocks={blocks}
+                assign={
+                  owner && (
+                    <Button
+                      variant={variant === "A" ? "default" : "filled"}
+                      fullWidth={variant === "A"}
+                      leftSection={<UserPlusIcon size={18} />}
+                      onClick={() => start("assign")}
+                    >
+                      Добавить преподавателя
+                    </Button>
+                  )
+                }
+              />
             )}
           </>
         )
@@ -707,7 +716,11 @@ export function RosterPrototype({
                         </Text>
                       </Alert>
                     )}
-                    <Text size="sm">{actions[action][1]}</Text>
+                    <Text size="sm">
+                      {action === "leave" && person.role === "Студент"
+                        ? "Вы потеряете доступ к курсу. Учебные данные сохранятся. Вернуться можно по действующей ссылке."
+                        : actions[action][1]}
+                    </Text>
                     {needsGroup && (
                       <Select
                         label="Новая подгруппа"

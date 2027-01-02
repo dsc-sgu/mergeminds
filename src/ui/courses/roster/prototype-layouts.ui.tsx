@@ -57,12 +57,16 @@ export function VariantA({
           <Tabs.Tab value="course" leftSection={<BookOpenIcon size={18} />}>
             О курсе
           </Tabs.Tab>
-          <Tabs.Tab value="students" leftSection={<UsersIcon size={18} />}>
-            Студенты
-          </Tabs.Tab>
-          <Tabs.Tab value="teachers" leftSection={<ChalkboardTeacherIcon size={18} />}>
-            Преподаватели
-          </Tabs.Tab>
+          {students && (
+            <Tabs.Tab value="students" leftSection={<UsersIcon size={18} />}>
+              Студенты
+            </Tabs.Tab>
+          )}
+          {teachers && (
+            <Tabs.Tab value="teachers" leftSection={<ChalkboardTeacherIcon size={18} />}>
+              Преподаватели
+            </Tabs.Tab>
+          )}
           {blocks && (
             <Tabs.Tab value="blocks" leftSection={<ProhibitIcon size={18} />}>
               Блокировки

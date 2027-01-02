@@ -55,7 +55,7 @@ export function PrototypeNavigation({
   ];
   const sections = manager
     ? [links.students, links.teachers, ...(owner ? [links.blocks] : []), links.settings]
-    : [];
+    : [links.settings];
 
   return (
     <AppLayout
