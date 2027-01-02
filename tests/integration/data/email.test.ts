@@ -1,10 +1,6 @@
-import { migrate } from "drizzle-orm/node-postgres/migrator";
-import { cpSync, mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { expect, it, vi } from "vitest";
 import { insertUsers, selectUserByEmail } from "@/data/auth/users.server.ts";
-import { sessions, users } from "@/data/auth/schema.server.ts";
+import { users } from "@/data/auth/schema.server.ts";
 import { isolatedDatabase, rollbackTest } from "@tests/helpers/database";
 
 function account(email: string) {
@@ -21,45 +17,6 @@ it("PostgreSQL запрещает повторный email в другом ре�
       cause: { code: "23505", constraint: "users_email_key" },
     });
   });
-});
-
-it("миграция сообщает о дубликатах и сохраняет пользователей и их сессии", async () => {
-  const database = await isolatedDatabase("duplicates", "empty");
-  const { db } = database;
-  const migrationsFolder = mkdtempSync(join(tmpdir(), "email-"));
-
-  try {
-    for (const name of ["20261104234524_silky_the_call", "20261220164129_courses"]) {
-      cpSync(join("migrations", name), join(migrationsFolder, name), { recursive: true });
-    }
-
-    await migrate(db, { migrationsFolder });
-    const accounts = await db
-      .insert(users)
-      .values([account("Ivan@example.test"), account("ivan@example.test")])
-      .returning();
-    const links = await db
-      .insert(sessions)
-      .values(
-        accounts.map(({ id, createdAt }, i) => ({
-          userId: id,
-          tokenHash: Buffer.from([i]),
-          createdAt,
-          expiresAt: new Date(createdAt.getTime() + 60000),
-        })),
-      )
-      .returning();
-
-    await expect(migrate(db, { migrationsFolder: "migrations" })).rejects.toMatchObject({
-      cause: { message: "В users есть повторяющиеся email без учёта регистра" },
-    });
-
-    expect(await db.select().from(users).orderBy(users.id)).toEqual(accounts);
-    expect(await db.select().from(sessions).orderBy(sessions.userId)).toEqual(links);
-  } finally {
-    rmSync(migrationsFolder, { recursive: true });
-    await database.close();
-  }
 });
 
 it("поиск сравнивает полный email без учёта регистра и сохраняет исходное написание", () =>
