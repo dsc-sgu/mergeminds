@@ -476,6 +476,7 @@ test("конфликт удаления подгруппы обновляет с
     page.getByText("Состав курса изменился. Проверьте список и повторите действие."),
   ).toBeVisible();
   await page.getByRole("button", { name: "Обновить состав" }).click();
+  await expect(page.getByText(/Состав курса изменился/)).toBeHidden();
   await expect(deleteFirst).toHaveCount(0);
 });
 
@@ -1664,6 +1665,7 @@ test("конфликт переименования после фонового 
     await expect(other.getByRole("button", { name: "Переименовать Лекции" })).toBeVisible();
 
     await page.getByRole("button", { name: "Обновить состав" }).click();
+    await expect(page.getByText(/Состав курса изменился/)).toBeHidden();
     await page.getByRole("button", { name: "Переименовать Лекции" }).click();
     await expect(page.getByLabel("Название подгруппы")).toHaveValue("Лекции");
 
