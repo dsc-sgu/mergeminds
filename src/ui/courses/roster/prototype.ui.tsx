@@ -4,6 +4,7 @@ import { useState } from "react";
 import {
   ActionIcon,
   Alert,
+  Avatar,
   Badge,
   Box,
   Button,
@@ -23,6 +24,10 @@ import {
 } from "@mantine/core";
 import {
   DotsThreeIcon,
+  ChalkboardTeacherIcon,
+  ArrowRightIcon,
+  CheckCircleIcon,
+  InfoIcon,
   UserPlusIcon,
   UserMinusIcon,
   ProhibitIcon,
@@ -98,35 +103,153 @@ const initial: Person[] = [
   ...extraTeachers.slice(0, 6),
 ];
 const actions = {
-  assign: [
-    "Назначить преподавателем",
-    "Пользователь сможет управлять студентами курса. Если он учится на курсе, то покинет подгруппу. Учебные данные сохранятся.",
-  ],
-  demote: [
-    "Перевести в студенты",
-    "Права преподавателя будут сняты. Участник продолжит обучение в выбранной подгруппе. Учебные данные сохранятся.",
-  ],
-
-  remove: [
-    "Исключить из курса",
-    "Участие прекратится. Вернуться можно по действующей ссылке только студентом. Учебные данные сохранятся.",
-  ],
-  block: [
-    "Заблокировать",
-    "Участие прекратится. До снятия блокировки нельзя вступить по ссылке или стать преподавателем. Учебные данные сохранятся.",
-  ],
-  unblock: [
-    "Снять блокировку",
-    "Снова можно будет вступить по действующей ссылке или получить назначение преподавателем. Участие автоматически не восстановится.",
-  ],
-  edit: ["Изменить причину", "Изменение причины не снимает блокировку."],
-  leave: [
-    "Выйти из курса",
-    "Вы потеряете доступ к курсу. Вернуться по ссылке можно только студентом. Восстановить права преподавателя сможет владелец. Учебные данные сохранятся.",
-  ],
+  assign: "Назначить преподавателем",
+  demote: "Перевести в студенты",
+  remove: "Исключить из курса",
+  block: "Заблокировать",
+  unblock: "Снять блокировку",
+  edit: "Изменить причину",
+  leave: "Выйти из курса",
 } as const;
 
 type Action = keyof typeof actions;
+
+function consequences(action: Action, person: Person) {
+  const student = person.role === "Студент";
+  const saved = [CheckCircleIcon, "Учебные данные сохранятся."] as const;
+  const rejoin = [
+    ArrowRightIcon,
+    "Вернуться можно по действующей ссылке в роли студента.",
+  ] as const;
+  const teacher = [
+    ChalkboardTeacherIcon,
+    "Сможет управлять студентами и менять настройки курса.",
+  ] as const;
+
+  switch (action) {
+    case "assign":
+      return student
+        ? ([teacher, [UserMinusIcon, "Покинет подгруппу «" + person.group + "»."], saved] as const)
+        : [teacher];
+    case "demote":
+      return [
+        [UserMinusIcon, "Потеряет права преподавателя и станет студентом выбранной подгруппы."],
+        saved,
+      ] as const;
+    case "remove":
+      return [[UserMinusIcon, "Потеряет доступ к курсу."], rejoin, saved] as const;
+    case "block":
+      return [
+        [
+          ProhibitIcon,
+          "Потеряет доступ к курсу. До снятия блокировки нельзя вступить по ссылке или стать преподавателем.",
+        ],
+        saved,
+      ] as const;
+    case "unblock":
+      return [
+        [ArrowRightIcon, "Снова сможет вступить по действующей ссылке или стать преподавателем."],
+        [InfoIcon, "Участие автоматически не восстановится."],
+      ] as const;
+    case "leave":
+      return [
+        [SignOutIcon, "Вы потеряете доступ к курсу."],
+        rejoin,
+        ...(student
+          ? []
+          : [
+              [
+                ChalkboardTeacherIcon,
+                "Вернуть права преподавателя сможет только владелец.",
+              ] as const,
+            ]),
+        saved,
+      ] as const;
+    case "edit":
+      return [];
+  }
+}
+
+function ResultCard({
+  person,
+  action,
+  already,
+  released,
+}: {
+  person: Person;
+  action: Action;
+  already: boolean;
+  released: boolean;
+}) {
+  const effects = already ? [] : consequences(action, person);
+  const showRole = person.role !== "Вне курса" && person.role !== "Блокировка";
+
+  return (
+    <Paper withBorder radius="md" style={{ overflow: "hidden", overflowWrap: "anywhere" }}>
+      <Group p="sm" wrap="nowrap" gap="sm">
+        <Avatar name={person.fullName} radius="xl" color="blue" size="md" />
+        <Stack gap={2} miw={0}>
+          <Text size="sm" fw={600}>
+            {person.fullName}
+          </Text>
+          <Text size="xs" c="dimmed">
+            {person.email}
+          </Text>
+          {showRole && (
+            <Group gap={6} mt={4}>
+              <Badge size="sm" variant="light" tt="none">
+                {person.role}
+              </Badge>
+              {person.group && (
+                <Text size="xs" c="dimmed">
+                  Подгруппа {person.group}
+                </Text>
+              )}
+            </Group>
+          )}
+          {released && (
+            <Text size="xs" c="green">
+              Блокировка снята
+            </Text>
+          )}
+        </Stack>
+      </Group>
+      {action === "unblock" && (
+        <Stack gap={3} px="sm" pb="sm">
+          <Text size="sm" fw={500} c="orange">
+            Блокировка от {person.date}
+          </Text>
+          <Text size="sm">{person.reason || "Причина не указана"}</Text>
+        </Stack>
+      )}
+      {already && (
+        <Text size="sm" px="sm" pb="sm">
+          {person.role === "Владелец"
+            ? "Роль владельца изменить нельзя."
+            : "Уже преподаёт на этом курсе."}
+        </Text>
+      )}
+      {effects.length > 0 && (
+        <>
+          <Divider />
+          <Stack gap="xs" p="sm" bg="var(--mantine-color-default-hover)">
+            {effects.map(([Icon, message]) => (
+              <Group key={message} align="start" wrap="nowrap" gap="xs">
+                <Box c={Icon === CheckCircleIcon ? "green" : "dimmed"} mt={2} lh={0}>
+                  <Icon size={17} />
+                </Box>
+                <Text size="sm" flex={1}>
+                  {message}
+                </Text>
+              </Group>
+            ))}
+          </Stack>
+        </>
+      )}
+    </Paper>
+  );
+}
+
 export function RosterPrototype({
   variant,
   change,
@@ -153,6 +276,7 @@ export function RosterPrototype({
   const [dialog, setDialog] = useState<Action | null>(null);
   const [targets, target] = useState<Person[]>([]);
   const [email, input] = useState("");
+  const [invalidEmail, setInvalidEmail] = useState(false);
   const [searched, lookup] = useState(false);
 
   const [reason, note] = useState("");
@@ -164,6 +288,7 @@ export function RosterPrototype({
     open();
     target(rows);
     input("");
+    setInvalidEmail(false);
     lookup(false);
 
     note(rows[0]?.reason ?? "");
@@ -427,6 +552,18 @@ export function RosterPrototype({
     </Stack>
   ) : null;
 
+  const examples = (
+    ["Вне курса", "Студент", "Блокировка", "Преподаватель", "Владелец"] as const
+  ).flatMap((role) => {
+    const match = people.find((p) => p.role === role);
+
+    return match
+      ? [{ email: match.email, label: role === "Вне курса" ? "Новый участник" : role }]
+      : [];
+  });
+
+  examples.push({ email: "unknown@example.com", label: "Нет аккаунта" });
+
   const person = targets[0];
   const assigning = dialog === "assign" && (!person || searched);
   const action = assigning && person?.date ? "unblock" : dialog;
@@ -622,16 +759,22 @@ export function RosterPrototype({
         onClose={close}
         onExitTransitionEnd={() => setDialog(null)}
         title={
-          <Text fw={600}>
-            {assigning ? "Добавить преподавателя" : dialog && actions[dialog][0]}
-          </Text>
+          <Text fw={600}>{assigning ? "Добавить преподавателя" : dialog && actions[dialog]}</Text>
         }
       >
         <Stack>
           {assigning && (
             <form
+              noValidate
               onSubmit={(e) => {
                 e.preventDefault();
+                const invalid = !e.currentTarget.checkValidity();
+
+                setInvalidEmail(invalid);
+                if (invalid) {
+                  return;
+                }
+
                 target(people.filter((p) => p.email === email.trim().toLowerCase()));
                 lookup(true);
                 release(false);
@@ -648,6 +791,7 @@ export function RosterPrototype({
                   placeholder="name@example.com"
                   onChange={(e) => {
                     input(e.currentTarget.value);
+                    setInvalidEmail(false);
                     lookup(false);
                     target([]);
                     release(false);
@@ -657,24 +801,33 @@ export function RosterPrototype({
                   Найти
                 </Button>
               </Group>
-              {!person && (
+              {invalidEmail && (
+                <Text role="alert" size="sm" c="red" mt={6}>
+                  {email.trim() ? "Проверьте email" : "Введите email"}
+                </Text>
+              )}
+              {searched && !person && (
+                <Text role="status" size="sm" mt="xs">
+                  Пользователь не найден
+                </Text>
+              )}
+              {!person && !searched && !invalidEmail && (
                 <>
                   <Text size="xs" c="dimmed" mt="xs">
                     Демо · подставить email
                   </Text>
                   <Group gap={6} mt={4}>
-                    {["daria", "maria", "ivan", "ilya", "anna", "unknown"].map((name) => (
+                    {examples.map((example) => (
                       <Button
-                        key={name}
+                        key={example.email}
                         size="compact-xs"
                         variant="default"
                         onClick={() => {
-                          input(name + "@example.com");
+                          input(example.email);
                           lookup(false);
                         }}
                       >
-                        {people.find((p) => p.email === name + "@example.com")?.role ??
-                          "Нет аккаунта"}
+                        {example.label}
                       </Button>
                     ))}
                   </Group>
@@ -682,82 +835,48 @@ export function RosterPrototype({
               )}
             </form>
           )}
-          {searched && !person && (
-            <Alert color="yellow">
-              Пользователь не найден. Аккаунт не создан, письмо не отправлено.
-            </Alert>
-          )}
-          {person && (
+          {person && action && (
             <>
-              <Paper withBorder p="sm">
-                <Stack gap="sm">
-                  {targets.map((p) => (
-                    <Group key={p.email} gap="xs">
-                      <MemberIdentity person={p} />
-                      <Badge variant="light" tt="none">
-                        {p.group ? "Подгруппа " + p.group : p.role}
-                      </Badge>
-                    </Group>
-                  ))}
-                </Stack>
-              </Paper>
-              {released && (
-                <Alert color="green">Блокировка снята. Участие пока не восстановлено.</Alert>
-              )}
+              <ResultCard person={person} action={action} already={!!already} released={released} />
               {already ? (
-                <Text>
-                  {person.role === "Владелец"
-                    ? "Роль владельца изменить нельзя."
-                    : "Уже преподаёт на этом курсе."}
-                </Text>
+                <Group justify="end">
+                  <Button variant="default" onClick={close}>
+                    Закрыть
+                  </Button>
+                </Group>
               ) : (
-                action && (
-                  <>
-                    {action === "unblock" && (
-                      <Alert color="orange" title={"Блокировка от " + person.date}>
-                        <Text size="sm" style={{ overflowWrap: "anywhere" }}>
-                          {person.reason || "Причина не указана"}
-                        </Text>
-                      </Alert>
-                    )}
-                    <Text size="sm">
-                      {action === "leave" && person.role === "Студент"
-                        ? "Вы потеряете доступ к курсу. Учебные данные сохранятся. Вернуться можно по действующей ссылке."
-                        : actions[action][1]}
-                    </Text>
-                    {needsGroup && (
-                      <Select
-                        label="Новая подгруппа"
-                        placeholder="Выберите подгруппу"
-                        required
-                        data={groups.map((g) => g.name)}
-                        value={destination}
-                        onChange={pick}
-                      />
-                    )}
-                    {(action === "edit" || action === "block") && (
-                      <Textarea
-                        label="Причина блокировки"
-                        description="Необязательно. Видна только владельцу курса."
-                        value={reason}
-                        onChange={(e) => note(e.currentTarget.value)}
-                      />
-                    )}
-                    <Divider />
-                    <Group justify="end" gap="xs">
-                      <Button variant="default" onClick={close}>
-                        {released ? "Закрыть" : "Отмена"}
-                      </Button>
-                      <Button
-                        disabled={needsGroup && !destination}
-                        color={["remove", "block", "leave"].includes(action) ? "red" : "blue"}
-                        onClick={() => apply(action)}
-                      >
-                        {action === "edit" ? "Сохранить" : actions[action][0]}
-                      </Button>
-                    </Group>
-                  </>
-                )
+                <>
+                  {needsGroup && (
+                    <Select
+                      label="Новая подгруппа"
+                      placeholder="Выберите подгруппу"
+                      required
+                      data={groups.map((g) => g.name)}
+                      value={destination}
+                      onChange={pick}
+                    />
+                  )}
+                  {(action === "edit" || action === "block") && (
+                    <Textarea
+                      label="Причина блокировки"
+                      description="Необязательно. Видна только владельцу курса."
+                      value={reason}
+                      onChange={(e) => note(e.currentTarget.value)}
+                    />
+                  )}
+                  <Group justify="end" gap="xs">
+                    <Button variant="default" onClick={close}>
+                      {released ? "Закрыть" : "Отмена"}
+                    </Button>
+                    <Button
+                      disabled={needsGroup && !destination}
+                      color={["remove", "block", "leave"].includes(action) ? "red" : "blue"}
+                      onClick={() => apply(action)}
+                    >
+                      {action === "edit" ? "Сохранить" : actions[action]}
+                    </Button>
+                  </Group>
+                </>
               )}
             </>
           )}
