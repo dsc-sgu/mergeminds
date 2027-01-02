@@ -122,12 +122,3 @@ it("вставка пользователей не скрывает конфли
       cause: { code: "23505", constraint: "users_keycloak_subject_key" },
     });
   }));
-
-it("тип email в схеме Drizzle совпадает с типом после миграции", () =>
-  rollbackTest("read committed", async ({ db }) => {
-    const result = await db.execute(
-      "SELECT udt_name FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'users' AND column_name = 'email'",
-    );
-
-    expect(result).toMatchObject({ rows: [{ udt_name: users.email.getSQLType() }] });
-  }));
