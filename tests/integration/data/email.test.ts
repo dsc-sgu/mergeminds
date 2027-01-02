@@ -123,16 +123,11 @@ it("вставка пользователей не скрывает конфли
     });
   }));
 
-it("тип email в схеме Drizzle совпадает с типом после миграции", async () => {
-  const database = await isolatedDatabase("email_type");
-
-  try {
-    const { rows } = await database.pool.query(
+it("тип email в схеме Drizzle совпадает с типом после миграции", () =>
+  rollbackTest("read committed", async ({ db }) => {
+    const result = await db.execute(
       "SELECT udt_name FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'users' AND column_name = 'email'",
     );
 
-    expect(rows).toEqual([{ udt_name: users.email.getSQLType() }]);
-  } finally {
-    await database.close();
-  }
-});
+    expect(result).toMatchObject({ rows: [{ udt_name: users.email.getSQLType() }] });
+  }));
