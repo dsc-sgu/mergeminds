@@ -392,9 +392,6 @@ export function RosterPrototype({
   );
   const blocks = owner ? (
     <Stack>
-      <Text size="sm" c="dimmed">
-        Блокировка действует бессрочно. Причины видите только вы.
-      </Text>
       {blocked.length === 0 && <Text>Блокировок нет</Text>}
       {blocked.map((p) => (
         <Paper key={p.email} p="md" withBorder>

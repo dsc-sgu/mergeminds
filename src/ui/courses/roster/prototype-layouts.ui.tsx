@@ -47,10 +47,7 @@ export function VariantA({ students, teachers, blocks, assign, section, go }: La
       {section === "students" && students}
       {section === "teachers" && (
         <Stack>
-          <Group justify="space-between">
-            <Title order={3}>Преподаватели</Title>
-            {assign}
-          </Group>
+          {assign && <Group justify="end">{assign}</Group>}
           {teachers}
         </Stack>
       )}
