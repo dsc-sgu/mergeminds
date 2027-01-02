@@ -1,6 +1,8 @@
 import type { JoinParticipation, Participation } from "./course.shared.ts";
 
 type Role = Participation["role"];
+type ActorRole = Role;
+type TargetRole = Role;
 
 const allowedActorsByOperation = {
   findByEmail: ["owner"],
@@ -10,10 +12,9 @@ const allowedActorsByOperation = {
   updateBanReason: ["owner"],
   unban: ["owner"],
   leave: ["teacher", "student"],
-} satisfies Record<string, Role[]>;
+} satisfies Record<string, readonly ActorRole[]>;
 
-// Кого можно исключить или заблокировать → кто вправе это сделать.
-const allowedActorsByTargetRole: Record<Role, readonly Role[]> = {
+const removalAndBanPermissions: Record<TargetRole, readonly ActorRole[]> = {
   owner: [],
   teacher: ["owner"],
   student: ["owner", "teacher"],
@@ -21,12 +22,12 @@ const allowedActorsByTargetRole: Record<Role, readonly Role[]> = {
 
 type Operation =
   | { type: keyof typeof allowedActorsByOperation }
-  | { type: "remove" | "ban"; targetRole: Role };
+  | { type: "remove" | "ban"; targetRole: TargetRole };
 
-export function canPerform(actorRole: Role | null, operation: Operation): boolean {
+export function canPerform(actorRole: ActorRole | null, operation: Operation): boolean {
   const allowedActors =
     operation.type === "remove" || operation.type === "ban"
-      ? allowedActorsByTargetRole[operation.targetRole]
+      ? removalAndBanPermissions[operation.targetRole]
       : allowedActorsByOperation[operation.type];
 
   return allowedActors.some((role) => role === actorRole);
