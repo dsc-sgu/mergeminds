@@ -14,6 +14,7 @@ import { Route as LoginRouteImport } from './routes/login'
 import { Route as AuthenticatedIndexRouteImport } from './routes/_authenticated/index'
 import { Route as HealthLiveRouteImport } from './routes/health/live'
 import { Route as HealthReadyRouteImport } from './routes/health/ready'
+import { Route as PrototypeRosterRouteImport } from './routes/prototype/roster'
 import { Route as RpcSplatRouteImport } from './routes/rpc/$'
 import { Route as AuthenticatedCoursesCourseIdRouteRouteImport } from './routes/_authenticated/courses/$courseId/route'
 import { Route as AuthenticatedCoursesNewRouteImport } from './routes/_authenticated/courses/new'
@@ -45,6 +46,11 @@ const HealthLiveRoute = HealthLiveRouteImport.update({
 const HealthReadyRoute = HealthReadyRouteImport.update({
   id: '/health/ready',
   path: '/health/ready',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PrototypeRosterRoute = PrototypeRosterRouteImport.update({
+  id: '/prototype/roster',
+  path: '/prototype/roster',
   getParentRoute: () => rootRouteImport,
 } as any)
 const RpcSplatRoute = RpcSplatRouteImport.update({
@@ -98,6 +104,7 @@ export interface FileRoutesByFullPath {
   '/login': typeof LoginRoute
   '/health/live': typeof HealthLiveRoute
   '/health/ready': typeof HealthReadyRoute
+  '/prototype/roster': typeof PrototypeRosterRoute
   '/rpc/$': typeof RpcSplatRoute
   '/courses/$courseId': typeof AuthenticatedCoursesCourseIdRouteRouteWithChildren
   '/courses/new': typeof AuthenticatedCoursesNewRoute
@@ -110,6 +117,7 @@ export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/health/live': typeof HealthLiveRoute
   '/health/ready': typeof HealthReadyRoute
+  '/prototype/roster': typeof PrototypeRosterRoute
   '/rpc/$': typeof RpcSplatRoute
   '/': typeof AuthenticatedIndexRoute
   '/courses/new': typeof AuthenticatedCoursesNewRoute
@@ -124,6 +132,7 @@ export interface FileRoutesById {
   '/login': typeof LoginRoute
   '/health/live': typeof HealthLiveRoute
   '/health/ready': typeof HealthReadyRoute
+  '/prototype/roster': typeof PrototypeRosterRoute
   '/rpc/$': typeof RpcSplatRoute
   '/_authenticated/': typeof AuthenticatedIndexRoute
   '/_authenticated/courses/$courseId': typeof AuthenticatedCoursesCourseIdRouteRouteWithChildren
@@ -141,6 +150,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/health/live'
     | '/health/ready'
+    | '/prototype/roster'
     | '/rpc/$'
     | '/courses/$courseId'
     | '/courses/new'
@@ -153,6 +163,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/health/live'
     | '/health/ready'
+    | '/prototype/roster'
     | '/rpc/$'
     | '/'
     | '/courses/new'
@@ -166,6 +177,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/health/live'
     | '/health/ready'
+    | '/prototype/roster'
     | '/rpc/$'
     | '/_authenticated/'
     | '/_authenticated/courses/$courseId'
@@ -182,6 +194,7 @@ export interface RootRouteChildren {
   LoginRoute: typeof LoginRoute
   HealthLiveRoute: typeof HealthLiveRoute
   HealthReadyRoute: typeof HealthReadyRoute
+  PrototypeRosterRoute: typeof PrototypeRosterRoute
   RpcSplatRoute: typeof RpcSplatRoute
 }
 
@@ -220,6 +233,13 @@ declare module '@tanstack/react-router' {
       path: '/health/ready'
       fullPath: '/health/ready'
       preLoaderRoute: typeof HealthReadyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/prototype/roster': {
+      id: '/prototype/roster'
+      path: '/prototype/roster'
+      fullPath: '/prototype/roster'
+      preLoaderRoute: typeof PrototypeRosterRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/rpc/$': {
@@ -341,6 +361,7 @@ const rootRouteChildren: RootRouteChildren = {
   LoginRoute: LoginRoute,
   HealthLiveRoute: HealthLiveRoute,
   HealthReadyRoute: HealthReadyRoute,
+  PrototypeRosterRoute: PrototypeRosterRoute,
   RpcSplatRoute: RpcSplatRoute,
 }
 export const routeTree = rootRouteImport
