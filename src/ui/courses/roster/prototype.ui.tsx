@@ -187,7 +187,7 @@ function ResultCard({
   return (
     <Paper withBorder radius="md" style={{ overflow: "hidden", overflowWrap: "anywhere" }}>
       <Group p="sm" wrap="nowrap" gap="sm">
-        <Avatar name={person.fullName} radius="xl" color="blue" size="md" />
+        <Avatar visibleFrom="xs" name={person.fullName} radius="xl" color="blue" size="md" />
         <Stack gap={2} miw={0}>
           <Text size="sm" fw={600}>
             {person.fullName}
@@ -195,24 +195,31 @@ function ResultCard({
           <Text size="xs" c="dimmed">
             {person.email}
           </Text>
-          {showRole && (
-            <Group gap={6} mt={4}>
-              <Badge size="sm" variant="light" tt="none">
-                {person.role}
-              </Badge>
-              {person.group && (
-                <Text size="xs" c="dimmed">
-                  Подгруппа {person.group}
-                </Text>
-              )}
-            </Group>
-          )}
           {released && (
             <Text size="xs" c="green">
               Блокировка снята
             </Text>
           )}
         </Stack>
+        {showRole && (
+          <Stack
+            gap={3}
+            mt={2}
+            ml="auto"
+            align="end"
+            maw="44%"
+            style={{ alignSelf: "flex-start", flexShrink: 0 }}
+          >
+            <Badge size="sm" variant="light" tt="none">
+              {person.role}
+            </Badge>
+            {person.group && (
+              <Text size="xs" c="dimmed" ta="right">
+                Подгруппа {person.group}
+              </Text>
+            )}
+          </Stack>
+        )}
       </Group>
       {action === "unblock" && (
         <Stack gap={3} px="sm" pb="sm">
@@ -222,11 +229,9 @@ function ResultCard({
           <Text size="sm">{person.reason || "Причина не указана"}</Text>
         </Stack>
       )}
-      {already && (
+      {already && person.role === "Владелец" && (
         <Text size="sm" px="sm" pb="sm">
-          {person.role === "Владелец"
-            ? "Роль владельца изменить нельзя."
-            : "Уже преподаёт на этом курсе."}
+          Роль владельца изменить нельзя.
         </Text>
       )}
       {effects.length > 0 && (
