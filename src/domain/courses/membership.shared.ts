@@ -69,9 +69,11 @@ export function membershipTransition(
   }
 
   if (action === "createMembership" || action === "changeMembershipRole") {
-    return event.type === "demoteTeacher" || event.type === "joinByInvite"
-      ? { action, role: "student", groupId: event.groupId }
-      : { action, role: "teacher" };
+    if (event.type === "demoteTeacher" || event.type === "joinByInvite") {
+      return { action, role: "student", groupId: event.groupId };
+    } else {
+      return { action, role: "teacher" };
+    }
   }
 
   return { action };
