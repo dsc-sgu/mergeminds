@@ -532,7 +532,7 @@ export function RosterPrototype({
                         leftSection={<UserPlusIcon size={18} />}
                         onClick={() => start("assign")}
                       >
-                        Назначить преподавателя
+                        Добавить преподавателя
                       </Button>
                     )
                   }
@@ -556,7 +556,7 @@ export function RosterPrototype({
         onExitTransitionEnd={() => setDialog(null)}
         title={
           <Text fw={600}>
-            {assigning ? "Назначить преподавателя" : dialog && actions[dialog][0]}
+            {assigning ? "Добавить преподавателя" : dialog && actions[dialog][0]}
           </Text>
         }
       >
