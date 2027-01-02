@@ -229,9 +229,11 @@ function ResultCard({
           <Text size="sm">{person.reason || "Причина не указана"}</Text>
         </Stack>
       )}
-      {already && person.role === "Владелец" && (
+      {already && (
         <Text size="sm" px="sm" pb="sm">
-          Роль владельца изменить нельзя.
+          {person.role === "Владелец"
+            ? "Роль владельца изменить нельзя."
+            : "Уже преподаёт на этом курсе."}
         </Text>
       )}
       {effects.length > 0 && (
