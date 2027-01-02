@@ -1,0 +1,63 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "3df17f4a-aa19-4d72-a1b9-d96c29ac7db3",
+  "prevIds": ["ac29c65a-b0c7-4b5c-88ab-07bdd3a5bc56"],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "student_groups", "version"],
+      "writes": [
+        "s|col|public.student_groups.version",
+        "n|col|public.student_groups.version",
+        "e|col|public.student_groups.version"
+      ],
+      "reads": ["n|tbl|public.student_groups", "n|sch|public"]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "memberships", "version"],
+      "writes": [
+        "s|col|public.memberships.version",
+        "n|col|public.memberships.version",
+        "e|col|public.memberships.version"
+      ],
+      "reads": ["n|tbl|public.memberships", "n|sch|public"]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "student_groups",
+        "name": "version",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "1",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "memberships",
+        "name": "version",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "1",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

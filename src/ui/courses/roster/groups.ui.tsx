@@ -10,7 +10,7 @@ import {
   useDeleteGroup,
   useIsGroupMutating,
   useRenameGroup,
-} from "./roster-mutations.ui.ts";
+} from "./roster-mutations.ui.tsx";
 import { notifySuccess } from "../shared/notices.ui.ts";
 
 type CourseRoster = CourseOutputs["roster"];
@@ -85,7 +85,7 @@ export function Groups({ courseId, roster, activeGroupId, onGroupSelect }: Props
                   disabled={!!reason || isPending}
                   style={{ pointerEvents: reason ? "none" : undefined }}
                   onClick={() => {
-                    deleteGroup.mutate(group.id, {
+                    deleteGroup.mutate(group, {
                       onSuccess: () => {
                         if (activeGroupId === group.id) {
                           onGroupSelect("all");
@@ -124,7 +124,7 @@ function Rename({ courseId, group }: { courseId: bigint; group: GroupData }) {
   const isPending = useIsGroupMutating(courseId);
   const form = useForm({
     mode: "uncontrolled",
-    initialValues: { name: group.name },
+    initialValues: { name: group.name, expectedVersion: group.version },
     validate: schemaResolver(renameFields, { sync: true }),
   });
   const renameGroup = useRenameGroup(courseId, group.id, () => {
@@ -132,17 +132,17 @@ function Rename({ courseId, group }: { courseId: bigint; group: GroupData }) {
   });
   const [opened, { toggle, close, set: setOpened }] = useDisclosure(false, {
     onOpen: () => {
-      form.setInitialValues({ name: group.name });
+      form.setInitialValues({ name: group.name, expectedVersion: group.version });
       form.reset();
     },
   });
 
-  const save = form.onSubmit(({ name }) => {
+  const save = form.onSubmit((values) => {
     if (isPending) {
       return;
     }
 
-    renameGroup.mutate(name, {
+    renameGroup.mutate(values, {
       onSuccess: () => {
         close();
         notifySuccess("Подгруппа переименована");

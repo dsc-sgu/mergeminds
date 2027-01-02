@@ -35,7 +35,7 @@ export const MEMBER_GROUP_FK_CONSTRAINT =
 
 export const groups = defineTable(
   "student_groups",
-  { create: "user", update: "user" },
+  { create: "user", update: "user", versioned: true },
   {
     courseId: courseId(),
     name: text().notNull(),
@@ -48,7 +48,7 @@ export const groups = defineTable(
 );
 export const members = defineTable(
   "memberships",
-  { create: "user", update: "user" },
+  { create: "user", update: "user", versioned: true },
   {
     courseId: courseId(),
     userId: bigint("user_id", { mode: "bigint" })

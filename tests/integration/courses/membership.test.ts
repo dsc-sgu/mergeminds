@@ -76,7 +76,9 @@ it("нельзя удалить подгруппу со студентами", (
   rollbackTest("repeatable read", async ({ db }) => {
     const { owner, courseId, first } = await setupStudents(db);
 
-    await expect(owner.deleteGroup({ courseId, groupId: first.id })).rejects.toMatchObject({
+    await expect(
+      owner.deleteGroup({ expectedVersion: 1, courseId, groupId: first.id }),
+    ).rejects.toMatchObject({
       code: "HAS_STUDENTS",
       status: 409,
     });
@@ -109,8 +111,8 @@ it.each(["перепутанные подгруппы", "дубликат уча
     const updated = (await owner.roster(courseId)).students;
     // Наборы ID совпадают, но исходные подгруппы перепутаны.
     const swapped = [
-      { id: updated[0].id, groupId: last.id },
-      { id: updated[1].id, groupId: first.id },
+      { ...updated[0], groupId: last.id },
+      { ...updated[1], groupId: first.id },
     ];
 
     const selection = reason === "дубликат участия" ? [updated[0], updated[0]] : swapped;
@@ -149,7 +151,7 @@ it("перевод в удалённую подгруппу не меняет с
   rollbackTest("repeatable read", async ({ db }) => {
     const { owner, courseId, students, last } = await setupStudents(db);
 
-    await owner.deleteGroup({ courseId, groupId: last.id });
+    await owner.deleteGroup({ expectedVersion: 1, courseId, groupId: last.id });
     const current = (await owner.roster(courseId)).students;
 
     await expect(
@@ -180,7 +182,7 @@ it.each(["другая", "удалённая", "чужая"])(
       ).toStrictEqual(ok());
 
       if (kind === "удалённая") {
-        await owner.deleteGroup({ courseId, groupId: secondGroup.id });
+        await owner.deleteGroup({ expectedVersion: 1, courseId, groupId: secondGroup.id });
       }
 
       const groupId = kind === "чужая" ? foreignGroup.id : secondGroup.id;
@@ -215,7 +217,7 @@ it("участие владельца имеет приоритет над ош�
     await owner.addGroup({ courseId });
     const [, secondGroup] = (await owner.roster(courseId)).groups;
 
-    await owner.deleteGroup({ courseId, groupId: secondGroup.id });
+    await owner.deleteGroup({ expectedVersion: 1, courseId, groupId: secondGroup.id });
     expect(
       await joinCourse(
         db,
@@ -291,4 +293,60 @@ it("после исключения студент может заново вс�
       ok(),
     );
     expect(await other.get(courseId)).toMatchObject({ role: "teacher" });
+  }));
+
+it("возврат в исходную подгруппу делает весь прежний выбор устаревшим", () =>
+  rollbackTest("repeatable read", async ({ db }) => {
+    const { owner, courseId, students, first, last } = await setupStudents(db);
+
+    await owner.moveStudents({ courseId, students: [students[1]], targetGroupId: last.id });
+    const moved = (await owner.roster(courseId)).students;
+
+    expect(moved).toEqual([students[0], { ...students[1], version: 2, groupId: last.id }]);
+
+    await owner.moveStudents({ courseId, students: moved, targetGroupId: first.id });
+    const current = await owner.roster(courseId);
+
+    expect(current.students).toEqual([students[0], { ...students[1], version: 3 }]);
+    expect(current.groups).toEqual([first, last]);
+
+    const conflict = { code: "ROSTER_CHANGED", status: 409 };
+
+    await expect(
+      owner.moveStudents({ courseId, students, targetGroupId: last.id }),
+    ).rejects.toMatchObject(conflict);
+    await expect(owner.removeStudents({ courseId, students })).rejects.toMatchObject(conflict);
+    expect(await owner.roster(courseId)).toEqual(current);
+  }));
+
+it("пропущенный UPDATE возвращает конфликт и откатывает аудит всего перевода", () =>
+  rollbackTest("repeatable read", async ({ db }) => {
+    const { owner, courseId, students, last } = await setupStudents(db);
+    const before = await owner.roster(courseId);
+    const audit = () =>
+      db
+        .select({ id: sql`id`, updatedAt: sql`updated_at`, updatedBy: sql`updated_by` })
+        .from(sql`memberships`)
+        .orderBy(sql`id`);
+    const original = await audit();
+
+    // BEFORE UPDATE с NULL имитирует отсутствие строки в RETURNING после проверки версии.
+    await db.execute(sql`create function skip_update() returns trigger language plpgsql as $$
+      begin return null; end $$`);
+    await db.execute(sql`create trigger skip_group before update on student_groups
+      for each row execute function skip_update()`);
+    await db.execute(sql`create trigger skip_second before update on memberships
+      for each row when (old.id = ${sql.raw(String(students[1].id))}) execute function skip_update()`);
+
+    const conflict = { code: "ROSTER_CHANGED", status: 409 };
+
+    await expect(
+      owner.renameGroup({ courseId, groupId: last.id, name: "Практика", expectedVersion: 1 }),
+    ).rejects.toMatchObject(conflict);
+    await expect(
+      owner.moveStudents({ courseId, students, targetGroupId: last.id }),
+    ).rejects.toMatchObject(conflict);
+
+    expect(await owner.roster(courseId)).toEqual(before);
+    expect(await audit()).toEqual(original);
   }));

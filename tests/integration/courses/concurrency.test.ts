@@ -70,7 +70,9 @@ it("из двух одновременных удалений подгрупп �
     await owner.addGroup({ courseId });
     const { groups } = await owner.roster(courseId);
     const results = await Promise.allSettled(
-      groups.map(({ id: groupId }, i) => (i ? owner : second).deleteGroup({ courseId, groupId })),
+      groups.map(({ id: groupId }, i) =>
+        (i ? owner : second).deleteGroup({ expectedVersion: 1, courseId, groupId }),
+      ),
     );
 
     expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
@@ -141,7 +143,12 @@ it("параллельное добавление подгрупп пропус�
     const { owner: ownerSecond } = await setup(database.db);
     const [first] = (await owner.roster(courseId)).groups;
 
-    await owner.renameGroup({ courseId, groupId: first.id, name: "Подгруппа 2" });
+    await owner.renameGroup({
+      expectedVersion: 1,
+      courseId,
+      groupId: first.id,
+      name: "Подгруппа 2",
+    });
     await Promise.all([owner.addGroup({ courseId }), ownerSecond.addGroup({ courseId })]);
     expect((await owner.roster(courseId)).groups.map((g) => g.name)).toEqual([
       "Подгруппа 2",
@@ -158,8 +165,13 @@ it("при одновременном выборе одного имени пе�
     await owner.addGroup({ courseId });
     const [firstGroup, secondGroup] = (await owner.roster(courseId)).groups;
     const renameResults = await Promise.allSettled([
-      owner.renameGroup({ courseId, groupId: firstGroup.id, name: "Практика" }),
-      ownerSecond.renameGroup({ courseId, groupId: secondGroup.id, name: " практика " }),
+      owner.renameGroup({ expectedVersion: 1, courseId, groupId: firstGroup.id, name: "Практика" }),
+      ownerSecond.renameGroup({
+        expectedVersion: 1,
+        courseId,
+        groupId: secondGroup.id,
+        name: " практика ",
+      }),
     ]);
 
     expect(renameResults.filter((r) => r.status === "fulfilled")).toHaveLength(1);
@@ -255,4 +267,27 @@ it("состав и подгруппы читаются из одного сни
       groups: [second],
       students: [{ groupId: second.id }],
     });
+  }));
+
+it("из двух одновременных переименований одной версии проходит только одно", () =>
+  withDatabase(async (database) => {
+    const { owner, courseId } = await setupCourse(database.db);
+    const { owner: second } = await setup(database.db);
+    const [group] = (await owner.roster(courseId)).groups;
+    const input = { courseId, groupId: group.id, expectedVersion: 1 };
+
+    const results = await Promise.allSettled([
+      owner.renameGroup({ ...input, name: "А" }),
+      second.renameGroup({ ...input, name: "Б" }),
+    ]);
+
+    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+    expect(results).toContainEqual(
+      expect.objectContaining({
+        reason: expect.objectContaining({ code: "ROSTER_CHANGED", status: 409 }),
+      }),
+    );
+    expect((await owner.roster(courseId)).groups).toEqual([
+      { ...group, version: 2, name: results[0].status === "fulfilled" ? "А" : "Б" },
+    ]);
   }));

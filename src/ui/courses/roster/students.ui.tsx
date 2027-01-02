@@ -15,7 +15,7 @@ import {
 } from "@mantine/core";
 import { DotsThreeIcon } from "@phosphor-icons/react";
 import { CourseConfirmation } from "../shared/confirmation.ui.tsx";
-import { useStudentMutations } from "./roster-mutations.ui.ts";
+import { useStudentMutations } from "./roster-mutations.ui.tsx";
 import { notifySuccess } from "../shared/notices.ui.ts";
 import { rosterQuery, type CourseOutputs } from "../client.ui.ts";
 import { type GroupFilterValue, useStudentSelection } from "./student-selection.ui.ts";
@@ -25,8 +25,8 @@ import { Groups } from "./groups.ui.tsx";
 type CourseRoster = CourseOutputs["roster"];
 type StudentRows = CourseRoster["students"];
 
-function getStudentGroupPairs(rows: StudentRows) {
-  return rows.map(({ id, groupId }) => ({ id, groupId }));
+function studentSnapshots(rows: StudentRows) {
+  return rows.map(({ id, groupId, version }) => ({ id, groupId, version }));
 }
 
 type GroupFilter = {
@@ -41,7 +41,7 @@ export function Students({ courseId, groupId, onGroupSelect }: GroupFilter & { c
   const activeGroupId = roster.groups.some((group) => group.id === groupId) ? groupId : "all";
 
   function move(rows: StudentRows, to: bigint, clearSelection: () => void) {
-    const items = getStudentGroupPairs(rows);
+    const items = studentSnapshots(rows);
 
     if (!items.length || isPending) {
       return;
@@ -59,7 +59,7 @@ export function Students({ courseId, groupId, onGroupSelect }: GroupFilter & { c
   }
 
   function remove(rows: StudentRows, clearSelection: () => void, closeDialog: () => void) {
-    const items = getStudentGroupPairs(rows);
+    const items = studentSnapshots(rows);
 
     if (!items.length || isPending) {
       return;
@@ -233,7 +233,7 @@ function StudentTable({
 }: {
   visible: StudentRows;
   groups: CourseRoster["groups"];
-  selection: ReadonlyMap<bigint, bigint>;
+  selection: ReadonlyMap<bigint, StudentRows[number]>;
   toggle: (student: StudentRows[number]) => void;
   toggleAll: (checked: boolean) => void;
   isPending: boolean;

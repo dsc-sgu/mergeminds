@@ -5,14 +5,14 @@ import * as data from "@/data/courses/queries.server.ts";
 export function deleteGroup(
   withCourse: WithCourseForUpdate,
   userId: bigint,
-  input: { courseId: bigint; groupId: bigint },
+  input: { courseId: bigint; expectedVersion: number; groupId: bigint },
 ): Promise<
   Result<void, CourseAccessError | { code: "ROSTER_CHANGED" | "LAST_GROUP" | "HAS_STUDENTS" }>
 > {
   return withCourse(input.courseId, userId, "teacher", async ({ tx }) => {
-    const group = await data.findGroup(tx, input.courseId, input.groupId);
+    const group = await data.findGroupForUpdate(tx, input.courseId, input.groupId);
 
-    if (!group) {
+    if (!group || group.version !== input.expectedVersion) {
       return err({ code: "ROSTER_CHANGED" });
     }
 

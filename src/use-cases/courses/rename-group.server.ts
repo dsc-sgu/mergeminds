@@ -5,18 +5,28 @@ import * as data from "@/data/courses/queries.server.ts";
 export async function renameGroup(
   withCourse: WithCourseForUpdate,
   userId: bigint,
-  input: { courseId: bigint; groupId: bigint; name: string },
+  input: { courseId: bigint; expectedVersion: number; groupId: bigint; name: string },
 ): Promise<Result<void, CourseAccessError | { code: "ROSTER_CHANGED" | "GROUP_EXISTS" }>> {
   try {
     return await withCourse(input.courseId, userId, "teacher", async ({ tx, update }) => {
-      const group = await data.findGroup(tx, input.courseId, input.groupId);
+      const group = await data.findGroupForUpdate(tx, input.courseId, input.groupId);
 
-      if (!group) {
+      if (!group || group.version !== input.expectedVersion) {
         return err({ code: "ROSTER_CHANGED" });
       }
 
       if (group.name !== input.name) {
-        await data.renameGroup(tx, input.courseId, group.id, input.name, update);
+        const saved = await data.renameGroup(
+          tx,
+          group.id,
+          input.expectedVersion,
+          input.name,
+          update,
+        );
+
+        if (!saved.success) {
+          return err({ code: "ROSTER_CHANGED" });
+        }
       }
 
       return ok();

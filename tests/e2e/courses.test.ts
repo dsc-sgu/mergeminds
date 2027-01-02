@@ -475,6 +475,7 @@ test("конфликт удаления подгруппы обновляет с
   await expect(
     page.getByText("Состав курса изменился. Проверьте список и повторите действие."),
   ).toBeVisible();
+  await page.getByRole("button", { name: "Обновить состав" }).click();
   await expect(deleteFirst).toHaveCount(0);
 });
 
@@ -1627,4 +1628,49 @@ test("редактор следует теме сайта без сброса т
   await field.press("Control+z");
   await expectMarkdown(field, "История редактирования");
   await expectSelection(field, "История редактирования");
+});
+
+test("конфликт переименования после фонового обновления в двух сессиях", async ({
+  page,
+  browser,
+}) => {
+  const id = await fixture("teacher");
+  const path = "/courses/" + id + "/students";
+  const other = await browser.newPage();
+
+  try {
+    await activateMutation(other.context());
+    await login(page);
+    await login(other, "Иван Петров");
+
+    for (const tab of [page, other]) {
+      await tab.goto(path);
+      await tab.getByRole("button", { name: "Переименовать Подгруппа 1" }).click();
+      await tab.getByLabel("Название подгруппы").fill(tab === page ? "Черновик" : "Практика");
+    }
+
+    await other.getByRole("button", { name: "Сохранить", exact: true }).click();
+    await expect(other.getByText("Подгруппа переименована")).toBeVisible();
+    await refreshRosterOnFocus(page);
+    await expect(page.getByRole("button", { name: "Переименовать Практика" })).toBeVisible();
+    await expect(page.getByLabel("Название подгруппы")).toHaveValue("Черновик");
+
+    await page.getByRole("button", { name: "Сохранить", exact: true }).click();
+    await expect(page.getByText(/Состав курса изменился/)).toBeVisible();
+
+    await other.getByRole("button", { name: "Переименовать Практика" }).click();
+    await other.getByLabel("Название подгруппы").fill("Лекции");
+    await other.getByRole("button", { name: "Сохранить", exact: true }).click();
+    await expect(other.getByRole("button", { name: "Переименовать Лекции" })).toBeVisible();
+
+    await page.getByRole("button", { name: "Обновить состав" }).click();
+    await page.getByRole("button", { name: "Переименовать Лекции" }).click();
+    await expect(page.getByLabel("Название подгруппы")).toHaveValue("Лекции");
+
+    await page.getByLabel("Название подгруппы").fill("Семинар");
+    await page.getByRole("button", { name: "Сохранить", exact: true }).click();
+    await expect(page.getByRole("button", { name: "Переименовать Семинар" })).toBeVisible();
+  } finally {
+    await other.close();
+  }
 });

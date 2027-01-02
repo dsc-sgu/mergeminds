@@ -1,3 +1,5 @@
+import { Button, Stack } from "@mantine/core";
+import { notifications } from "@mantine/notifications";
 import { ORPCError } from "@orpc/client";
 import {
   type QueryClient,
@@ -12,9 +14,28 @@ import { notifyError } from "../shared/notices.ui.ts";
 
 function handleRosterError(cache: QueryClient, courseId: bigint, error: unknown) {
   if (error instanceof ORPCError && error.code === "ROSTER_CHANGED") {
-    notifyError("Состав курса изменился. Проверьте список и повторите действие.");
+    const id = notifications.show({
+      color: "yellow",
+      role: "alert",
+      autoClose: false,
+      closeButtonProps: { "aria-label": "Закрыть уведомление" },
+      message: (
+        <Stack gap="xs">
+          <span>Состав курса изменился. Проверьте список и повторите действие.</span>
+          <Button
+            size="xs"
+            onClick={async () => {
+              await invalidateRoster(cache, courseId);
+              notifications.hide(id);
+            }}
+          >
+            Обновить состав
+          </Button>
+        </Stack>
+      ),
+    });
 
-    return invalidateRoster(cache, courseId);
+    return;
   }
 
   reportError(error);
@@ -40,7 +61,8 @@ export function useRenameGroup(courseId: bigint, groupId: bigint, onNameTaken: (
 
   return useMutation({
     mutationKey: [...groupMutationKey(courseId), "rename"],
-    mutationFn: (name: string) => rpc.renameGroup.call({ courseId, groupId, name }),
+    mutationFn: (values: { name: string; expectedVersion: number }) =>
+      rpc.renameGroup.call({ courseId, groupId, ...values }),
     onSuccess: () => invalidateRoster(cache, courseId),
     onError: (error) => {
       if (error instanceof ORPCError && error.code === "GROUP_EXISTS") {
@@ -57,7 +79,8 @@ export function useDeleteGroup(courseId: bigint) {
 
   return useMutation({
     mutationKey: [...groupMutationKey(courseId), "delete"],
-    mutationFn: (groupId: bigint) => rpc.deleteGroup.call({ courseId, groupId }),
+    mutationFn: ({ id, version }: { id: bigint; version: number }) =>
+      rpc.deleteGroup.call({ courseId, groupId: id, expectedVersion: version }),
     onSuccess: () => invalidateRoster(cache, courseId),
     onError: (error) => {
       if (error instanceof ORPCError && error.code === "HAS_STUDENTS") {

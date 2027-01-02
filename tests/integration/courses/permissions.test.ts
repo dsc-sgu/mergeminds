@@ -15,7 +15,7 @@ it("все операции с курсами требуют входа", () =>
     const { guest } = await setup(db);
     const courseId = 1n;
     const groupId = 2n;
-    const students = [{ id: 3n, groupId }];
+    const students = [{ id: 3n, groupId, version: 1 }];
     const expectedVersion = 1;
 
     const calls = {
@@ -27,9 +27,10 @@ it("все операции с курсами требуют входа", () =>
       setStatus: () => guest.setStatus({ courseId, status: "open", expectedVersion }),
       deleteCourse: () => guest.deleteCourse({ courseId, name: "Курс", expectedVersion }),
       addGroup: () => guest.addGroup({ courseId }),
-      renameGroup: () => guest.renameGroup({ courseId, groupId, name: "Группа" }),
-      deleteGroup: () => guest.deleteGroup({ courseId, groupId }),
-      removeTeacher: () => guest.removeTeacher({ courseId, membershipId: 4n }),
+      renameGroup: () =>
+        guest.renameGroup({ expectedVersion: 1, courseId, groupId, name: "Группа" }),
+      deleteGroup: () => guest.deleteGroup({ expectedVersion: 1, courseId, groupId }),
+      removeTeacher: () => guest.removeTeacher({ expectedVersion: 1, courseId, membershipId: 4n }),
       moveStudents: () => guest.moveStudents({ courseId, students, targetGroupId: 5n }),
       removeStudents: () => guest.removeStudents({ courseId, students }),
     } satisfies Record<keyof typeof guest, () => Promise<unknown>>;
@@ -146,7 +147,7 @@ it.each(["перевод", "исключение"])("права преподав
     if (operation === "перевод") {
       await teacher.moveStudents({ courseId, students, targetGroupId: target.id });
       expect((await owner.roster(courseId)).students).toEqual([
-        { ...students[0], groupId: target.id },
+        { ...students[0], version: 2, groupId: target.id },
       ]);
     } else {
       await teacher.removeStudents({ courseId, students });
@@ -165,15 +166,20 @@ it("только владелец может снять преподавател
     const { teachers } = await other.roster(courseId);
 
     await expect(
-      other.removeTeacher({ courseId, membershipId: teachers[1].id }),
+      other.removeTeacher({ expectedVersion: 1, courseId, membershipId: teachers[1].id }),
     ).rejects.toMatchObject({
       code: "FORBIDDEN",
       status: 403,
     });
     await expect(
-      owner.removeTeacher({ courseId, membershipId: teachers[0].id }),
+      owner.removeTeacher({ expectedVersion: 1, courseId, membershipId: teachers[0].id }),
     ).rejects.toMatchObject({ code: "ROSTER_CHANGED", status: 409 });
-    expect(await owner.removeTeacher({ courseId, membershipId: teachers[1].id })).toEqual({
+    await expect(
+      owner.removeTeacher({ courseId, membershipId: teachers[1].id, expectedVersion: 2 }),
+    ).rejects.toMatchObject({ code: "ROSTER_CHANGED", status: 409 });
+    expect(
+      await owner.removeTeacher({ expectedVersion: 1, courseId, membershipId: teachers[1].id }),
+    ).toEqual({
       ok: true,
     });
     await expect(other.get(courseId)).rejects.toMatchObject({ code: "FORBIDDEN", status: 403 });

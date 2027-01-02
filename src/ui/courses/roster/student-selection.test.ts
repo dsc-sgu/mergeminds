@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { emptySelection, hasSelectionChanged, selectionReducer } from "./student-selection.ui.ts";
 
-const ivan = { id: 11n, groupId: 1n, fullName: "Иван", email: "ivan@example.test" };
-const olga = { id: 12n, groupId: 2n, fullName: "Ольга", email: "olga@example.test" };
+const ivan = { id: 11n, groupId: 1n, version: 1, fullName: "Иван", email: "ivan@example.test" };
+const olga = { id: 12n, groupId: 2n, version: 1, fullName: "Ольга", email: "olga@example.test" };
 
 describe("selectionReducer", () => {
   function prepareIvanTransferToOlgaGroup() {
@@ -14,7 +14,7 @@ describe("selectionReducer", () => {
   it("при выборе цели перевода сохраняет исходную подгруппу студента", () => {
     const transfer = prepareIvanTransferToOlgaGroup();
 
-    expect(transfer.selection).toEqual(new Map([[ivan.id, ivan.groupId]]));
+    expect(transfer.selection).toEqual(new Map([[ivan.id, ivan]]));
     expect(transfer.targetGroupId).toBe(olga.groupId);
   });
 
@@ -26,8 +26,8 @@ describe("selectionReducer", () => {
 
     expect(selected.selection).toEqual(
       new Map([
-        [ivan.id, ivan.groupId],
-        [olga.id, olga.groupId],
+        [ivan.id, ivan],
+        [olga.id, olga],
       ]),
     );
     expect(selected.targetGroupId).toBeNull();
@@ -40,7 +40,7 @@ describe("selectionReducer", () => {
     });
     const onlyIvan = selectionReducer(selected, { type: "toggle", student: olga });
 
-    expect(onlyIvan.selection).toEqual(new Map([[ivan.id, ivan.groupId]]));
+    expect(onlyIvan.selection).toEqual(new Map([[ivan.id, ivan]]));
     expect(onlyIvan.targetGroupId).toBeNull();
   });
 
@@ -56,7 +56,7 @@ describe("selectionReducer", () => {
       students: [olga],
     });
 
-    expect(selected.selection).toEqual(new Map([[olga.id, olga.groupId]]));
+    expect(selected.selection).toEqual(new Map([[olga.id, olga]]));
     expect(selected.targetGroupId).toBeNull();
   });
 
@@ -94,9 +94,17 @@ describe("selectionReducer", () => {
 
 describe("hasSelectionChanged", () => {
   const selection = new Map([
-    [ivan.id, ivan.groupId],
-    [olga.id, olga.groupId],
+    [ivan.id, ivan],
+    [olga.id, olga],
   ]);
+
+  it("обнаруживает смену версии без смены подгруппы", () => {
+    expect(hasSelectionChanged(selection, [ivan, { ...olga, version: 3 }])).toBe(true);
+  });
+
+  it("обнаруживает новое участие того же студента", () => {
+    expect(hasSelectionChanged(selection, [ivan, { ...olga, id: 13n }])).toBe(true);
+  });
 
   it("игнорирует изменение порядка строк", () => {
     expect(hasSelectionChanged(selection, [olga, ivan])).toBe(false);

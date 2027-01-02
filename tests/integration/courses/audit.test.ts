@@ -99,8 +99,19 @@ it("переименование сохраняет автора создани�
     const addedAt = time.now();
 
     time.set("2026-11-06T12:00:00Z");
-    await owner.renameGroup({ courseId, groupId: second, name: "Проект" });
+    await owner.renameGroup({ expectedVersion: 1, courseId, groupId: second, name: "Проект" });
     const changed = { updated_at: time.now(), updated_by: String(users[0].id) };
+
+    time.set("2026-11-07T12:00:00Z");
+    const input = { courseId, groupId: second, name: "Проект" };
+
+    await other.renameGroup({ ...input, expectedVersion: 2 });
+    await expect(other.renameGroup({ ...input, expectedVersion: 1 })).rejects.toMatchObject({
+      code: "ROSTER_CHANGED",
+    });
+    await expect(
+      other.deleteGroup({ courseId, groupId: second, expectedVersion: 1 }),
+    ).rejects.toMatchObject({ code: "ROSTER_CHANGED" });
     const groupAudit = await database.pool.query(
       "select created_at,created_by,updated_at,updated_by from student_groups where id=$1",
       [second],
@@ -111,7 +122,7 @@ it("переименование сохраняет автора создани�
     ]);
   }));
 
-it("каждый перевод обновляет аудит участия, включая перевод в ту же подгруппу", () =>
+it("только смена подгруппы обновляет аудит участия", () =>
   withDatabase(async ({ db, pool }) => {
     const time = clock();
     const { owner, users } = await setup(db, time.now);
@@ -127,7 +138,7 @@ it("каждый перевод обновляет аудит участия, в
     ).toStrictEqual(ok());
     const { students } = await owner.roster(courseId);
 
-    async function checkAudit() {
+    async function checkAudit(updatedAt: Date) {
       const audit = await pool.query(
         `
         select created_at, created_by, updated_at, updated_by
@@ -141,14 +152,14 @@ it("каждый перевод обновляет аудит участия, в
           created_at: joined,
           created_by: String(student),
           updated_by: String(users[0].id),
-          updated_at: time.now(),
+          updated_at: updatedAt,
         },
       ]);
     }
 
     time.set("2026-11-07T12:00:00Z");
     await owner.moveStudents({ courseId, students, targetGroupId: second.id });
-    await checkAudit();
+    await checkAudit(new Date("2026-11-07T12:00:00Z"));
 
     time.set("2026-11-08T12:00:00Z");
     await owner.moveStudents({
@@ -156,7 +167,7 @@ it("каждый перевод обновляет аудит участия, в
       students: (await owner.roster(courseId)).students,
       targetGroupId: second.id,
     });
-    await checkAudit();
+    await checkAudit(new Date("2026-11-07T12:00:00Z"));
   }));
 
 it("мягкое удаление сохраняет состав и записывает автора, время и версию", () =>

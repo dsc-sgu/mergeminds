@@ -8,7 +8,7 @@ type Students = Roster["students"];
 export type GroupFilterValue = bigint | "all";
 
 type State = {
-  selection: ReadonlyMap<bigint, bigint>;
+  selection: ReadonlyMap<bigint, Students[number]>;
   targetGroupId: bigint | null;
   studentsToRemove?: Students;
 };
@@ -33,15 +33,15 @@ export function selectionReducer(state: State, action: Action): State {
     case "target":
       return { ...state, targetGroupId: action.groupId };
     case "selectAll":
-      return withSelection(state, new Map(action.students.map((s) => [s.id, s.groupId])));
+      return withSelection(state, new Map(action.students.map((s) => [s.id, s])));
     case "toggle": {
-      const { id, groupId } = action.student;
+      const { id } = action.student;
       const selection = new Map(state.selection);
 
       if (selection.has(id)) {
         selection.delete(id);
       } else {
-        selection.set(id, groupId);
+        selection.set(id, action.student);
       }
 
       return withSelection(state, selection);
@@ -49,8 +49,8 @@ export function selectionReducer(state: State, action: Action): State {
   }
 }
 
-function withSelection(state: State, selection: Map<bigint, bigint>): State {
-  const targetGroupId = [...selection.values()].some((id) => id === state.targetGroupId)
+function withSelection(state: State, selection: Map<bigint, Students[number]>): State {
+  const targetGroupId = [...selection.values()].some((s) => s.groupId === state.targetGroupId)
     ? null
     : state.targetGroupId;
 
@@ -60,7 +60,13 @@ function withSelection(state: State, selection: Map<bigint, bigint>): State {
 export function hasSelectionChanged(selection: State["selection"], selected: Students) {
   return (
     selected.length !== selection.size ||
-    selected.some((student) => selection.get(student.id) !== student.groupId)
+    selected.some((student) => {
+      const original = selection.get(student.id);
+
+      return (
+        !original || original.groupId !== student.groupId || original.version !== student.version
+      );
+    })
   );
 }
 
@@ -88,7 +94,7 @@ export function useStudentSelection(
   const { selection, targetGroupId, studentsToRemove } = isSelectionStale
     ? emptySelection()
     : state;
-  const sources = new Set(selection.values());
+  const sources = new Set([...selection.values()].map((s) => s.groupId));
   const targets = roster.groups.filter((group) => !sources.has(group.id));
 
   return {

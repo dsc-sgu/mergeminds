@@ -1,5 +1,5 @@
 import { err, ok, type Result } from "@/modules/result/public.shared.ts";
-import { inArray, and, eq, ne, or } from "drizzle-orm";
+import { inArray, and, eq, ne } from "drizzle-orm";
 import { isPostgresError, type Db, type Transaction } from "@/modules/postgres/public.server.ts";
 import {
   normalizeGroupName,
@@ -139,11 +139,12 @@ export async function findCourseWithMembership(db: Db, courseId: bigint, userId:
   return row ?? null;
 }
 
-export async function findGroup(db: Db, courseId: bigint, groupId: bigint) {
+export async function findGroupForUpdate(db: Transaction, courseId: bigint, groupId: bigint) {
   const [row] = await db
-    .select({ id: groups.id, name: groups.name })
+    .select({ id: groups.id, version: groups.version, name: groups.name })
     .from(groups)
-    .where(and(eq(groups.courseId, courseId), eq(groups.id, groupId)));
+    .where(and(eq(groups.courseId, courseId), eq(groups.id, groupId)))
+    .for("update");
 
   return row ?? null;
 }
@@ -176,7 +177,7 @@ export async function hasStudents(db: Db, courseId: bigint, groupId?: bigint) {
 
 export async function listGroups(db: Db, courseId: bigint) {
   const rows = await db
-    .select({ id: groups.id, name: groups.name })
+    .select({ id: groups.id, version: groups.version, name: groups.name })
     .from(groups)
     .where(eq(groups.courseId, courseId))
     .orderBy(groups.id);
@@ -184,9 +185,9 @@ export async function listGroups(db: Db, courseId: bigint) {
   return rows;
 }
 
-type Participant = { id: bigint; fullName: string; email: string };
+type Participant = { id: bigint; version: number; fullName: string; email: string };
 type CourseRoster = {
-  groups: { id: bigint; name: string }[];
+  groups: { id: bigint; version: number; name: string }[];
   teachers: (Participant & { role: "owner" | "teacher" })[];
   students: (Participant & { groupId: bigint })[];
 };
@@ -194,6 +195,7 @@ type CourseRoster = {
 export async function readRoster(db: Db, courseId: bigint): Promise<CourseRoster> {
   const people = await db
     .select({
+      version: members.version,
       id: members.id,
       role: members.role,
       groupId: members.groupId,
@@ -255,17 +257,18 @@ export function markDeleted(
   });
 }
 
-export async function renameGroup(
+export function renameGroup(
   tx: Transaction,
-  courseId: bigint,
   groupId: bigint,
+  expectedVersion: number,
   name: string,
   update: UpdateAudit,
 ) {
-  await tx
-    .update(groups)
-    .set({ name, nameKey: normalizeGroupName(name), ...update })
-    .where(and(eq(groups.courseId, courseId), eq(groups.id, groupId)));
+  return updateVersioned(tx, groups, groupId, expectedVersion, {
+    name,
+    nameKey: normalizeGroupName(name),
+    ...update,
+  });
 }
 
 export async function deleteGroup(tx: Transaction, courseId: bigint, groupId: bigint) {
@@ -274,7 +277,7 @@ export async function deleteGroup(tx: Transaction, courseId: bigint, groupId: bi
 
 export function selectedStudents(tx: Transaction, courseId: bigint, membershipIds: bigint[]) {
   return tx
-    .select({ id: members.id, groupId: members.groupId })
+    .select({ id: members.id, version: members.version, groupId: members.groupId })
     .from(members)
     .where(
       and(
@@ -282,31 +285,21 @@ export function selectedStudents(tx: Transaction, courseId: bigint, membershipId
         eq(members.role, "student"),
         inArray(members.id, membershipIds),
       ),
-    );
+    )
+    .for("update");
 }
 
-export async function moveStudents(
+export function moveStudent(
   tx: Transaction,
-  courseId: bigint,
-  students: { id: bigint; groupId: bigint }[],
+  membershipId: bigint,
+  expectedVersion: number,
   targetGroupId: bigint,
   update: UpdateAudit,
 ) {
-  const selection = or(
-    ...students.map(({ id, groupId }) => and(eq(members.id, id), eq(members.groupId, groupId))),
-  );
-
-  // Drizzle пропускает пустой or() в WHERE.
-  if (!selection) {
-    return 0;
-  }
-
-  const result = await tx
-    .update(members)
-    .set({ groupId: targetGroupId, ...update })
-    .where(and(eq(members.courseId, courseId), eq(members.role, "student"), selection));
-
-  return result.rowCount;
+  return updateVersioned(tx, members, membershipId, expectedVersion, {
+    groupId: targetGroupId,
+    ...update,
+  });
 }
 
 export async function removeMembers(tx: Transaction, membershipIds: bigint[]) {
@@ -317,12 +310,14 @@ export async function removeTeacher(
   tx: Transaction,
   courseId: bigint,
   membershipId: bigint,
+  expectedVersion: number,
 ): Promise<Result<void, { code: "ROSTER_CHANGED" }>> {
   const [removed] = await tx
     .delete(members)
     .where(
       and(
         eq(members.id, membershipId),
+        eq(members.version, expectedVersion),
         eq(members.courseId, courseId),
         eq(members.role, "teacher"),
       ),

@@ -44,7 +44,12 @@ it("изменения подгрупп и состава не меняют ве
     const [firstGroup, secondGroup] = (await owner.roster(courseId)).groups;
 
     expect(
-      await owner.renameGroup({ courseId, groupId: secondGroup.id, name: "Практика" }),
+      await owner.renameGroup({
+        expectedVersion: 1,
+        courseId,
+        groupId: secondGroup.id,
+        name: "Практика",
+      }),
     ).toEqual({ ok: true });
     expect(
       await joinCourse(db, courseId, users[1].id, { role: "student", groupId: firstGroup.id }, now),
@@ -57,7 +62,9 @@ it("изменения подгрупп и состава не меняют ве
     expect(
       await owner.removeStudents({ courseId, students: (await owner.roster(courseId)).students }),
     ).toEqual({ ok: true });
-    expect(await owner.deleteGroup({ courseId, groupId: secondGroup.id })).toEqual({ ok: true });
+    expect(
+      await owner.deleteGroup({ expectedVersion: 2, courseId, groupId: secondGroup.id }),
+    ).toEqual({ ok: true });
     expect(await owner.get(courseId)).toMatchObject({ version: 2, status: "open" });
   }));
 

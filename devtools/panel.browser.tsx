@@ -154,7 +154,10 @@ function StudentTools({ courseId, roster, run, busy }: EditorProps) {
       return;
     }
 
-    const input = { courseId, students: [{ id: student.id, groupId: student.groupId }] };
+    const input = {
+      courseId,
+      students: [{ id: student.id, groupId: student.groupId, version: student.version }],
+    };
 
     void run(() =>
       target === undefined
@@ -220,9 +223,17 @@ function StudentTools({ courseId, roster, run, busy }: EditorProps) {
 }
 
 function GroupTools({ courseId, roster, run, busy }: EditorProps) {
-  const [groupId, setGroup] = useState<string | null>(null);
+  const [group, setGroup] = useState<CourseOutputs["roster"]["groups"][number]>();
   const [name, setName] = useState("");
-  const group = roster.groups.find(({ id }) => String(id) === groupId);
+
+  function changeGroup(action: () => Promise<unknown>) {
+    void run(async () => {
+      await action();
+
+      setGroup(undefined);
+      setName("");
+    });
+  }
 
   return (
     <Stack>
@@ -232,10 +243,12 @@ function GroupTools({ courseId, roster, run, busy }: EditorProps) {
       <Select
         label="Подгруппа"
         data={roster.groups.map(({ id, name }) => ({ value: String(id), label: name }))}
-        value={groupId}
+        value={group ? String(group.id) : null}
         onChange={(id) => {
-          setGroup(id);
-          setName(roster.groups.find((item) => String(item.id) === id)?.name ?? "");
+          const selected = roster.groups.find((item) => String(item.id) === id);
+
+          setGroup(selected);
+          setName(selected?.name ?? "");
         }}
       />
       <TextInput
@@ -247,7 +260,15 @@ function GroupTools({ courseId, roster, run, busy }: EditorProps) {
         <Button
           disabled={busy || !group || name.trim() === ""}
           onClick={() =>
-            group && void run(() => courses.renameGroup({ courseId, groupId: group.id, name }))
+            group &&
+            changeGroup(() =>
+              courses.renameGroup({
+                courseId,
+                expectedVersion: group.version,
+                groupId: group.id,
+                name,
+              }),
+            )
           }
         >
           Переименовать
@@ -257,7 +278,10 @@ function GroupTools({ courseId, roster, run, busy }: EditorProps) {
           variant="light"
           disabled={busy || !group}
           onClick={() =>
-            group && void run(() => courses.deleteGroup({ courseId, groupId: group.id }))
+            group &&
+            changeGroup(() =>
+              courses.deleteGroup({ courseId, expectedVersion: group.version, groupId: group.id }),
+            )
           }
         >
           Удалить подгруппу
